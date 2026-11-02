@@ -113,6 +113,7 @@ page_title: "Changelog"
 * Migrate the `rubrik_azure_private_container_registry` resource to the Terraform Plugin Framework. The resource now
   supports import by identity, and state can be moved from `polaris_azure_private_container_registry` with a moved
   block. [[docs](../resources/azure_private_container_registry.md)]
+* Migrate the `rubrik_account` data source to the Terraform Plugin Framework. [[docs](../data-sources/account.md)]
 
 ## v1.12.0
 * New resource added for `rubrik_aws_cloud_application` which manages an AWS Cloud Application, grouping the resources
