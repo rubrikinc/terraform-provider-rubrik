@@ -124,6 +124,8 @@ page_title: "Changelog"
   deprecated, use the `features` field of the `rubrik_account` data source instead.
 * Migrate the `rubrik_ncd_archival_location` data source to the Terraform Plugin Framework.
   [[docs](../data-sources/ncd_archival_location.md)]
+* Migrate the `rubrik_data_center_archival_location` data source to the Terraform Plugin Framework.
+  [[docs](../data-sources/data_center_archival_location.md)]
 
 ## v1.12.0
 * New resource added for `rubrik_aws_cloud_application` which manages an AWS Cloud Application, grouping the resources

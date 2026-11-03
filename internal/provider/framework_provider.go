@@ -238,6 +238,8 @@ func (p *FrameworkProvider) DataSources(ctx context.Context) []func() datasource
 		newPolarisAzurePermissionsDataSource,
 		newClusterSettingsDataSource,
 		newClusterVersionsDataSource,
+		newDataCenterArchivalLocationDataSource,
+		newPolarisDataCenterArchivalLocationDataSource,
 		newDataCenterAWSAccountDataSource,
 		newPolarisDataCenterAWSAccountDataSource,
 		newDataCenterAzureSubscriptionDataSource,
