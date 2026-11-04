@@ -91,12 +91,10 @@ func Provider() *schema.Provider {
 			keyPolarisRefresh:                            resourceRefresh(),
 			keyPolarisSLADomain:                          resourceSLADomain(),
 			keyPolarisSLADomainAssignment:                resourceSLADomainAssignment(),
-			keyPolarisTagRule:                            resourceTagRule(),
 		}),
 
 		DataSourcesMap: withDeprecatedPolarisAlias(map[string]*schema.Resource{
 			keyPolarisSLADomain: dataSourceSLADomain(),
-			keyPolarisTagRule:   dataSourceTagRule(),
 		}),
 
 		ConfigureContextFunc: providerConfigure,
