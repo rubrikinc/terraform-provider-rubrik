@@ -4,6 +4,11 @@ page_title: "Changelog"
 
 # Changelog
 
+## v1.14.0
+* Migrate the `rubrik_tag_rule` resource and data source to the Terraform Plugin Framework. The resource now
+  supports import by identity, and state can be moved from `polaris_tag_rule` with a moved block.
+  [[docs](../resources/tag_rule.md)]
+
 ## v1.13.0
 * **Breaking Change:** The `manifest` field of `rubrik_azure_exocompute_cluster_attachment` is now sensitive. Mark any output that exposes it with `sensitive = true`. [See the upgrade guide](upgrade_guide_v1.13.0.md#the-manifest-field-of-the-rubrik_azure_exocompute_cluster_attachment-resource-is-sensitive).
 * **Breaking Change:** Some previously empty strings and maps are now null in the Azure archival location, Azure and GCP Exocompute, data center Azure subscription, GCP archival location, and GCP project resources. Update expressions that assume these values are never null. [See the affected fields in the upgrade guide](upgrade_guide_v1.13.0.md#significant-changes).
