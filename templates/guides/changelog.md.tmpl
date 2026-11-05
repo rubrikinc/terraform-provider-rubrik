@@ -100,6 +100,11 @@ page_title: "Changelog"
 * Migrate the `rubrik_azure_private_container_registry` resource to the Terraform Plugin Framework. The resource now
   supports import by identity, and state can be moved from `polaris_azure_private_container_registry` with a moved
   block. [[docs](../resources/azure_private_container_registry.md)]
+* Migrate the `rubrik_sla_domain_assignment` resource to the Terraform Plugin Framework. The `sla_domain_id`,
+  `existing_snapshot_retention` and `apply_changes_to_non_policy_snapshots` rules are now reported when the
+  configuration is planned, and not when it is applied. State can be moved from `polaris_sla_domain_assignment` with a
+  moved block. The resource has no resource identity, so it can only be imported using the import ID.
+  [[docs](../resources/sla_domain_assignment.md)]
 
 ## v1.12.0
 * New resource added for `rubrik_aws_cloud_application` which manages an AWS Cloud Application, grouping the resources
