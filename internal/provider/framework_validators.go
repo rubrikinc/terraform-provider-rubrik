@@ -28,6 +28,7 @@ import (
 	"fmt"
 	"io/fs"
 	"net"
+	"net/mail"
 	"os"
 	"slices"
 	"strconv"
@@ -469,4 +470,31 @@ func (v setMustContainValidator) ValidateSet(ctx context.Context, req validator.
 
 	res.Diagnostics.AddAttributeError(req.Path, "Missing required value",
 		fmt.Sprintf("%q must be included in the set", v.value))
+}
+
+// isEmailAddress returns a validator that checks if a string value is a valid
+// email address.
+func isEmailAddress() validator.String {
+	return isEmailAddressValidator{}
+}
+
+type isEmailAddressValidator struct{}
+
+func (v isEmailAddressValidator) Description(_ context.Context) string {
+	return "value must be a valid email address"
+}
+
+func (v isEmailAddressValidator) MarkdownDescription(ctx context.Context) string {
+	return v.Description(ctx)
+}
+
+func (v isEmailAddressValidator) ValidateString(_ context.Context, req validator.StringRequest, res *validator.StringResponse) {
+	if req.ConfigValue.IsNull() || req.ConfigValue.IsUnknown() {
+		return
+	}
+
+	if _, err := mail.ParseAddress(req.ConfigValue.ValueString()); err != nil {
+		res.Diagnostics.AddAttributeError(req.Path, "Invalid email address",
+			fmt.Sprintf("%q is not a valid email address", req.ConfigValue.ValueString()))
+	}
 }
