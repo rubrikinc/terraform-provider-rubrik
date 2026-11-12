@@ -107,6 +107,9 @@ page_title: "Changelog"
   reads the SLA domain back into the state. The error messages of the checks made when applying changed wording, and
   the maximum of one element of a block is no longer listed in the documentation, but is still enforced.
   [[docs](../resources/sla_domain.md)]
+* Migrate the `rubrik_sla_domain` data source to the Terraform Plugin Framework. Existing configurations keep working,
+  and the data source returns the same as before. The nested attributes are listed as `Attributes List` and not
+  `List of Object` in the documentation. [[docs](../data-sources/sla_domain.md)]
 
 ## v1.12.0
 * New resource added for `rubrik_aws_cloud_application` which manages an AWS Cloud Application, grouping the resources
