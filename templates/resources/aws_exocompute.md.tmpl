@@ -23,8 +23,8 @@ description: |-
 
 ### Optional
 
-- `assume_role` (String) IAM role ARN the provider assumes to update the application account's existing
-  CloudFormation stack when enabling or revoking automated KMS sharing. If set without `profile`, the default AWS
+- `assume_role` (String) IAM role ARN the provider assumes to apply the application account's
+  CloudFormation template when enabling or revoking automated KMS sharing. If set without `profile`, the default AWS
   credentials supply the identity that assumes the role.
 - `automated_key_sharing` (Boolean) Request automated KMS key sharing for an application configuration. Requires
   `host_account_id`. New mappings default to disabled. When omitted, the existing mapping's setting is kept.
@@ -33,7 +33,7 @@ description: |-
 - `cluster_security_group_id` (String) AWS security group ID for the cluster. Changing this forces a new resource to be created.
 - `host_account_id` (String) Exocompute host cloud account ID. Changing this forces a new resource to be created.
 - `node_security_group_id` (String) AWS security group ID for the nodes. Changing this forces a new resource to be created.
-- `profile` (String) Named AWS profile used to update the application account's existing CloudFormation stack
+- `profile` (String) Named AWS profile used to apply the application account's CloudFormation template
   when enabling or revoking automated KMS sharing. Provide `profile`, `assume_role`, or both to opt in to automatic
   stack updates. See [Single-account CloudFormation](#single-account-cloudformation).
 - `region` (String) AWS region to run the Exocompute instance in. Changing this forces a new resource to be created.
@@ -124,10 +124,11 @@ manual confirmation resource for a stack-based account.
 
 {{tffile "examples/resources/rubrik_aws_exocompute/cft_kms_sharing.tf"}}
 
-Use credentials for the **application** AWS account, not the host. They must be able to describe and update the
-onboarding stack and read the template summary, and AWS must have permission to apply the updated IAM resources.
-The provider verifies the account and stack ID, keeps the existing parameter values, and waits for both CloudFormation
-and RSC before completing the operation. Keep the credentials configured and usable until the revoke finishes.
+Use credentials for the **application** AWS account, not the host. They must be able to describe, update, and
+create the onboarding stack and apply its IAM resources. The provider verifies the AWS account and uses the
+stack name and region from RSC. As with account onboarding, it creates the stack if it is missing and waits for
+both CloudFormation and RSC before completing the operation. Keep the credentials configured and usable until
+the revoke finishes.
 Changing just the profile or role on an existing mapping does not replace it or replay a pending add.
 
 If neither credential option is supplied, open `cloud_formation_url` and apply the proposed AWS stack update
