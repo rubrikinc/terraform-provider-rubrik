@@ -28,7 +28,6 @@ import (
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-testing/compare"
-	"github.com/hashicorp/terraform-plugin-testing/config"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	"github.com/hashicorp/terraform-plugin-testing/knownvalue"
 	"github.com/hashicorp/terraform-plugin-testing/statecheck"
@@ -205,9 +204,9 @@ func TestAccAccountDataSource(t *testing.T) {
 func TestAccAccountDataSource_FrameworkMigration(t *testing.T) {
 	resource.Test(t, resource.TestCase{
 		ExternalProviders: map[string]resource.ExternalProvider{
-			"polaris-sdkv2": {
-				Source:            "rubrikinc/polaris",
-				VersionConstraint: "1.11.2",
+			"rubrik-sdkv2": {
+				Source:            "rubrikinc/rubrik",
+				VersionConstraint: "1.12.0",
 			},
 		},
 		ProtoV6ProviderFactories: protoV6ProviderFactories,
@@ -215,59 +214,50 @@ func TestAccAccountDataSource_FrameworkMigration(t *testing.T) {
 			// Verify that the SDKv2 and Framework data sources return
 			// identical values for every attribute.
 			Config: `
-				variable "credentials" {
-					type = string
+				provider "rubrik-sdkv2" {}
+
+				data "rubrik_account" "old" {
+					provider = rubrik-sdkv2
 				}
 
-				provider "polaris-sdkv2" {
-					credentials = var.credentials
-				}
-
-				data "polaris_account" "old" {
-					provider = polaris-sdkv2
-				}
-
-				data "polaris_account" "new" {}
+				data "rubrik_account" "new" {}
 			`,
-			ConfigVariables: config.Variables{
-				"credentials": config.StringVariable(testCredentials(t)),
-			},
 			ConfigStateChecks: []statecheck.StateCheck{
 				statecheck.CompareValuePairs(
-					"data.polaris_account.old", tfjsonpath.New(keyID),
-					"data.polaris_account.new", tfjsonpath.New(keyID),
+					"data.rubrik_account.old", tfjsonpath.New(keyID),
+					"data.rubrik_account.new", tfjsonpath.New(keyID),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.polaris_account.old", tfjsonpath.New(keyName),
-					"data.polaris_account.new", tfjsonpath.New(keyName),
+					"data.rubrik_account.old", tfjsonpath.New(keyName),
+					"data.rubrik_account.new", tfjsonpath.New(keyName),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.polaris_account.old", tfjsonpath.New(keyFQDN),
-					"data.polaris_account.new", tfjsonpath.New(keyFQDN),
+					"data.rubrik_account.old", tfjsonpath.New(keyFQDN),
+					"data.rubrik_account.new", tfjsonpath.New(keyFQDN),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.polaris_account.old", tfjsonpath.New(keyFeatures),
-					"data.polaris_account.new", tfjsonpath.New(keyFeatures),
+					"data.rubrik_account.old", tfjsonpath.New(keyFeatures),
+					"data.rubrik_account.new", tfjsonpath.New(keyFeatures),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.polaris_account.old", tfjsonpath.New(keyOperations),
-					"data.polaris_account.new", tfjsonpath.New(keyOperations),
+					"data.rubrik_account.old", tfjsonpath.New(keyOperations),
+					"data.rubrik_account.new", tfjsonpath.New(keyOperations),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.polaris_account.old", tfjsonpath.New(keyWorkloads),
-					"data.polaris_account.new", tfjsonpath.New(keyWorkloads),
+					"data.rubrik_account.old", tfjsonpath.New(keyWorkloads),
+					"data.rubrik_account.new", tfjsonpath.New(keyWorkloads),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.polaris_account.old", tfjsonpath.New(keyAws),
-					"data.polaris_account.new", tfjsonpath.New(keyAws),
+					"data.rubrik_account.old", tfjsonpath.New(keyAws),
+					"data.rubrik_account.new", tfjsonpath.New(keyAws),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.polaris_account.old", tfjsonpath.New(keyAzure),
-					"data.polaris_account.new", tfjsonpath.New(keyAzure),
+					"data.rubrik_account.old", tfjsonpath.New(keyAzure),
+					"data.rubrik_account.new", tfjsonpath.New(keyAzure),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.polaris_account.old", tfjsonpath.New(keyGcp),
-					"data.polaris_account.new", tfjsonpath.New(keyGcp),
+					"data.rubrik_account.old", tfjsonpath.New(keyGcp),
+					"data.rubrik_account.new", tfjsonpath.New(keyGcp),
 					compare.ValuesSame()),
 			},
 		}},
