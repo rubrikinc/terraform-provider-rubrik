@@ -129,18 +129,18 @@ func (d *dataCenterAWSAccountDataSource) Read(ctx context.Context, req datasourc
 		return
 	}
 
-	client, err := d.client.polaris()
+	polarisClient, err := d.client.polaris()
 	if err != nil {
-		res.Diagnostics.AddError("Client Error", err.Error())
+		res.Diagnostics.AddError("RSC client error", err.Error())
 		return
 	}
 
 	// Read the AWS cloud account using the name. We don't allow prefix searches
 	// since it would be impossible to uniquely identify a cloud account with a
 	// name being the prefix of another cloud account.
-	cloudAccount, err := archival.Wrap(client).AWSCloudAccountByName(ctx, config.Name.ValueString())
+	cloudAccount, err := archival.Wrap(polarisClient).AWSCloudAccountByName(ctx, config.Name.ValueString())
 	if err != nil {
-		res.Diagnostics.AddError("Failed to Read Data Center AWS Account", err.Error())
+		res.Diagnostics.AddError("Failed to read data center AWS account", err.Error())
 		return
 	}
 

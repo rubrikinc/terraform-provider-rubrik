@@ -80,24 +80,14 @@ func Provider() *schema.Provider {
 			keyPolarisAWSExocompute:                      resourceAwsExocompute(),
 			keyPolarisAWSExocomputeClusterAttachment:     resourceAwsExocomputeClusterAttachment(),
 			keyPolarisAWSPrivateContainerRegistry:        resourceAwsPrivateContainerRegistry(),
-			keyPolarisAzureArchivalLocation:              resourceAzureArchivalLocation(),
 			keyPolarisAzureCloudCluster:                  resourceAzureCloudCluster(),
-			keyPolarisAzureExocompute:                    resourceAzureExocompute(),
-			keyPolarisAzureExocomputeClusterAttachment:   resourceAzureExocomputeClusterAttachment(),
-			keyPolarisAzurePrivateContainerRegistry:      resourceAzurePrivateContainerRegistry(),
-			keyPolarisAzureServicePrincipal:              resourceAzureServicePrincipal(),
 			keyPolarisAzureSubscription:                  resourceAzureSubscription(),
 			keyPolarisCDMBootstrap:                       resourceCDMBootstrap(),
 			keyPolarisCDMBootstrapCCESAWS:                resourceCDMBootstrapCCESAWS(),
 			keyPolarisCDMBootstrapCCESAzure:              resourceCDMBootstrapCCESAzure(),
 			keyPolarisCDMRegistration:                    resourceCDMRegistration(),
 			keyPolarisDataCenterAWSAccount:               resourceDataCenterAWSAccount(),
-			keyPolarisDataCenterAzureSubscription:        resourceDataCenterAzureSubscription(),
 			keyPolarisDataCenterArchivalLocationAmazonS3: resourceDataCenterArchivalLocationAmazonS3(),
-			keyPolarisGCPArchivalLocation:                resourceGcpArchivalLocation(),
-			keyPolarisGCPExocompute:                      resourceGcpExocompute(),
-			keyPolarisGCPProject:                         resourceGcpProject(),
-			keyPolarisGCPServiceAccount:                  resourceGcpServiceAccount(),
 			keyPolarisRefresh:                            resourceRefresh(),
 			keyPolarisSLADomain:                          resourceSLADomain(),
 			keyPolarisSLADomainAssignment:                resourceSLADomainAssignment(),
@@ -105,23 +95,15 @@ func Provider() *schema.Provider {
 		}),
 
 		DataSourcesMap: withDeprecatedPolarisAlias(map[string]*schema.Resource{
-			keyPolarisAccount:                     dataSourceAccount(),
-			keyPolarisAWSArchivalLocation:         dataSourceAwsArchivalLocation(),
-			keyPolarisAzureArchivalLocation:       dataSourceAzureArchivalLocation(),
-			keyPolarisAzurePermissions:            dataSourceAzurePermissions(),
-			keyPolarisAzureSubscription:           dataSourceAzureSubscription(),
-			keyPolarisDataCenterArchivalLocation:  dataSourceDataCenterArchivalLocation(),
-			keyPolarisDataCenterAzureSubscription: dataSourceDataCenterAzureSubscription(),
-			keyPolarisDeployment:                  dataSourceDeployment(),
-			keyPolarisFeatures:                    dataSourceFeatures(),
-			keyPolarisGCPArchivalLocation:         dataSourceGcpArchivalLocation(),
-			keyPolarisGCPPermissions:              dataSourceGcpPermissions(),
-			keyPolarisGCPProject:                  dataSourceGcpProject(),
-			keyPolarisNCDArchivalLocation:         dataSourceNCDArchivalLocation(),
-			keyPolarisSnapshot:                    dataSourceSnapshot(),
-			keyPolarisSLADomain:                   dataSourceSLADomain(),
-			keyPolarisSLASourceCluster:            dataSourceSLASourceCluster(),
-			keyPolarisTagRule:                     dataSourceTagRule(),
+			keyPolarisAccount:                    dataSourceAccount(),
+			keyPolarisDataCenterArchivalLocation: dataSourceDataCenterArchivalLocation(),
+			keyPolarisDeployment:                 dataSourceDeployment(),
+			keyPolarisFeatures:                   dataSourceFeatures(),
+			keyPolarisNCDArchivalLocation:        dataSourceNCDArchivalLocation(),
+			keyPolarisSnapshot:                   dataSourceSnapshot(),
+			keyPolarisSLADomain:                  dataSourceSLADomain(),
+			keyPolarisSLASourceCluster:           dataSourceSLASourceCluster(),
+			keyPolarisTagRule:                    dataSourceTagRule(),
 		}),
 
 		ConfigureContextFunc: providerConfigure,
@@ -198,6 +180,11 @@ func (c *client) flag(ctx context.Context, name core.FeatureFlagName) bool {
 }
 
 func (c *client) polaris() (*polaris.Client, error) {
+	// The client is nil when the Framework calls a resource, e.g. a state
+	// upgrader, before the provider has been configured.
+	if c == nil {
+		return nil, errors.New("RSC functionality has not been configured: the provider has not been configured")
+	}
 	if c.polarisClient == nil {
 		err := errors.New("RSC functionality has not been configured")
 		if c.polarisErr != nil {

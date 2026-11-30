@@ -257,7 +257,7 @@ func (r *awsRCVArchivalLocationResource) Schema(ctx context.Context, _ resource.
 					Attributes: map[string]schema.Attribute{
 						keyKeyManagerID: schema.StringAttribute{
 							Required:    true,
-							Description: "KMS key manager ID (UUID).",
+							Description: "RSC key manager ID (UUID).",
 							Validators: []validator.String{
 								isUUID(),
 							},
@@ -543,7 +543,7 @@ func (r *awsRCVArchivalLocationResource) Update(ctx context.Context, req resourc
 			rekeyCtx, cancel := context.WithTimeout(ctx, timeout)
 			defer cancel()
 
-			err := archival.Wrap(polarisClient).RekeyRCVAWSMasterKey(rekeyCtx, id, gqlarchival.RekeyArchivalGroupMasterKeyParams{
+			err := archival.Wrap(polarisClient).RekeyMasterKey(rekeyCtx, id, gqlarchival.RekeyArchivalGroupMasterKeyParams{
 				AWSKMSKey: kmsKey,
 			})
 			if err != nil {

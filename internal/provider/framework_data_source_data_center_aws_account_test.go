@@ -24,43 +24,103 @@ import (
 	"regexp"
 	"testing"
 
+	"github.com/hashicorp/terraform-plugin-testing/compare"
+	"github.com/hashicorp/terraform-plugin-testing/config"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
+	"github.com/hashicorp/terraform-plugin-testing/statecheck"
+	"github.com/hashicorp/terraform-plugin-testing/tfjsonpath"
 )
 
-func TestAccDataCenterAWSAccountDataSource_validation(t *testing.T) {
+func TestAccDataCenterAWSAccountDataSourceInvalidConfigs(t *testing.T) {
+	missingName := regexp.MustCompile(`The\s+argument\s+"name"\s+is\s+required`)
+	invalidName := regexp.MustCompile(`value\s+must\s+not\s+be\s+empty\s+or\s+contain\s+only\s+whitespace`)
+
 	resource.Test(t, resource.TestCase{
 		ProtoV6ProviderFactories: protoV6ProviderFactories,
-		Steps: []resource.TestStep{
-			{
-				Config: `
-					data "rubrik_data_center_aws_account" "missing_name" {
-					}
-				`,
-				ExpectError: regexp.MustCompile(`Missing required argument`),
-			},
-			{
-				Config: `
-					data "rubrik_data_center_aws_account" "empty_name" {
-						name = ""
-					}
-				`,
-				ExpectError: regexp.MustCompile(`Invalid Value`),
-			},
-			{
-				Config: `
-					data "rubrik_data_center_aws_account" "whitespace_name" {
-						name = "   "
-					}
-				`,
-				ExpectError: regexp.MustCompile(`Invalid Value`),
-			},
-			{
-				Config: `
-					data "polaris_data_center_aws_account" "missing_name" {
-					}
-				`,
-				ExpectError: regexp.MustCompile(`Missing required argument`),
+		Steps: []resource.TestStep{{
+			// The account name must be specified.
+			Config: `
+				data "rubrik_data_center_aws_account" "missing_name" {}
+			`,
+			PlanOnly:    true,
+			ExpectError: missingName,
+		}, {
+			// The account name cannot be empty.
+			Config: `
+				data "rubrik_data_center_aws_account" "empty_name" {
+					name = ""
+				}
+			`,
+			PlanOnly:    true,
+			ExpectError: invalidName,
+		}, {
+			// The account name cannot consist only of whitespace.
+			Config: `
+				data "rubrik_data_center_aws_account" "whitespace_name" {
+					name = "   "
+				}
+			`,
+			PlanOnly:    true,
+			ExpectError: invalidName,
+		}, {
+			// The deprecated data source must also require the account name.
+			Config: `
+				data "polaris_data_center_aws_account" "missing_name" {}
+			`,
+			PlanOnly:    true,
+			ExpectError: missingName,
+		}},
+	})
+}
+
+// TestAccDataCenterAWSAccountDataSourceFrameworkMigration verifies that the
+// Framework data source returns the same values as Polaris 1.12.0 for an
+// existing data center AWS account.
+func TestAccDataCenterAWSAccountDataSourceFrameworkMigration(t *testing.T) {
+	_, fixture := loadRSCTestConfig(t)
+	if fixture.AWSDataCenterAccountName == "" {
+		t.Skip("AWS data center account fixture not available: awsDataCenterAccountName not set")
+	}
+
+	var checks []statecheck.StateCheck
+	for _, attr := range []string{keyID, keyAccessKey, keyConnectionStatus, keyDescription, keyName} {
+		checks = append(checks, statecheck.CompareValuePairs(
+			"data.polaris_data_center_aws_account.old", tfjsonpath.New(attr),
+			"data.rubrik_data_center_aws_account.new", tfjsonpath.New(attr),
+			compare.ValuesSame()))
+	}
+
+	resource.Test(t, resource.TestCase{
+		ExternalProviders: map[string]resource.ExternalProvider{
+			"polaris-sdkv2": {
+				Source:            "rubrikinc/polaris",
+				VersionConstraint: "1.12.0",
 			},
 		},
+		ProtoV6ProviderFactories: protoV6ProviderFactories,
+		Steps: []resource.TestStep{{
+			// Look up the same account by name with both providers and compare
+			// every returned attribute, including the access key ID.
+			Config: `
+				variable "name" {
+					type = string
+				}
+
+				provider "polaris-sdkv2" {}
+
+				data "polaris_data_center_aws_account" "old" {
+					provider = polaris-sdkv2
+					name     = var.name
+				}
+
+				data "rubrik_data_center_aws_account" "new" {
+					name = var.name
+				}
+			`,
+			ConfigVariables: config.Variables{
+				"name": config.StringVariable(fixture.AWSDataCenterAccountName),
+			},
+			ConfigStateChecks: checks,
+		}},
 	})
 }
