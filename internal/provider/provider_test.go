@@ -339,6 +339,9 @@ type testRSCConfig struct {
 	// Optional for acceptance tests, if omitted the tests are skipped.
 	AuthDomainID    string `json:"authDomainId"`
 	NewSSOGroupName string `json:"newSsoGroupName"`
+
+	// Name of a pre-existing data center AWS account in the RSC deployment.
+	AWSDataCenterAccountName string `json:"awsDataCenterAccountName"`
 }
 
 // loadRSCTestConfig loads an RSC test configuration using the default
