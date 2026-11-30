@@ -14,6 +14,12 @@ page_title: "Changelog"
   [[docs](../data-sources/azure_management_group_hierarchy.md)]
   Both management group types also have `polaris_` aliases in `rubrikinc/rubrik` for configurations that retain
   the `polaris` local provider name.
+* Add support for AWS accounts using multiple roles in the `rubrik_aws_cnp_artifacts` and `rubrik_aws_cnp_permissions`
+  data sources, using the new `native_id` field. Given the AWS account ID, the data sources return the roles and
+  policies matching the account's trust policies, or the role mode RSC uses for new accounts if it has not been
+  onboarded yet. Omitting `native_id` preserves the legacy single-role response.
+  See the [v1.13.0 upgrade guide](upgrade_guide_v1.13.0.md).
+  [[docs](../data-sources/aws_cnp_artifacts.md)]
 * Migrate the `rubrik_gcp_archival_location` data source to the Terraform Plugin Framework.
   [[docs](../data-sources/gcp_archival_location.md)]
 * Migrate the `rubrik_gcp_archival_location` resource to the Terraform Plugin Framework. The resource now supports
@@ -51,9 +57,58 @@ page_title: "Changelog"
   apply fail, trying to set the service account with an empty key.
 * Fix a bug in the `rubrik_gcp_archival_location` resource where the `storage_class` field was described as the AWS
   bucket storage class.
+* Fix a bug in the `rubrik_aws_cloud_cluster` resource where setting the `cloud_account_id` field in the state failed
+  after the cloud cluster was created. The planned value was kept and the error was only logged, except when the
+  provider was run by an acceptance test, where the error crashed the provider.
 * Fix the documentation of the `rubrik_gcp_service_account` resource, which said that the `name` field sets the name of
   the service account in RSC. Since v1.10.0, RSC always uses the client email of the service account key as the name,
   and the `name` field is not sent to RSC. [[docs](../resources/gcp_service_account.md)]
+* Migrate the `rubrik_azure_archival_location` data source to the Terraform Plugin Framework.
+  [[docs](../data-sources/azure_archival_location.md)]
+* Add support for the `key_vault_key` field in the `rubrik_azure_archival_location` data source. Reading an archival
+  location encrypted with a key from a key manager requires the `VIEW_KMS_KEY_VAULT` permission. See the
+  [v1.13.0 upgrade guide](upgrade_guide_v1.13.0.md). [[docs](../data-sources/azure_archival_location.md)]
+* Fix a bug in the `rubrik_azure_archival_location` data source where `customer_managed_key` returned unused customer
+  managed keys for an archival location encrypted with a key vault key.
+* Migrate the `rubrik_azure_archival_location` resource to the Terraform Plugin Framework. The resource now supports
+  import by identity, and state can be moved from `polaris_azure_archival_location` with a moved block.
+  [[docs](../resources/azure_archival_location.md)]
+* Improve the validation of the `storage_account_region` field and the `region` field of the `customer_managed_key`
+  block in the `rubrik_azure_archival_location` resource, only regions supported by RSC for archival locations are
+  accepted.
+* Improve the `rubrik_azure_archival_location` resource so that reading an archival location which isn't encrypted
+  with a key from a key manager no longer requires the `VIEW_KMS_KEY_VAULT` permission.
+* Migrate the `rubrik_azure_service_principal` resource to the Terraform Plugin Framework. State can be moved from
+  `polaris_azure_service_principal` with a moved block. [[docs](../resources/azure_service_principal.md)]
+* Migrate the `rubrik_azure_subscription` data source to the Terraform Plugin Framework.
+  [[docs](../data-sources/azure_subscription.md)]
+* Add support for reading the enabled features in the `rubrik_azure_subscription` data source. The new `feature`
+  attribute exposes each feature's permission groups, regions, status, resource group and user-assigned managed
+  identity. [[docs](../data-sources/azure_subscription.md)]
+* Migrate the `rubrik_azure_permissions` data source to the Terraform Plugin Framework.
+  [[docs](../data-sources/azure_permissions.md)]
+* **Deprecated:** Customer managed Exocompute in the `rubrik_azure_exocompute` resource, which is a configuration with
+  `region` but neither `subnet` nor `pod_overlay_network_cidr`. RSC no longer supports it, and the provider warns when
+  such a configuration is planned. [[docs](../resources/azure_exocompute.md)]
+* Migrate the `rubrik_azure_exocompute` resource to the Terraform Plugin Framework. The resource now supports import by
+  identity, and state can be moved from `polaris_azure_exocompute` with a moved block.
+  [[docs](../resources/azure_exocompute.md)]
+* **Deprecated:** The `rubrik_azure_exocompute_cluster_attachment` resource. RSC no longer supports customer managed
+  Exocompute.
+* Migrate the `rubrik_azure_exocompute_cluster_attachment` resource to the Terraform Plugin Framework. The resource
+  now supports resource identity, and state can be moved from `polaris_azure_exocompute_cluster_attachment` with a
+  moved block. Fix a bug where changing `token_refresh` failed. [[docs](../resources/azure_exocompute_cluster_attachment.md)]
+* **Breaking Change:** The `manifest` field of the `rubrik_azure_exocompute_cluster_attachment` resource is now
+  sensitive. An output exposing it must be marked `sensitive = true`. See the
+  [v1.13.0 upgrade guide](upgrade_guide_v1.13.0.md).
+* Migrate the `rubrik_data_center_azure_subscription` resource to the Terraform Plugin Framework. The resource now
+  supports import by identity, and state can be moved from `polaris_data_center_azure_subscription` with a moved block.
+  [[docs](../resources/data_center_azure_subscription.md)]
+* Migrate the `rubrik_data_center_azure_subscription` data source to the Terraform Plugin Framework.
+  [[docs](../data-sources/data_center_azure_subscription.md)]
+* Migrate the `rubrik_azure_private_container_registry` resource to the Terraform Plugin Framework. The resource now
+  supports import by identity, and state can be moved from `polaris_azure_private_container_registry` with a moved
+  block. [[docs](../resources/azure_private_container_registry.md)]
 
 ## v1.12.0
 * New resource added for `rubrik_aws_cloud_application` which manages an AWS Cloud Application, grouping the resources

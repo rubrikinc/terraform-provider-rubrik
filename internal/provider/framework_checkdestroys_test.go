@@ -503,6 +503,86 @@ func gcpPrivateContainerRegistryCheckDestroy(t *testing.T) func(*terraform.State
 	}
 }
 
+// azureExocomputeCheckDestroy verifies that all azure_exocompute resources have
+// been deleted. An application configuration is checked through its cloud
+// account mapping.
+func azureExocomputeCheckDestroy(t *testing.T) func(*terraform.State) error {
+	t.Helper()
+	polarisClient := testClient(t)
+
+	return func(s *terraform.State) error {
+		for _, rs := range s.RootModule().Resources {
+			if rs.Type != "polaris_azure_exocompute" && rs.Type != "rubrik_azure_exocompute" {
+				continue
+			}
+
+			if appID, ok := strings.CutPrefix(rs.Primary.ID, "app-"); ok {
+				id, err := uuid.Parse(appID)
+				if err != nil {
+					return err
+				}
+
+				_, err = exocompute.Wrap(polarisClient).AzureHostCloudAccount(t.Context(), id)
+				if err == nil {
+					return fmt.Errorf("azure_exocompute application configuration %s still exists", id)
+				}
+				if !errors.Is(err, graphql.ErrNotFound) {
+					return err
+				}
+				continue
+			}
+
+			id, err := uuid.Parse(rs.Primary.ID)
+			if err != nil {
+				return err
+			}
+
+			_, err = exocompute.Wrap(polarisClient).AzureConfigurationByID(t.Context(), id)
+			if err == nil {
+				return fmt.Errorf("azure_exocompute %s still exists", id)
+			}
+			if !errors.Is(err, graphql.ErrNotFound) {
+				return err
+			}
+		}
+
+		return nil
+	}
+}
+
+// azurePrivateContainerRegistryCheckDestroy verifies that all
+// azure_private_container_registry resources have been deleted. RSC returns an
+// empty registry URL, and no error, when there is no registry registered for
+// the cloud account.
+func azurePrivateContainerRegistryCheckDestroy(t *testing.T) func(*terraform.State) error {
+	t.Helper()
+	polarisClient := testClient(t)
+
+	return func(s *terraform.State) error {
+		for _, rs := range s.RootModule().Resources {
+			if rs.Type != "polaris_azure_private_container_registry" &&
+				rs.Type != "rubrik_azure_private_container_registry" {
+				continue
+			}
+
+			id, err := uuid.Parse(rs.Primary.ID)
+			if err != nil {
+				return err
+			}
+
+			registry, err := pcr.Wrap(polarisClient).AzureRegistry(t.Context(), id)
+			if err != nil {
+				return err
+			}
+			if registry.PCRDetails.RegistryURL != "" {
+				return fmt.Errorf("azure_private_container_registry %s still exists", id)
+			}
+		}
+
+		return nil
+	}
+}
+
 // azureManagementGroupCheckDestroy verifies that the test group has no managed
 // Azure subscription features left in RSC.
 func azureManagementGroupCheckDestroy(t *testing.T) func(*terraform.State) error {
@@ -551,6 +631,36 @@ func azureSubscriptionCheckDestroy(t *testing.T) func(*terraform.State) error {
 			_, err = azure.Wrap(polarisClient).SubscriptionByID(t.Context(), id)
 			if err == nil {
 				return fmt.Errorf("azure subscription %s still exists", id)
+			}
+			if !errors.Is(err, graphql.ErrNotFound) {
+				return err
+			}
+		}
+
+		return nil
+	}
+}
+
+// dataCenterAzureSubscriptionCheckDestroy verifies that all
+// data_center_azure_subscription resources have been deleted.
+func dataCenterAzureSubscriptionCheckDestroy(t *testing.T) func(*terraform.State) error {
+	t.Helper()
+	polarisClient := testClient(t)
+
+	return func(s *terraform.State) error {
+		for _, rs := range s.RootModule().Resources {
+			if rs.Type != "polaris_data_center_azure_subscription" && rs.Type != "rubrik_data_center_azure_subscription" {
+				continue
+			}
+
+			id, err := uuid.Parse(rs.Primary.ID)
+			if err != nil {
+				return err
+			}
+
+			_, err = archival.Wrap(polarisClient).AzureCloudAccountByID(t.Context(), id)
+			if err == nil {
+				return fmt.Errorf("data center azure subscription %s still exists", id)
 			}
 			if !errors.Is(err, graphql.ErrNotFound) {
 				return err
