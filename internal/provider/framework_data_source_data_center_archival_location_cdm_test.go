@@ -34,12 +34,7 @@ import (
 )
 
 func TestAccCDMDataCenterArchivalLocationDataSource(t *testing.T) {
-	_, dc := loadDataCenterTestConfig(t)
-	if len(dc.ArchivalLocations) == 0 {
-		t.Fatal("TEST_DATACENTER_FILE has no archival locations")
-	}
-
-	for _, loc := range dc.ArchivalLocations {
+	for _, loc := range testDataCenterArchivalLocations(t) {
 		t.Run(loc.LocationName, func(t *testing.T) {
 			const ds = "data.rubrik_data_center_archival_location.test"
 			resource.Test(t, resource.TestCase{
@@ -61,13 +56,13 @@ func TestAccCDMDataCenterArchivalLocationDataSource(t *testing.T) {
 						}
 					`,
 					ConfigVariables: config.Variables{
-						"cluster_id": config.StringVariable(dc.ClusterUUID.String()),
+						"cluster_id": config.StringVariable(testClusterID(t)),
 						"name":       config.StringVariable(loc.LocationName),
 					},
 					ConfigStateChecks: []statecheck.StateCheck{
 						statecheck.ExpectKnownValue(ds, tfjsonpath.New(keyID), knownvalue.StringExact(loc.LocationID)),
 						statecheck.ExpectKnownValue(ds, tfjsonpath.New(keyClusterID),
-							knownvalue.StringExact(dc.ClusterUUID.String())),
+							knownvalue.StringExact(testClusterID(t))),
 						statecheck.ExpectKnownValue(ds, tfjsonpath.New(keyName), knownvalue.StringExact(loc.LocationName)),
 						statecheck.ExpectKnownValue(ds, tfjsonpath.New(keyTargetType),
 							knownvalue.StringExact(loc.LocationType)),
@@ -87,17 +82,13 @@ func TestAccCDMDataCenterArchivalLocationDataSource(t *testing.T) {
 // that the migrated data_center_archival_location data source is backwards
 // compatible with the SDKv2 provider.
 func TestAccCDMDataCenterArchivalLocationDataSource_FrameworkMigration(t *testing.T) {
-	_, dc := loadDataCenterTestConfig(t)
-	if len(dc.ArchivalLocations) == 0 {
-		t.Fatal("TEST_DATACENTER_FILE has no archival locations")
-	}
-	loc := dc.ArchivalLocations[0]
+	loc := testDataCenterArchivalLocations(t)[0]
 
 	resource.Test(t, resource.TestCase{
 		ExternalProviders: map[string]resource.ExternalProvider{
-			"polaris-sdkv2": {
-				Source:            "rubrikinc/polaris",
-				VersionConstraint: "1.11.2",
+			"rubrik-sdkv2": {
+				Source:            "rubrikinc/rubrik",
+				VersionConstraint: "1.12.0",
 			},
 		},
 		ProtoV6ProviderFactories: protoV6ProviderFactories,
@@ -105,9 +96,6 @@ func TestAccCDMDataCenterArchivalLocationDataSource_FrameworkMigration(t *testin
 			// Verify that the SDKv2 and Framework data sources return
 			// identical values for every attribute.
 			Config: `
-				variable "credentials" {
-					type = string
-				}
 				variable "cluster_id" {
 					type = string
 				}
@@ -115,59 +103,56 @@ func TestAccCDMDataCenterArchivalLocationDataSource_FrameworkMigration(t *testin
 					type = string
 				}
 
-				provider "polaris-sdkv2" {
-					credentials = var.credentials
-				}
+				provider "rubrik-sdkv2" {}
 
-				data "polaris_data_center_archival_location" "old" {
-					provider = polaris-sdkv2
+				data "rubrik_data_center_archival_location" "old" {
+					provider = rubrik-sdkv2
 
 					cluster_id = var.cluster_id
 					name       = var.name
 				}
 
-				data "polaris_data_center_archival_location" "new" {
+				data "rubrik_data_center_archival_location" "new" {
 					cluster_id = var.cluster_id
 					name       = var.name
 				}
 			`,
 			ConfigVariables: config.Variables{
-				"credentials": config.StringVariable(testCredentials(t)),
-				"cluster_id":  config.StringVariable(dc.ClusterUUID.String()),
-				"name":        config.StringVariable(loc.LocationName),
+				"cluster_id": config.StringVariable(testClusterID(t)),
+				"name":       config.StringVariable(loc.LocationName),
 			},
 			ConfigStateChecks: []statecheck.StateCheck{
 				statecheck.CompareValuePairs(
-					"data.polaris_data_center_archival_location.old", tfjsonpath.New(keyID),
-					"data.polaris_data_center_archival_location.new", tfjsonpath.New(keyID),
+					"data.rubrik_data_center_archival_location.old", tfjsonpath.New(keyID),
+					"data.rubrik_data_center_archival_location.new", tfjsonpath.New(keyID),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.polaris_data_center_archival_location.old", tfjsonpath.New(keyName),
-					"data.polaris_data_center_archival_location.new", tfjsonpath.New(keyName),
+					"data.rubrik_data_center_archival_location.old", tfjsonpath.New(keyName),
+					"data.rubrik_data_center_archival_location.new", tfjsonpath.New(keyName),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.polaris_data_center_archival_location.old", tfjsonpath.New(keyStatus),
-					"data.polaris_data_center_archival_location.new", tfjsonpath.New(keyStatus),
+					"data.rubrik_data_center_archival_location.old", tfjsonpath.New(keyStatus),
+					"data.rubrik_data_center_archival_location.new", tfjsonpath.New(keyStatus),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.polaris_data_center_archival_location.old", tfjsonpath.New(keyTargetType),
-					"data.polaris_data_center_archival_location.new", tfjsonpath.New(keyTargetType),
+					"data.rubrik_data_center_archival_location.old", tfjsonpath.New(keyTargetType),
+					"data.rubrik_data_center_archival_location.new", tfjsonpath.New(keyTargetType),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.polaris_data_center_archival_location.old", tfjsonpath.New(keyActive),
-					"data.polaris_data_center_archival_location.new", tfjsonpath.New(keyActive),
+					"data.rubrik_data_center_archival_location.old", tfjsonpath.New(keyActive),
+					"data.rubrik_data_center_archival_location.new", tfjsonpath.New(keyActive),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.polaris_data_center_archival_location.old", tfjsonpath.New(keyClusterName),
-					"data.polaris_data_center_archival_location.new", tfjsonpath.New(keyClusterName),
+					"data.rubrik_data_center_archival_location.old", tfjsonpath.New(keyClusterName),
+					"data.rubrik_data_center_archival_location.new", tfjsonpath.New(keyClusterName),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.polaris_data_center_archival_location.old", tfjsonpath.New(keyClusterStatus),
-					"data.polaris_data_center_archival_location.new", tfjsonpath.New(keyClusterStatus),
+					"data.rubrik_data_center_archival_location.old", tfjsonpath.New(keyClusterStatus),
+					"data.rubrik_data_center_archival_location.new", tfjsonpath.New(keyClusterStatus),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.polaris_data_center_archival_location.old", tfjsonpath.New(keyClusterVersion),
-					"data.polaris_data_center_archival_location.new", tfjsonpath.New(keyClusterVersion),
+					"data.rubrik_data_center_archival_location.old", tfjsonpath.New(keyClusterVersion),
+					"data.rubrik_data_center_archival_location.new", tfjsonpath.New(keyClusterVersion),
 					compare.ValuesSame()),
 			},
 		}},

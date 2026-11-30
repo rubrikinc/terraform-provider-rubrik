@@ -70,6 +70,22 @@ func testClusterID(t *testing.T) string {
 	return dc.ClusterUUID.String()
 }
 
+// testDataCenterArchivalLocations returns the archival locations of the CDM
+// cluster from the Data Center test configuration (TEST_DATACENTER_FILE). The
+// test fails if the configuration has none, since the tests which use them
+// can't run without.
+func testDataCenterArchivalLocations(t *testing.T) []testArchivalLocation {
+	t.Helper()
+	skipUnlessAcceptanceTest(t)
+
+	_, dc := loadDataCenterTestConfig(t)
+	if len(dc.ArchivalLocations) == 0 {
+		t.Fatal("Data center archival locations fixture not available: archivalLocations not set")
+	}
+
+	return dc.ArchivalLocations
+}
+
 // testClusterIdentity returns the CDM cluster UUID, name and installed version
 // from the Data Center test configuration (TEST_DATACENTER_FILE), for use in
 // test config variables and attribute checks. The name and version are required
