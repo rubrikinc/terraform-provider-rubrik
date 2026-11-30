@@ -358,9 +358,9 @@ func TestAccTagRuleResource_PlanValidation(t *testing.T) {
 func TestAccTagRuleResource_FrameworkMigration(t *testing.T) {
 	resource.Test(t, resource.TestCase{
 		ExternalProviders: map[string]resource.ExternalProvider{
-			"polaris-sdkv2": {
-				Source:            "rubrikinc/polaris",
-				VersionConstraint: "1.11.2",
+			"rubrik-sdkv2": {
+				Source:            "rubrikinc/rubrik",
+				VersionConstraint: "1.12.0",
 			},
 		},
 		ProtoV6ProviderFactories: protoV6ProviderFactories,
@@ -369,16 +369,10 @@ func TestAccTagRuleResource_FrameworkMigration(t *testing.T) {
 			// Create a tag rule with the SDKv2 resource, and verify that the
 			// SDKv2 and Framework data sources return identical values.
 			Config: `
-				variable "credentials" {
-					type = string
-				}
+				provider "rubrik-sdkv2" {}
 
-				provider "polaris-sdkv2" {
-					credentials = var.credentials
-				}
-
-				resource "polaris_tag_rule" "rule" {
-					provider = polaris-sdkv2
+				resource "rubrik_tag_rule" "rule" {
+					provider = rubrik-sdkv2
 
 					name        = "Terraform Test Tag Rule Migration"
 					object_type = "AWS_EC2_INSTANCE"
@@ -389,47 +383,44 @@ func TestAccTagRuleResource_FrameworkMigration(t *testing.T) {
 					}
 				}
 
-				data "polaris_tag_rule" "old" {
-					provider = polaris-sdkv2
+				data "rubrik_tag_rule" "old" {
+					provider = rubrik-sdkv2
 
-					id = polaris_tag_rule.rule.id
+					id = rubrik_tag_rule.rule.id
 				}
 
-				data "polaris_tag_rule" "new" {
-					id = polaris_tag_rule.rule.id
+				data "rubrik_tag_rule" "new" {
+					id = rubrik_tag_rule.rule.id
 				}
 			`,
-			ConfigVariables: config.Variables{
-				"credentials": config.StringVariable(testCredentials(t)),
-			},
 			ConfigStateChecks: []statecheck.StateCheck{
 				statecheck.CompareValuePairs(
-					"data.polaris_tag_rule.old", tfjsonpath.New(keyID),
-					"data.polaris_tag_rule.new", tfjsonpath.New(keyID),
+					"data.rubrik_tag_rule.old", tfjsonpath.New(keyID),
+					"data.rubrik_tag_rule.new", tfjsonpath.New(keyID),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.polaris_tag_rule.old", tfjsonpath.New(keyName),
-					"data.polaris_tag_rule.new", tfjsonpath.New(keyName),
+					"data.rubrik_tag_rule.old", tfjsonpath.New(keyName),
+					"data.rubrik_tag_rule.new", tfjsonpath.New(keyName),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.polaris_tag_rule.old", tfjsonpath.New(keyObjectType),
-					"data.polaris_tag_rule.new", tfjsonpath.New(keyObjectType),
+					"data.rubrik_tag_rule.old", tfjsonpath.New(keyObjectType),
+					"data.rubrik_tag_rule.new", tfjsonpath.New(keyObjectType),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.polaris_tag_rule.old", tfjsonpath.New(keyTag),
-					"data.polaris_tag_rule.new", tfjsonpath.New(keyTag),
+					"data.rubrik_tag_rule.old", tfjsonpath.New(keyTag),
+					"data.rubrik_tag_rule.new", tfjsonpath.New(keyTag),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.polaris_tag_rule.old", tfjsonpath.New(keyTagKey),
-					"data.polaris_tag_rule.new", tfjsonpath.New(keyTagKey),
+					"data.rubrik_tag_rule.old", tfjsonpath.New(keyTagKey),
+					"data.rubrik_tag_rule.new", tfjsonpath.New(keyTagKey),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.polaris_tag_rule.old", tfjsonpath.New(keyTagValue),
-					"data.polaris_tag_rule.new", tfjsonpath.New(keyTagValue),
+					"data.rubrik_tag_rule.old", tfjsonpath.New(keyTagValue),
+					"data.rubrik_tag_rule.new", tfjsonpath.New(keyTagValue),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.polaris_tag_rule.old", tfjsonpath.New(keyTagAllValues),
-					"data.polaris_tag_rule.new", tfjsonpath.New(keyTagAllValues),
+					"data.rubrik_tag_rule.old", tfjsonpath.New(keyTagAllValues),
+					"data.rubrik_tag_rule.new", tfjsonpath.New(keyTagAllValues),
 					compare.ValuesSame()),
 			},
 		}},
