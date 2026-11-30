@@ -100,6 +100,13 @@ page_title: "Changelog"
 * Migrate the `rubrik_azure_private_container_registry` resource to the Terraform Plugin Framework. The resource now
   supports import by identity, and state can be moved from `polaris_azure_private_container_registry` with a moved
   block. [[docs](../resources/azure_private_container_registry.md)]
+* Migrate the `rubrik_sla_domain` resource to the Terraform Plugin Framework. The resource now supports import by
+  identity, and state can be moved from `polaris_sla_domain` with a `moved` block. Existing configurations and state
+  keep working. A plan which violates one of the rules which depend on more than one attribute, e.g. a
+  `minute_schedule` for the `AWS_CONFIG_OBJECT_TYPE` object type, is still rejected when planning, and an update now
+  reads the SLA domain back into the state. The error messages of the checks made when applying changed wording, and
+  the maximum of one element of a block is no longer listed in the documentation, but is still enforced.
+  [[docs](../resources/sla_domain.md)]
 
 ## v1.12.0
 * New resource added for `rubrik_aws_cloud_application` which manages an AWS Cloud Application, grouping the resources
