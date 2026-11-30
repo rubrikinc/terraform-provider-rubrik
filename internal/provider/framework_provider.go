@@ -204,6 +204,8 @@ func (p *FrameworkProvider) DataSources(ctx context.Context) []func() datasource
 	return []func() datasource.DataSource{
 		newAwsAccountDataSource,
 		newPolarisAwsAccountDataSource,
+		newAwsArchivalLocationDataSource,
+		newPolarisAwsArchivalLocationDataSource,
 		newAwsArtifactsDataSource,
 		newPolarisAwsArtifactsDataSource,
 		newAwsPermissionGroupsDataSource,
@@ -234,6 +236,8 @@ func (p *FrameworkProvider) DataSources(ctx context.Context) []func() datasource
 		newPolarisAzurePermissionsDataSource,
 		newClusterSettingsDataSource,
 		newClusterVersionsDataSource,
+		newDataCenterAWSAccountDataSource,
+		newPolarisDataCenterAWSAccountDataSource,
 		newDataCenterAzureSubscriptionDataSource,
 		newPolarisDataCenterAzureSubscriptionDataSource,
 		newDataSecurityPolicyDataSource,
