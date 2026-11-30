@@ -32,19 +32,10 @@ import (
 	"github.com/hashicorp/terraform-plugin-testing/tfjsonpath"
 )
 
-// TestAccAWSArchivalLocationResource onboards the AWS account with the Cloud
-// Native Archival feature, creates a source region archival location encrypted
-// with the AWS managed S3 key, updates and imports it, and reads it with the
-// data source. A specific region archival location needs a customer managed
-// key, which TestAccAWSArchivalLocationKMSKeyResource covers instead.
-func TestAccAWSArchivalLocationResource(t *testing.T) {
-	skipUnlessAWSArchivalDefined(t)
-
-	name := testUniqueName(t)
-
-	// Note, the Terraform Plugin Testing package does not support for_each on
-	// data source or resources, only count.
-	const conf = `
+// awsArchivalLocationTestConfig onboards the test AWS account with Cloud
+// Native Archival and creates a source-region archival location.
+// Terraform Plugin Testing supports count, but not for_each, in this config.
+const awsArchivalLocationTestConfig = `
 		variable "account_name" {
 			type = string
 		}
@@ -138,6 +129,17 @@ func TestAccAWSArchivalLocationResource(t *testing.T) {
 			bucket_tags   = var.bucket_tags
 		}
 	`
+
+// TestAccAWSArchivalLocationResource onboards the AWS account with the Cloud
+// Native Archival feature, creates a source region archival location encrypted
+// with the AWS managed S3 key, updates and imports it, and reads it with the
+// data source. A specific region archival location needs a customer managed
+// key, which TestAccAWSArchivalLocationKMSKeyResource covers instead.
+func TestAccAWSArchivalLocationResource(t *testing.T) {
+	skipUnlessAWSArchivalDefined(t)
+
+	name := testUniqueName(t)
+	const conf = awsArchivalLocationTestConfig
 
 	resource.Test(t, resource.TestCase{
 		ProtoV6ProviderFactories: protoV6ProviderFactories,
