@@ -31,13 +31,17 @@ import (
 	"github.com/google/uuid"
 	"github.com/hashicorp/terraform-plugin-testing/terraform"
 	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/access"
+	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/archival"
 	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/aws"
 	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/azure"
+	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/cloudapp"
 	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/dspm"
+	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/exocompute"
 	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/gcp"
 	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/graphql"
 	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/graphql/core"
 	gqltags "github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/graphql/tags"
+	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/kms"
 	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/pcr"
 	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/sla"
 	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/tags"
@@ -103,6 +107,38 @@ func awsCnpAccountCheckDestroy(t *testing.T) func(*terraform.State) error {
 	}
 }
 
+// awsCloudApplicationCheckDestroy verifies that all
+// aws_cloud_application resources have been deleted.
+func awsCloudApplicationCheckDestroy(t *testing.T) func(*terraform.State) error {
+	t.Helper()
+	polarisClient := testClient(t)
+
+	return func(s *terraform.State) error {
+		for _, rs := range s.RootModule().Resources {
+			if rs.Type != "polaris_aws_cloud_application" && rs.Type != "rubrik_aws_cloud_application" {
+				continue
+			}
+
+			id, err := uuid.Parse(rs.Primary.ID)
+			if err != nil {
+				return err
+			}
+
+			// RSC deletes an application by archiving it, which ApplicationByID
+			// reports as not found.
+			_, err = cloudapp.Wrap(polarisClient).ApplicationByID(t.Context(), id)
+			if err == nil {
+				return fmt.Errorf("aws_cloud_application %s still exists", id)
+			}
+			if !errors.Is(err, graphql.ErrNotFound) {
+				return err
+			}
+		}
+
+		return nil
+	}
+}
+
 // awsCnpAccountAttachmentsCheckDestroy verifies that all
 // aws_cnp_account_attachments resources have been deleted. Since attachments
 // share their lifecycle with the parent aws_cnp_account, the parent account
@@ -125,6 +161,276 @@ func awsCnpAccountAttachmentsCheckDestroy(t *testing.T) func(*terraform.State) e
 			_, err = aws.Wrap(polarisClient).AccountByID(t.Context(), id)
 			if err == nil {
 				return fmt.Errorf("aws_cnp_account_attachments %s still exists", id)
+			}
+			if !errors.Is(err, graphql.ErrNotFound) {
+				return err
+			}
+		}
+
+		return nil
+	}
+}
+
+// awsRCVArchivalLocationCheckDestroy verifies that all aws_rcv_archival_location
+// resources have been deleted.
+func awsRCVArchivalLocationCheckDestroy(t *testing.T) func(*terraform.State) error {
+	t.Helper()
+	polarisClient := testClient(t)
+
+	return func(s *terraform.State) error {
+		for _, rs := range s.RootModule().Resources {
+			if rs.Type != "polaris_aws_rcv_archival_location" && rs.Type != "rubrik_aws_rcv_archival_location" {
+				continue
+			}
+
+			id, err := uuid.Parse(rs.Primary.ID)
+			if err != nil {
+				return err
+			}
+
+			_, err = archival.Wrap(polarisClient).RCVAWSTargetMappingByID(t.Context(), id)
+			if err == nil {
+				return fmt.Errorf("aws_rcv_archival_location %s still exists", id)
+			}
+			if !errors.Is(err, graphql.ErrNotFound) {
+				return err
+			}
+		}
+
+		return nil
+	}
+}
+
+// azureRCVArchivalLocationCheckDestroy verifies that all
+// azure_rcv_archival_location resources have been deleted.
+func azureRCVArchivalLocationCheckDestroy(t *testing.T) func(*terraform.State) error {
+	t.Helper()
+	polarisClient := testClient(t)
+
+	return func(s *terraform.State) error {
+		for _, rs := range s.RootModule().Resources {
+			if rs.Type != "polaris_azure_rcv_archival_location" && rs.Type != "rubrik_azure_rcv_archival_location" {
+				continue
+			}
+
+			id, err := uuid.Parse(rs.Primary.ID)
+			if err != nil {
+				return err
+			}
+
+			_, err = archival.Wrap(polarisClient).RCVAzureTargetMappingByID(t.Context(), id)
+			if err == nil {
+				return fmt.Errorf("azure_rcv_archival_location %s still exists", id)
+			}
+			if !errors.Is(err, graphql.ErrNotFound) {
+				return err
+			}
+		}
+
+		return nil
+	}
+}
+
+// gcpRCVArchivalLocationCheckDestroy verifies that all gcp_rcv_archival_location
+// resources have been deleted.
+func gcpRCVArchivalLocationCheckDestroy(t *testing.T) func(*terraform.State) error {
+	t.Helper()
+	polarisClient := testClient(t)
+
+	return func(s *terraform.State) error {
+		for _, rs := range s.RootModule().Resources {
+			if rs.Type != "polaris_gcp_rcv_archival_location" && rs.Type != "rubrik_gcp_rcv_archival_location" {
+				continue
+			}
+
+			id, err := uuid.Parse(rs.Primary.ID)
+			if err != nil {
+				return err
+			}
+
+			_, err = archival.Wrap(polarisClient).RCVGCPTargetMappingByID(t.Context(), id)
+			if err == nil {
+				return fmt.Errorf("gcp_rcv_archival_location %s still exists", id)
+			}
+			if !errors.Is(err, graphql.ErrNotFound) {
+				return err
+			}
+		}
+
+		return nil
+	}
+}
+
+// awsArchivalLocationCheckDestroy verifies that all aws_archival_location
+// resources have been deleted.
+func awsArchivalLocationCheckDestroy(t *testing.T) func(*terraform.State) error {
+	t.Helper()
+	polarisClient := testClient(t)
+
+	return func(s *terraform.State) error {
+		for _, rs := range s.RootModule().Resources {
+			if rs.Type != "polaris_aws_archival_location" && rs.Type != "rubrik_aws_archival_location" {
+				continue
+			}
+
+			id, err := uuid.Parse(rs.Primary.ID)
+			if err != nil {
+				return err
+			}
+
+			_, err = archival.Wrap(polarisClient).AWSTargetMappingByID(t.Context(), id)
+			if err == nil {
+				return fmt.Errorf("aws_archival_location %s still exists", id)
+			}
+			if !errors.Is(err, graphql.ErrNotFound) {
+				return err
+			}
+		}
+
+		return nil
+	}
+}
+
+// azureArchivalLocationCheckDestroy verifies that all azure_archival_location
+// resources have been deleted.
+func azureArchivalLocationCheckDestroy(t *testing.T) func(*terraform.State) error {
+	t.Helper()
+	polarisClient := testClient(t)
+
+	return func(s *terraform.State) error {
+		for _, rs := range s.RootModule().Resources {
+			if rs.Type != "polaris_azure_archival_location" && rs.Type != "rubrik_azure_archival_location" {
+				continue
+			}
+
+			id, err := uuid.Parse(rs.Primary.ID)
+			if err != nil {
+				return err
+			}
+
+			_, err = archival.Wrap(polarisClient).AzureTargetMappingByID(t.Context(), id)
+			if err == nil {
+				return fmt.Errorf("azure_archival_location %s still exists", id)
+			}
+			if !errors.Is(err, graphql.ErrNotFound) {
+				return err
+			}
+		}
+
+		return nil
+	}
+}
+
+// gcpArchivalLocationCheckDestroy verifies that all gcp_archival_location
+// resources have been deleted.
+func gcpArchivalLocationCheckDestroy(t *testing.T) func(*terraform.State) error {
+	t.Helper()
+	polarisClient := testClient(t)
+
+	return func(s *terraform.State) error {
+		for _, rs := range s.RootModule().Resources {
+			if rs.Type != "polaris_gcp_archival_location" && rs.Type != "rubrik_gcp_archival_location" {
+				continue
+			}
+
+			id, err := uuid.Parse(rs.Primary.ID)
+			if err != nil {
+				return err
+			}
+
+			_, err = archival.Wrap(polarisClient).GCPTargetMappingByID(t.Context(), id)
+			if err == nil {
+				return fmt.Errorf("gcp_archival_location %s still exists", id)
+			}
+			if !errors.Is(err, graphql.ErrNotFound) {
+				return err
+			}
+		}
+
+		return nil
+	}
+}
+
+// awsKeyManagerCheckDestroy verifies that all aws_key_manager resources
+// have been deleted.
+func awsKeyManagerCheckDestroy(t *testing.T) func(*terraform.State) error {
+	t.Helper()
+	polarisClient := testClient(t)
+
+	return func(s *terraform.State) error {
+		for _, rs := range s.RootModule().Resources {
+			if rs.Type != "polaris_aws_key_manager" && rs.Type != "rubrik_aws_key_manager" {
+				continue
+			}
+
+			id, err := uuid.Parse(rs.Primary.ID)
+			if err != nil {
+				return err
+			}
+
+			_, err = kms.Wrap(polarisClient).AWSKeyManagerByID(t.Context(), id)
+			if err == nil {
+				return fmt.Errorf("aws_key_manager %s still exists", id)
+			}
+			if !errors.Is(err, graphql.ErrNotFound) {
+				return err
+			}
+		}
+
+		return nil
+	}
+}
+
+// azureKeyManagerCheckDestroy verifies that all azure_key_manager
+// resources have been deleted.
+func azureKeyManagerCheckDestroy(t *testing.T) func(*terraform.State) error {
+	t.Helper()
+	polarisClient := testClient(t)
+
+	return func(s *terraform.State) error {
+		for _, rs := range s.RootModule().Resources {
+			if rs.Type != "polaris_azure_key_manager" && rs.Type != "rubrik_azure_key_manager" {
+				continue
+			}
+
+			id, err := uuid.Parse(rs.Primary.ID)
+			if err != nil {
+				return err
+			}
+
+			_, err = kms.Wrap(polarisClient).AzureKeyManagerByID(t.Context(), id)
+			if err == nil {
+				return fmt.Errorf("azure_key_manager %s still exists", id)
+			}
+			if !errors.Is(err, graphql.ErrNotFound) {
+				return err
+			}
+		}
+
+		return nil
+	}
+}
+
+// gcpKeyManagerCheckDestroy verifies that all gcp_key_manager resources
+// have been deleted.
+func gcpKeyManagerCheckDestroy(t *testing.T) func(*terraform.State) error {
+	t.Helper()
+	polarisClient := testClient(t)
+
+	return func(s *terraform.State) error {
+		for _, rs := range s.RootModule().Resources {
+			if rs.Type != "polaris_gcp_key_manager" && rs.Type != "rubrik_gcp_key_manager" {
+				continue
+			}
+
+			id, err := uuid.Parse(rs.Primary.ID)
+			if err != nil {
+				return err
+			}
+
+			_, err = kms.Wrap(polarisClient).GCPKeyManagerByID(t.Context(), id)
+			if err == nil {
+				return fmt.Errorf("gcp_key_manager %s still exists", id)
 			}
 			if !errors.Is(err, graphql.ErrNotFound) {
 				return err
@@ -197,6 +503,86 @@ func gcpPrivateContainerRegistryCheckDestroy(t *testing.T) func(*terraform.State
 	}
 }
 
+// azureExocomputeCheckDestroy verifies that all azure_exocompute resources have
+// been deleted. An application configuration is checked through its cloud
+// account mapping.
+func azureExocomputeCheckDestroy(t *testing.T) func(*terraform.State) error {
+	t.Helper()
+	polarisClient := testClient(t)
+
+	return func(s *terraform.State) error {
+		for _, rs := range s.RootModule().Resources {
+			if rs.Type != "polaris_azure_exocompute" && rs.Type != "rubrik_azure_exocompute" {
+				continue
+			}
+
+			if appID, ok := strings.CutPrefix(rs.Primary.ID, "app-"); ok {
+				id, err := uuid.Parse(appID)
+				if err != nil {
+					return err
+				}
+
+				_, err = exocompute.Wrap(polarisClient).AzureHostCloudAccount(t.Context(), id)
+				if err == nil {
+					return fmt.Errorf("azure_exocompute application configuration %s still exists", id)
+				}
+				if !errors.Is(err, graphql.ErrNotFound) {
+					return err
+				}
+				continue
+			}
+
+			id, err := uuid.Parse(rs.Primary.ID)
+			if err != nil {
+				return err
+			}
+
+			_, err = exocompute.Wrap(polarisClient).AzureConfigurationByID(t.Context(), id)
+			if err == nil {
+				return fmt.Errorf("azure_exocompute %s still exists", id)
+			}
+			if !errors.Is(err, graphql.ErrNotFound) {
+				return err
+			}
+		}
+
+		return nil
+	}
+}
+
+// azurePrivateContainerRegistryCheckDestroy verifies that all
+// azure_private_container_registry resources have been deleted. RSC returns an
+// empty registry URL, and no error, when there is no registry registered for
+// the cloud account.
+func azurePrivateContainerRegistryCheckDestroy(t *testing.T) func(*terraform.State) error {
+	t.Helper()
+	polarisClient := testClient(t)
+
+	return func(s *terraform.State) error {
+		for _, rs := range s.RootModule().Resources {
+			if rs.Type != "polaris_azure_private_container_registry" &&
+				rs.Type != "rubrik_azure_private_container_registry" {
+				continue
+			}
+
+			id, err := uuid.Parse(rs.Primary.ID)
+			if err != nil {
+				return err
+			}
+
+			registry, err := pcr.Wrap(polarisClient).AzureRegistry(t.Context(), id)
+			if err != nil {
+				return err
+			}
+			if registry.PCRDetails.RegistryURL != "" {
+				return fmt.Errorf("azure_private_container_registry %s still exists", id)
+			}
+		}
+
+		return nil
+	}
+}
+
 // azureSubscriptionCheckDestroy verifies that all azure_subscription resources
 // have been deleted.
 func azureSubscriptionCheckDestroy(t *testing.T) func(*terraform.State) error {
@@ -217,6 +603,36 @@ func azureSubscriptionCheckDestroy(t *testing.T) func(*terraform.State) error {
 			_, err = azure.Wrap(polarisClient).SubscriptionByID(t.Context(), id)
 			if err == nil {
 				return fmt.Errorf("azure subscription %s still exists", id)
+			}
+			if !errors.Is(err, graphql.ErrNotFound) {
+				return err
+			}
+		}
+
+		return nil
+	}
+}
+
+// dataCenterAzureSubscriptionCheckDestroy verifies that all
+// data_center_azure_subscription resources have been deleted.
+func dataCenterAzureSubscriptionCheckDestroy(t *testing.T) func(*terraform.State) error {
+	t.Helper()
+	polarisClient := testClient(t)
+
+	return func(s *terraform.State) error {
+		for _, rs := range s.RootModule().Resources {
+			if rs.Type != "polaris_data_center_azure_subscription" && rs.Type != "rubrik_data_center_azure_subscription" {
+				continue
+			}
+
+			id, err := uuid.Parse(rs.Primary.ID)
+			if err != nil {
+				return err
+			}
+
+			_, err = archival.Wrap(polarisClient).AzureCloudAccountByID(t.Context(), id)
+			if err == nil {
+				return fmt.Errorf("data center azure subscription %s still exists", id)
 			}
 			if !errors.Is(err, graphql.ErrNotFound) {
 				return err
@@ -486,6 +902,36 @@ func userCheckDestroy(t *testing.T) func(*terraform.State) error {
 			_, err := access.Wrap(polarisClient).UserByID(t.Context(), rs.Primary.ID)
 			if err == nil {
 				return fmt.Errorf("user %s still exists", rs.Primary.ID)
+			}
+			if !errors.Is(err, graphql.ErrNotFound) {
+				return err
+			}
+		}
+
+		return nil
+	}
+}
+
+// gcpExocomputeCheckDestroy verifies that the GCP Exocompute configurations
+// have been removed from RSC.
+func gcpExocomputeCheckDestroy(t *testing.T) func(*terraform.State) error {
+	t.Helper()
+	polarisClient := testClient(t)
+
+	return func(s *terraform.State) error {
+		for _, rs := range s.RootModule().Resources {
+			if rs.Type != "polaris_gcp_exocompute" && rs.Type != "rubrik_gcp_exocompute" {
+				continue
+			}
+
+			id, err := uuid.Parse(rs.Primary.ID)
+			if err != nil {
+				return err
+			}
+
+			_, err = exocompute.Wrap(polarisClient).GCPConfigurationsByCloudAccountID(t.Context(), id, false)
+			if err == nil {
+				return fmt.Errorf("gcp_exocompute %s still exists", id)
 			}
 			if !errors.Is(err, graphql.ErrNotFound) {
 				return err

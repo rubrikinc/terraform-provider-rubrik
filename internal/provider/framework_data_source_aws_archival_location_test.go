@@ -32,144 +32,181 @@ import (
 	"github.com/hashicorp/terraform-plugin-testing/tfjsonpath"
 )
 
-func TestAccAwsArchivalLocationDataSource_validation(t *testing.T) {
-	const uuid = "c9c7f6b4-2e92-4911-8e01-d0b8159b95f2"
-
-	tests := []struct {
-		name   string
-		config string
-		err    string
-	}{
-		{"empty", `data "rubrik_aws_archival_location" "test" {}`, `Invalid Attribute Combination`},
-		{"id and name", `data "rubrik_aws_archival_location" "test" {
-			id   = "` + uuid + `"
-			name = "my-archival-location"
-		}`, `Invalid Attribute Combination`},
-		{"id and archival_location_id", `data "rubrik_aws_archival_location" "test" {
-			id                   = "` + uuid + `"
-			archival_location_id = "` + uuid + `"
-		}`, `Invalid Attribute Combination`},
-		{"archival_location_id and name", `data "rubrik_aws_archival_location" "test" {
-			archival_location_id = "` + uuid + `"
-			name                 = "my-archival-location"
-		}`, `Invalid Attribute Combination`},
-		{"invalid id", `data "rubrik_aws_archival_location" "test" {
-			id = "not-a-uuid"
-		}`, `Invalid UUID`},
-		{"invalid archival_location_id", `data "rubrik_aws_archival_location" "test" {
-			archival_location_id = "not-a-uuid"
-		}`, `Invalid UUID`},
-		{"whitespace name", `data "rubrik_aws_archival_location" "test" {
-			name = "   "
-		}`, `Invalid Value`},
-		{"polaris alias empty", `data "polaris_aws_archival_location" "test" {}`, `Invalid Attribute Combination`},
-		{"polaris alias invalid id", `data "polaris_aws_archival_location" "test" {
-			id = "not-a-uuid"
-		}`, `Invalid UUID`},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			resource.Test(t, resource.TestCase{
-				ProtoV6ProviderFactories: protoV6ProviderFactories,
-				Steps: []resource.TestStep{{
-					Config:      tt.config,
-					PlanOnly:    true,
-					ExpectError: regexp.MustCompile(tt.err),
-				}},
-			})
-		})
-	}
-}
-
-// TestAccAWSArchivalLocationDataSourceFrameworkMigration verifies that the
-// migrated aws_archival_location data source is backwards compatible with the
-// SDKv2 provider. The archival location must not have any bucket tags, since
-// bucket_tags is now an empty map instead of null for such a location.
-func TestAccAWSArchivalLocationDataSourceFrameworkMigration(t *testing.T) {
-	attrs := []string{
-		keyID, keyAccountID, keyArchivalLocationID, keyBucketPrefix, keyBucketTags, keyConnectionStatus,
-		keyKMSMasterKey, keyLocationTemplate, keyName, keyRegion, keyStorageClass,
-	}
-
-	var checks []statecheck.StateCheck
-	for _, pair := range [][2]string{{"old_by_id", "new_by_id"}, {"old_by_name", "new_by_name"},
-		{"old_by_archival_location_id", "new_by_archival_location_id"}} {
-		for _, attr := range attrs {
-			if attr == keyBucketTags {
-				continue
-			}
-			checks = append(checks, statecheck.CompareValuePairs(
-				"data.polaris_aws_archival_location."+pair[0], tfjsonpath.New(attr),
-				"data.polaris_aws_archival_location."+pair[1], tfjsonpath.New(attr),
-				compare.ValuesSame()))
-		}
-		// Compare the bucket tags explicitly: SDKv2 returns an empty map for
-		// a location without tags, which the Framework version must match.
-		checks = append(checks,
-			statecheck.CompareValuePairs(
-				"data.polaris_aws_archival_location."+pair[0], tfjsonpath.New(keyBucketTags),
-				"data.polaris_aws_archival_location."+pair[1], tfjsonpath.New(keyBucketTags),
-				compare.ValuesSame()),
-			statecheck.ExpectKnownValue(
-				"data.polaris_aws_archival_location."+pair[1], tfjsonpath.New(keyBucketTags),
-				knownvalue.MapExact(map[string]knownvalue.Check{})))
-	}
-
+func TestAccAwsArchivalLocationDataSourceValidation(t *testing.T) {
 	resource.Test(t, resource.TestCase{
-		ExternalProviders: map[string]resource.ExternalProvider{
-			"polaris-sdkv2": {
-				Source:            "rubrikinc/polaris",
-				VersionConstraint: "1.12.0",
-			},
-		},
 		ProtoV6ProviderFactories: protoV6ProviderFactories,
 		Steps: []resource.TestStep{{
+			// A lookup requires exactly one of the three selectors.
+			Config:      `data "rubrik_aws_archival_location" "test" {}`,
+			PlanOnly:    true,
+			ExpectError: regexp.MustCompile(`Invalid Attribute Combination`),
+		}, {
+			// ID and name cannot be combined.
 			Config: `
-				variable "credentials" {
-					type = string
-				}
-				variable "archival_location_id" {
-					type = string
-				}
-				variable "archival_location_name" {
-					type = string
-				}
-
-				provider "polaris-sdkv2" {
-					credentials = var.credentials
-				}
-
-				data "polaris_aws_archival_location" "old_by_id" {
-					provider = polaris-sdkv2
-					id       = var.archival_location_id
-				}
-				data "polaris_aws_archival_location" "new_by_id" {
-					id = var.archival_location_id
-				}
-
-				data "polaris_aws_archival_location" "old_by_name" {
-					provider = polaris-sdkv2
-					name     = var.archival_location_name
-				}
-				data "polaris_aws_archival_location" "new_by_name" {
-					name = var.archival_location_name
-				}
-
-				data "polaris_aws_archival_location" "old_by_archival_location_id" {
-					provider             = polaris-sdkv2
-					archival_location_id = var.archival_location_id
-				}
-				data "polaris_aws_archival_location" "new_by_archival_location_id" {
-					archival_location_id = var.archival_location_id
+				data "rubrik_aws_archival_location" "test" {
+					id   = "c9c7f6b4-2e92-4911-8e01-d0b8159b95f2"
+					name = "my-archival-location"
 				}
 			`,
-			ConfigVariables: config.Variables{
-				"credentials":            config.StringVariable(testCredentials(t)),
-				"archival_location_id":   config.StringVariable(testAWSArchivalLocationID(t)),
-				"archival_location_name": config.StringVariable(testAWSArchivalLocationName(t)),
-			},
-			ConfigStateChecks: checks,
+			PlanOnly:    true,
+			ExpectError: regexp.MustCompile(`Invalid Attribute Combination`),
+		}, {
+			// ID and the deprecated ID cannot be combined.
+			Config: `
+				data "rubrik_aws_archival_location" "test" {
+					id                   = "c9c7f6b4-2e92-4911-8e01-d0b8159b95f2"
+					archival_location_id = "c9c7f6b4-2e92-4911-8e01-d0b8159b95f2"
+				}
+			`,
+			PlanOnly:    true,
+			ExpectError: regexp.MustCompile(`Invalid Attribute Combination`),
+		}, {
+			// The deprecated ID and name cannot be combined.
+			Config: `
+				data "rubrik_aws_archival_location" "test" {
+					archival_location_id = "c9c7f6b4-2e92-4911-8e01-d0b8159b95f2"
+					name                 = "my-archival-location"
+				}
+			`,
+			PlanOnly:    true,
+			ExpectError: regexp.MustCompile(`Invalid Attribute Combination`),
+		}, {
+			// ID must be a UUID.
+			Config: `
+				data "rubrik_aws_archival_location" "test" {
+					id = "not-a-uuid"
+				}
+			`,
+			PlanOnly:    true,
+			ExpectError: regexp.MustCompile(`Invalid UUID`),
+		}, {
+			// The deprecated ID must also be a UUID.
+			Config: `
+				data "rubrik_aws_archival_location" "test" {
+					archival_location_id = "not-a-uuid"
+				}
+			`,
+			PlanOnly:    true,
+			ExpectError: regexp.MustCompile(`Invalid UUID`),
+		}, {
+			// Whitespace cannot be used as a name.
+			Config: `
+				data "rubrik_aws_archival_location" "test" {
+					name = "   "
+				}
+			`,
+			PlanOnly:    true,
+			ExpectError: regexp.MustCompile(`value must not be empty or contain only whitespace`),
+		}, {
+			// The deprecated alias has the same selector validation.
+			Config:      `data "polaris_aws_archival_location" "test" {}`,
+			PlanOnly:    true,
+			ExpectError: regexp.MustCompile(`Invalid Attribute Combination`),
+		}, {
+			// The deprecated alias also validates the ID as a UUID.
+			Config: `
+				data "polaris_aws_archival_location" "test" {
+					id = "not-a-uuid"
+				}
+			`,
+			PlanOnly:    true,
+			ExpectError: regexp.MustCompile(`Invalid UUID`),
+		}},
+	})
+}
+
+// TestAccAWSArchivalLocationDataSourceFrameworkMigration verifies that all
+// three lookup methods return the same values as the Polaris SDKv2 data source,
+// both without and with bucket tags.
+func TestAccAWSArchivalLocationDataSourceFrameworkMigration(t *testing.T) {
+	skipUnlessAWSArchivalDefined(t)
+
+	const conf = awsArchivalLocationTestConfig + `
+		provider "polaris-sdkv2" {}
+
+		data "polaris_aws_archival_location" "old_by_id" {
+			provider = polaris-sdkv2
+			id       = rubrik_aws_archival_location.location.id
+		}
+		data "polaris_aws_archival_location" "new_by_id" {
+			id = rubrik_aws_archival_location.location.id
+		}
+
+		data "polaris_aws_archival_location" "old_by_name" {
+			provider = polaris-sdkv2
+			name     = rubrik_aws_archival_location.location.name
+		}
+		data "polaris_aws_archival_location" "new_by_name" {
+			name = rubrik_aws_archival_location.location.name
+		}
+
+		data "polaris_aws_archival_location" "old_by_legacy_id" {
+			provider             = polaris-sdkv2
+			archival_location_id = rubrik_aws_archival_location.location.id
+		}
+		data "polaris_aws_archival_location" "new_by_legacy_id" {
+			archival_location_id = rubrik_aws_archival_location.location.id
+		}
+	`
+
+	var checks []statecheck.StateCheck
+	for _, lookup := range []string{"by_id", "by_name", "by_legacy_id"} {
+		old := "data.polaris_aws_archival_location.old_" + lookup
+		current := "data.polaris_aws_archival_location.new_" + lookup
+		checks = append(checks, statecheck.CompareValuePairs(
+			"rubrik_aws_archival_location.location", tfjsonpath.New(keyID),
+			current, tfjsonpath.New(keyID), compare.ValuesSame()))
+		for _, attr := range []string{
+			keyID, keyAccountID, keyArchivalLocationID, keyBucketPrefix, keyBucketTags,
+			keyConnectionStatus, keyKMSMasterKey, keyLocationTemplate, keyName, keyRegion, keyStorageClass,
+		} {
+			checks = append(checks, statecheck.CompareValuePairs(
+				old, tfjsonpath.New(attr), current, tfjsonpath.New(attr), compare.ValuesSame()))
+		}
+	}
+
+	vars := config.Variables{
+		"account_name":   config.StringVariable(testAWSAccountName(t)),
+		"aws_account_id": config.StringVariable(testAWSAccountID(t)),
+		"region":         config.StringVariable(testAWSArchivalRegion(t)),
+		"name":           config.StringVariable(testUniqueName(t)),
+		"storage_class":  config.StringVariable("STANDARD_IA"),
+		"bucket_tags":    config.MapVariable(map[string]config.Variable{}),
+	}
+	resource.Test(t, resource.TestCase{
+		ExternalProviders: map[string]resource.ExternalProvider{
+			"polaris-sdkv2": {Source: "rubrikinc/polaris", VersionConstraint: "1.12.0"},
+			"aws":           {Source: "hashicorp/aws", VersionConstraint: ">=6.0.0"},
+		},
+		ProtoV6ProviderFactories: protoV6ProviderFactories,
+		CheckDestroy: resource.ComposeAggregateTestCheckFunc(
+			awsArchivalLocationCheckDestroy(t),
+			awsCnpAccountCheckDestroy(t),
+			awsCnpAccountAttachmentsCheckDestroy(t),
+		),
+		Steps: []resource.TestStep{{
+			// Onboard the test account, create an untagged location and compare
+			// the two implementations, including their empty bucket_tags maps.
+			Config:          conf,
+			ConfigVariables: vars,
+			ConfigStateChecks: append([]statecheck.StateCheck{
+				statecheck.ExpectKnownValue("data.polaris_aws_archival_location.new_by_id",
+					tfjsonpath.New(keyBucketTags), knownvalue.MapExact(map[string]knownvalue.Check{})),
+			}, checks...),
+		}, {
+			// Add bucket tags and verify that both providers return them.
+			Config: conf,
+			ConfigVariables: testVariables(t, vars, config.Variables{
+				"bucket_tags": config.MapVariable(map[string]config.Variable{
+					"environment": config.StringVariable("test"),
+				}),
+			}),
+			ConfigStateChecks: append([]statecheck.StateCheck{
+				statecheck.ExpectKnownValue("data.polaris_aws_archival_location.new_by_id",
+					tfjsonpath.New(keyBucketTags), knownvalue.MapExact(map[string]knownvalue.Check{
+						"environment": knownvalue.StringExact("test"),
+					})),
+			}, checks...),
 		}},
 	})
 }

@@ -5,11 +5,110 @@ page_title: "Changelog"
 # Changelog
 
 ## v1.13.0
-* Migrate the `rubrik_aws_archival_location` data source to the Terraform Plugin Framework. The `bucket_tags`
-  attribute is now an empty map, instead of null, for an archival location without bucket tags.
+* Add support for AWS accounts using multiple roles in the `rubrik_aws_cnp_artifacts` and `rubrik_aws_cnp_permissions`
+  data sources, using the new `native_id` field. Given the AWS account ID, the data sources return the roles and
+  policies matching the account's trust policies, or the role mode RSC uses for new accounts if it has not been
+  onboarded yet. Omitting `native_id` preserves the legacy single-role response.
+  See the [v1.13.0 upgrade guide](upgrade_guide_v1.13.0.md).
+  [[docs](../data-sources/aws_cnp_artifacts.md)]
+* Migrate the `rubrik_aws_archival_location` data source to the Terraform Plugin Framework.
   [[docs](../data-sources/aws_archival_location.md)]
+* Migrate the `rubrik_gcp_archival_location` data source to the Terraform Plugin Framework.
+  [[docs](../data-sources/gcp_archival_location.md)]
+* Migrate the `rubrik_gcp_archival_location` resource to the Terraform Plugin Framework. The resource now supports
+  import by identity, and state can be moved from `polaris_gcp_archival_location` with a `moved` block. When no region
+  is specified the `region` field is now null instead of an empty string, and when no bucket labels are specified the
+  `bucket_labels` field is null instead of an empty map. [[docs](../resources/gcp_archival_location.md)]
+* Migrate the `rubrik_gcp_exocompute` resource to the Terraform Plugin Framework. The resource now supports import by
+  identity, and state can be moved from `polaris_gcp_exocompute` with a `moved` block. Unset `host_project_id`,
+  `region`, `subnet_name` and `vpc_name` fields in the `regional_config` block are now null instead of empty strings.
+  [[docs](../resources/gcp_exocompute.md)]
+* Migrate the `rubrik_gcp_permissions` data source to the Terraform Plugin Framework. The `permission_groups` field is
+  now optional and computed. [[docs](../data-sources/gcp_permissions.md)]
+* Migrate the `rubrik_gcp_project` data source to the Terraform Plugin Framework.
+  [[docs](../data-sources/gcp_project.md)]
+* Migrate the `rubrik_gcp_project` resource to the Terraform Plugin Framework. The resource now supports import by
+  identity, and state can be moved from `polaris_gcp_project` with a `moved` block. The Plugin Framework has no computed
+  blocks, so only the block in use is populated: with `feature` blocks the `cloud_native_protection` block is empty, and
+  with the deprecated `cloud_native_protection` block the `feature` set is empty. For a configuration using the
+  deprecated block, the first plan after upgrading shows the `feature` set being emptied. Applying it only updates the
+  state, the features in RSC are left as they are. When switching from the deprecated block to `feature` blocks, the
+  features in RSC are compared with the configured ones, so features already enabled aren't added again and features
+  not configured are removed. The plan can't show the removal, so it warns about the features that will be removed.
+  Empty strings stored by the SDKv2 resource for unset fields are upgraded to null once, in a new schema version. The
+  SDKv2 resource stored an empty `organization_name` the same way whether it was left out or set to `""`, so a
+  configuration setting `organization_name = ""` shows a one-time update from null to `""`. Applying it only updates
+  the state. [[docs](../resources/gcp_project.md)]
+* Migrate the `rubrik_gcp_service_account` resource to the Terraform Plugin Framework. State can be moved from
+  `polaris_gcp_service_account` with a `moved` block. The resource still has no import, since RSC doesn't return the
+  service account key. [[docs](../resources/gcp_service_account.md)]
+* Fix a bug in the Plugin Framework resources, such as the state upgraders of the `rubrik_gcp_project` resource, where
+  calling RSC before the provider was configured caused a panic. An error is now reported instead.
+* Fix a bug in the `rubrik_gcp_project` resource where upgrading state from schema version 1 read the status of the
+  Exocompute feature instead of the Cloud Native Protection feature, and failed for a project without Exocompute.
+* Fix a bug in the `rubrik_gcp_project` resource where removing `credentials` from the configuration made every
+  apply fail, trying to set the service account with an empty key.
+* Fix a bug in the `rubrik_gcp_archival_location` resource where the `storage_class` field was described as the AWS
+  bucket storage class.
+* Fix a bug in the `rubrik_aws_cloud_cluster` resource where setting the `cloud_account_id` field in the state failed
+  after the cloud cluster was created. The planned value was kept and the error was only logged, except when the
+  provider was run by an acceptance test, where the error crashed the provider.
+* Fix the documentation of the `rubrik_gcp_service_account` resource, which said that the `name` field sets the name of
+  the service account in RSC. Since v1.10.0, RSC always uses the client email of the service account key as the name,
+  and the `name` field is not sent to RSC. [[docs](../resources/gcp_service_account.md)]
+* Migrate the `rubrik_azure_archival_location` data source to the Terraform Plugin Framework.
+  [[docs](../data-sources/azure_archival_location.md)]
+* Add support for the `key_vault_key` field in the `rubrik_azure_archival_location` data source. Reading an archival
+  location encrypted with a key from a key manager requires the `VIEW_KMS_KEY_VAULT` permission. See the
+  [v1.13.0 upgrade guide](upgrade_guide_v1.13.0.md). [[docs](../data-sources/azure_archival_location.md)]
+* Fix a bug in the `rubrik_azure_archival_location` data source where `customer_managed_key` returned unused customer
+  managed keys for an archival location encrypted with a key vault key.
+* Migrate the `rubrik_azure_archival_location` resource to the Terraform Plugin Framework. The resource now supports
+  import by identity, and state can be moved from `polaris_azure_archival_location` with a moved block.
+  [[docs](../resources/azure_archival_location.md)]
+* Improve the validation of the `storage_account_region` field and the `region` field of the `customer_managed_key`
+  block in the `rubrik_azure_archival_location` resource, only regions supported by RSC for archival locations are
+  accepted.
+* Improve the `rubrik_azure_archival_location` resource so that reading an archival location which isn't encrypted
+  with a key from a key manager no longer requires the `VIEW_KMS_KEY_VAULT` permission.
+* Migrate the `rubrik_azure_service_principal` resource to the Terraform Plugin Framework. State can be moved from
+  `polaris_azure_service_principal` with a moved block. [[docs](../resources/azure_service_principal.md)]
+* Migrate the `rubrik_azure_subscription` data source to the Terraform Plugin Framework.
+  [[docs](../data-sources/azure_subscription.md)]
+* Add support for reading the enabled features in the `rubrik_azure_subscription` data source. The new `feature`
+  attribute exposes each feature's permission groups, regions, status, resource group and user-assigned managed
+  identity. [[docs](../data-sources/azure_subscription.md)]
+* Migrate the `rubrik_azure_permissions` data source to the Terraform Plugin Framework.
+  [[docs](../data-sources/azure_permissions.md)]
+* **Deprecated:** Customer managed Exocompute in the `rubrik_azure_exocompute` resource, which is a configuration with
+  `region` but neither `subnet` nor `pod_overlay_network_cidr`. RSC no longer supports it, and the provider warns when
+  such a configuration is planned. [[docs](../resources/azure_exocompute.md)]
+* Migrate the `rubrik_azure_exocompute` resource to the Terraform Plugin Framework. The resource now supports import by
+  identity, and state can be moved from `polaris_azure_exocompute` with a moved block.
+  [[docs](../resources/azure_exocompute.md)]
+* **Deprecated:** The `rubrik_azure_exocompute_cluster_attachment` resource. RSC no longer supports customer managed
+  Exocompute.
+* Migrate the `rubrik_azure_exocompute_cluster_attachment` resource to the Terraform Plugin Framework. The resource
+  now supports resource identity, and state can be moved from `polaris_azure_exocompute_cluster_attachment` with a
+  moved block. Fix a bug where changing `token_refresh` failed. [[docs](../resources/azure_exocompute_cluster_attachment.md)]
+* **Breaking Change:** The `manifest` field of the `rubrik_azure_exocompute_cluster_attachment` resource is now
+  sensitive. An output exposing it must be marked `sensitive = true`. See the
+  [v1.13.0 upgrade guide](upgrade_guide_v1.13.0.md).
+* Migrate the `rubrik_data_center_azure_subscription` resource to the Terraform Plugin Framework. The resource now
+  supports import by identity, and state can be moved from `polaris_data_center_azure_subscription` with a moved block.
+  [[docs](../resources/data_center_azure_subscription.md)]
+* Migrate the `rubrik_data_center_azure_subscription` data source to the Terraform Plugin Framework.
+  [[docs](../data-sources/data_center_azure_subscription.md)]
+* Migrate the `rubrik_azure_private_container_registry` resource to the Terraform Plugin Framework. The resource now
+  supports import by identity, and state can be moved from `polaris_azure_private_container_registry` with a moved
+  block. [[docs](../resources/azure_private_container_registry.md)]
 
 ## v1.12.0
+* New resource added for `rubrik_aws_cloud_application` which manages an AWS Cloud Application, grouping the resources
+  of one AWS account and region by tags and ARNs so that their configuration can be protected by an SLA Domain with the
+  `AWS_CONFIG_OBJECT_TYPE` object type. The application ID is used as the object ID in the
+  `rubrik_sla_domain_assignment` resource. The resource comes with a list resource.
+  [[docs](../resources/aws_cloud_application.md)]
 * New resource added for `rubrik_gcp_private_container_registry` which registers a customer-owned Google Artifact
   Registry as the private container registry for GCP Exocompute. The service account ownership token is write-only
   and requires Terraform v1.11.0 or later. [[docs](../resources/gcp_private_container_registry.md)]
@@ -34,6 +133,12 @@ page_title: "Changelog"
   resource and the `rubrik_azure_permission_groups` data source. The group lets RSC list the disk encryption sets in the
   subscription, and is used together with the `disk_encryption_set_id` field in the `rubrik_azure_exocompute` resource.
   [[docs](../resources/azure_subscription.md)]
+* Add support for health checks in the `rubrik_aws_exocompute` and `rubrik_azure_exocompute` resources, using the new
+  `trigger_health_check` field. When the field is `true`, the provider starts an RSC health check after the Exocompute
+  configuration is created, or when the field is changed to `true`, and waits for the result. A health check which fails
+  or doesn't finish is reported as a warning and the configuration is kept. Changing the field doesn't replace the
+  configuration. The resources also get a `timeouts` block, the create and update timeouts default to 60 minutes.
+  [[docs](../resources/aws_exocompute.md)] [[docs](../resources/azure_exocompute.md)]
 * Fix a bug in `rubrik_azure_exocompute` where creating the resource failed when a private DNS zone was in a different
   subscription than the Exocompute VNet, or when the subnet had blocking network security group rules. RSC only
   reports these as warnings, and the RSC UI lets the user continue past them, so they no longer block creation. All
@@ -43,6 +148,8 @@ page_title: "Changelog"
   the Azure app ID, and where the resource was read back as an AWS registry after creation.
 * Fix a bug in `rubrik_aws_private_container_registry` and `rubrik_azure_private_container_registry` where a registry
   removed outside of Terraform was not detected, leaving the resource in state with empty values.
+* Fix a bug in the `rubrik_gcp_archival_location` data source where reading an archival location crashed the provider
+  when setting the `connection_status` and `region` fields. [[docs](../data-sources/gcp_archival_location.md)]
 * New resource added for `rubrik_aws_rcv_archival_location` which creates and manages RCV AWS archival locations in
   RSC. Rubrik Cloud Vault storage is Rubrik owned, so the resource takes a region and a tier but no cloud account ID.
   Encryption defaults to an RCV managed key, with the `kms_key` block selecting client-side encryption and the
@@ -60,28 +167,40 @@ page_title: "Changelog"
   RSC. Encryption defaults to an RCV managed key, with the `kms_key` block selecting client-side encryption with a GCP
   Cloud KMS key, which can be rotated in place. See the [v1.12.0 upgrade guide](upgrade_guide_v1.12.0.md).
   [[docs](../resources/gcp_rcv_archival_location.md)]
-* New resource added for `rubrik_aws_kms_key_manager` which registers an AWS KMS key manager in RSC for an AWS account
+* New resource added for `rubrik_aws_key_manager` which registers an AWS KMS key manager in RSC for an AWS account
   onboarded with the `CLOUD_NATIVE_UEM_KEY_MANAGEMENT` feature. RSC takes the credentials from the cloud account, so no
-  credentials are stored. [[docs](../resources/aws_kms_key_manager.md)]
-* New resource added for `rubrik_azure_kms_key_manager` which registers an Azure key vault key manager in RSC for an
+  credentials are stored. [[docs](../resources/aws_key_manager.md)]
+* New resource added for `rubrik_azure_key_manager` which registers an Azure Key Vault key manager in RSC for an
   Azure subscription onboarded with the `CLOUD_NATIVE_UEM_KEY_MANAGEMENT` feature.
-  [[docs](../resources/azure_kms_key_manager.md)]
-* New resource added for `rubrik_gcp_kms_key_manager` which registers a GCP Cloud KMS key manager in RSC for a GCP
+  [[docs](../resources/azure_key_manager.md)]
+* New resource added for `rubrik_gcp_key_manager` which registers a GCP Cloud KMS key manager in RSC for a GCP
   project onboarded with the `CLOUD_NATIVE_UEM_KEY_MANAGEMENT` feature.
-  [[docs](../resources/gcp_kms_key_manager.md)]
-* New data source added for `rubrik_aws_kms_key_manager` which looks up a single AWS KMS key manager in RSC by name or
+  [[docs](../resources/gcp_key_manager.md)]
+* New data source added for `rubrik_aws_key_manager` which looks up a single AWS KMS key manager in RSC by name or
   by ID. The key manager ID is generated by RSC and is required, alongside a key ID from AWS, to encrypt an archival
-  location with a customer managed key. [[docs](../data-sources/aws_kms_key_manager.md)]
-* New data source added for `rubrik_azure_kms_key_manager` which looks up a single Azure key vault key manager in RSC
+  location with a customer managed key. [[docs](../data-sources/aws_key_manager.md)]
+* New data source added for `rubrik_azure_key_manager` which looks up a single Azure Key Vault key manager in RSC
   by name or by ID. The key manager ID is generated by RSC and is required, alongside a key name and version from
   Azure, to encrypt an archival location with a customer managed key.
-  [[docs](../data-sources/azure_kms_key_manager.md)]
-* New data source added for `rubrik_gcp_kms_key_manager` which looks up a single GCP Cloud KMS key manager in RSC by
+  [[docs](../data-sources/azure_key_manager.md)]
+* New data source added for `rubrik_gcp_key_manager` which looks up a single GCP Cloud KMS key manager in RSC by
   name or by ID. The key manager ID is generated by RSC and is required, alongside a crypto key name and version from
-  GCP, to encrypt an archival location with a customer managed key. [[docs](../data-sources/gcp_kms_key_manager.md)]
+  GCP, to encrypt an archival location with a customer managed key. [[docs](../data-sources/gcp_key_manager.md)]
 * Add Terraform search support for the RCV archival location resources. Enables `terraform query` to discover RCV
   archival locations in RSC, including those not managed by Terraform.
   [[docs](../list-resources/aws_rcv_archival_location.md)]
+* Add support for client-side encryption with a KMS key in the `rubrik_aws_archival_location` resource, using the new
+  `kms_key` block. The key is identified by an RSC key manager ID and a key ID, and conflicts with `kms_master_key`.
+  Changing the key ID rekeys the archival location in place. See the
+  [v1.12.0 upgrade guide](upgrade_guide_v1.12.0.md). [[docs](../resources/aws_archival_location.md)]
+* Add support for client-side encryption with a Key Vault key in the `rubrik_azure_archival_location` resource, using
+  the new `key_vault_key` block. The key is identified by an RSC key manager ID, a key name and a key version, and
+  conflicts with `customer_managed_key`. Changing the key name or key version rekeys the archival location in place.
+  See the [v1.12.0 upgrade guide](upgrade_guide_v1.12.0.md). [[docs](../resources/azure_archival_location.md)]
+* Add support for client-side encryption with a Cloud KMS key in the `rubrik_gcp_archival_location` resource, using
+  the new `kms_key` block. The key is identified by an RSC key manager ID, a crypto key name and a key version, and
+  conflicts with `customer_managed_key`. Changing the key name or key version rekeys the archival location in place.
+  See the [v1.12.0 upgrade guide](upgrade_guide_v1.12.0.md). [[docs](../resources/gcp_archival_location.md)]
 * Add support for the `CLOUD_NATIVE_UEM_KEY_MANAGEMENT` feature in the `rubrik_aws_account`,
   `rubrik_aws_cnp_account`, `rubrik_aws_cnp_account_attachments`, `rubrik_azure_subscription` and `rubrik_gcp_project`
   resources and the `rubrik_aws_cnp_artifacts`, `rubrik_aws_cnp_permissions`, `rubrik_azure_permissions` and
@@ -93,6 +212,16 @@ page_title: "Changelog"
   `rubrik_aws_cnp_artifacts`, `rubrik_aws_cnp_permissions`, `rubrik_azure_permissions` and `rubrik_gcp_permissions` data
   sources. Permission groups which aren't supported by the feature they are given for are now rejected when the
   configuration is planned. See the [v1.12.0 upgrade guide](upgrade_guide_v1.12.0.md).
+* Improve the validation of the `kms_master_key` field in the `rubrik_aws_archival_location` resource. The field no
+  longer has a schema default of `aws/s3`. A source region archival location created without a key still uses
+  `aws/s3`, the same default as the RSC UI, but a specific region archival location now requires `kms_master_key` or
+  `kms_key` when the configuration is planned, since RSC requires a customer managed key for a specific region. See the
+  [v1.12.0 upgrade guide](upgrade_guide_v1.12.0.md). [[docs](../resources/aws_archival_location.md)]
+* Fix a bug in `rubrik_azure_cloud_cluster` where reading the resource failed with an internal error from
+  `azureCcCdmVersions` when RSC reported the cluster region in a different format than the native Azure region name,
+  e.g. `GermanyWestCentral` instead of `germanywestcentral`. This caused `terraform plan` to fail during refresh. The
+  region is now matched case-insensitively, and the `region` field of the `vm_config` block is used if the region
+  reported by RSC still can't be parsed. [[docs](../resources/azure_cloud_cluster.md)]
 
 ## v1.11.2
 * Update the Go version used to build the provider to 1.26.10.

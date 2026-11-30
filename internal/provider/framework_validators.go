@@ -24,8 +24,13 @@ import (
 	"bytes"
 	"context"
 	"encoding/base64"
+	"errors"
 	"fmt"
+	"io/fs"
+	"net"
+	"os"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/google/uuid"
@@ -58,6 +63,38 @@ func (v isUUIDValidator) ValidateString(_ context.Context, req validator.StringR
 	if _, err := uuid.Parse(req.ConfigValue.ValueString()); err != nil {
 		res.Diagnostics.AddAttributeError(req.Path, "Invalid UUID",
 			fmt.Sprintf("%q is not a valid UUID: %s", req.ConfigValue.ValueString(), err))
+	}
+}
+
+// isExistingFile returns a validator that checks if a string value is the path
+// of an existing file.
+func isExistingFile() validator.String {
+	return isExistingFileValidator{}
+}
+
+type isExistingFileValidator struct{}
+
+func (v isExistingFileValidator) Description(_ context.Context) string {
+	return "value must be the path of an existing file"
+}
+
+func (v isExistingFileValidator) MarkdownDescription(ctx context.Context) string {
+	return v.Description(ctx)
+}
+
+func (v isExistingFileValidator) ValidateString(_ context.Context, req validator.StringRequest, res *validator.StringResponse) {
+	if req.ConfigValue.IsNull() || req.ConfigValue.IsUnknown() {
+		return
+	}
+
+	if _, err := os.Stat(req.ConfigValue.ValueString()); err != nil {
+		details := "unknown error"
+		var pathErr *fs.PathError
+		if errors.As(err, &pathErr) {
+			details = pathErr.Err.Error()
+		}
+		res.Diagnostics.AddAttributeError(req.Path, "Invalid File",
+			fmt.Sprintf("failed to access file: %s", details))
 	}
 }
 
@@ -105,6 +142,60 @@ func (v isAESKeyValidator) ValidateString(_ context.Context, req validator.Strin
 	if bytes.Equal(key, make([]byte, len(key))) {
 		res.Diagnostics.AddAttributeError(req.Path, "Invalid AES key",
 			"the key is all zero bytes, which RSC rejects as too weak.")
+	}
+}
+
+// isInt64 returns a validator that checks if a string value is a base 10
+// integer which fits in an int64, as strconv.ParseInt requires.
+func isInt64() validator.String {
+	return isInt64Validator{}
+}
+
+type isInt64Validator struct{}
+
+func (v isInt64Validator) Description(_ context.Context) string {
+	return "value must be an integer which fits in 64 bits"
+}
+
+func (v isInt64Validator) MarkdownDescription(ctx context.Context) string {
+	return v.Description(ctx)
+}
+
+func (v isInt64Validator) ValidateString(_ context.Context, req validator.StringRequest, res *validator.StringResponse) {
+	if req.ConfigValue.IsNull() || req.ConfigValue.IsUnknown() {
+		return
+	}
+
+	if _, err := strconv.ParseInt(req.ConfigValue.ValueString(), 10, 64); err != nil {
+		res.Diagnostics.AddAttributeError(req.Path, "Invalid Integer",
+			fmt.Sprintf("%q is not an integer which fits in 64 bits: %s", req.ConfigValue.ValueString(), err))
+	}
+}
+
+// isIPAddress returns a validator that checks if a string value is a valid IPv4
+// or IPv6 address.
+func isIPAddress() validator.String {
+	return isIPAddressValidator{}
+}
+
+type isIPAddressValidator struct{}
+
+func (v isIPAddressValidator) Description(_ context.Context) string {
+	return "value must be a valid IP address"
+}
+
+func (v isIPAddressValidator) MarkdownDescription(ctx context.Context) string {
+	return v.Description(ctx)
+}
+
+func (v isIPAddressValidator) ValidateString(_ context.Context, req validator.StringRequest, res *validator.StringResponse) {
+	if req.ConfigValue.IsNull() || req.ConfigValue.IsUnknown() {
+		return
+	}
+
+	if net.ParseIP(req.ConfigValue.ValueString()) == nil {
+		res.Diagnostics.AddAttributeError(req.Path, "Invalid IP address",
+			fmt.Sprintf("%q is not a valid IP address", req.ConfigValue.ValueString()))
 	}
 }
 

@@ -23,11 +23,14 @@ package provider
 import (
 	"context"
 	"fmt"
+	"maps"
 	"os"
 	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/google/uuid"
+	"github.com/hashicorp/terraform-plugin-testing/config"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	"github.com/hashicorp/terraform-plugin-testing/terraform"
 	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris"
@@ -85,6 +88,36 @@ func testAzureTenantDomain(t *testing.T) string {
 	return conf.TenantDomain
 }
 
+// testAzurePrincipalID returns the Azure service principal app ID from the
+// Azure test configuration.
+func testAzurePrincipalID(t *testing.T) string {
+	t.Helper()
+	skipUnlessAcceptanceTest(t)
+
+	_, conf := loadAzureTestConfig(t)
+	return conf.PrincipalID
+}
+
+// testAzurePrincipalName returns the Azure service principal app name from the
+// Azure test configuration.
+func testAzurePrincipalName(t *testing.T) string {
+	t.Helper()
+	skipUnlessAcceptanceTest(t)
+
+	_, conf := loadAzureTestConfig(t)
+	return conf.PrincipalName
+}
+
+// testAzurePrincipalSecret returns the Azure service principal app secret from
+// the Azure test configuration.
+func testAzurePrincipalSecret(t *testing.T) string {
+	t.Helper()
+	skipUnlessAcceptanceTest(t)
+
+	_, conf := loadAzureTestConfig(t)
+	return conf.PrincipalSecret
+}
+
 // testAzureSubscriptionID returns the Azure subscription ID from the Azure test
 // configuration.
 func testAzureSubscriptionID(t *testing.T) string {
@@ -93,6 +126,16 @@ func testAzureSubscriptionID(t *testing.T) string {
 
 	_, conf := loadAzureTestConfig(t)
 	return conf.SubscriptionID
+}
+
+// testAzureTenantID returns the Azure tenant ID from the Azure test
+// configuration.
+func testAzureTenantID(t *testing.T) string {
+	t.Helper()
+	skipUnlessAcceptanceTest(t)
+
+	_, conf := loadAzureTestConfig(t)
+	return conf.TenantID
 }
 
 // testAzureSubscriptionName returns the Azure subscription name from the Azure
@@ -123,6 +166,55 @@ func testAzureResourceGroupRegion(t *testing.T) string {
 
 	_, conf := loadAzureTestConfig(t)
 	return conf.CloudNativeProtection.ResourceGroupRegion
+}
+
+// testAzureExocomputeRegion returns the first Exocompute region from the Azure
+// test configuration. The test is skipped if no region is set.
+func testAzureExocomputeRegion(t *testing.T) string {
+	t.Helper()
+	skipUnlessAcceptanceTest(t)
+
+	_, conf := loadAzureTestConfig(t)
+	if len(conf.Exocompute.Regions) == 0 {
+		t.Skip("Azure Exocompute fixture not available: exocompute.regions not set")
+	}
+
+	return conf.Exocompute.Regions[0]
+}
+
+// testAzureExocomputeResourceGroupName returns the Exocompute resource group
+// name from the Azure test configuration.
+func testAzureExocomputeResourceGroupName(t *testing.T) string {
+	t.Helper()
+	skipUnlessAcceptanceTest(t)
+
+	_, conf := loadAzureTestConfig(t)
+	return conf.Exocompute.ResourceGroupName
+}
+
+// testAzureExocomputeResourceGroupRegion returns the Exocompute resource group
+// region from the Azure test configuration.
+func testAzureExocomputeResourceGroupRegion(t *testing.T) string {
+	t.Helper()
+	skipUnlessAcceptanceTest(t)
+
+	_, conf := loadAzureTestConfig(t)
+	return conf.Exocompute.ResourceGroupRegion
+}
+
+// testAzureExocomputeSubnetID returns the Exocompute subnet ID from the Azure
+// test configuration. The subnet must be in the first Exocompute region. The
+// test is skipped if no subnet is set.
+func testAzureExocomputeSubnetID(t *testing.T) string {
+	t.Helper()
+	skipUnlessAcceptanceTest(t)
+
+	_, conf := loadAzureTestConfig(t)
+	if conf.Exocompute.SubnetID == "" {
+		t.Skip("Azure Exocompute fixture not available: exocompute.subnetId not set")
+	}
+
+	return conf.Exocompute.SubnetID
 }
 
 // testGCPCredentials returns the GCP service account credentials from the GCP
@@ -201,6 +293,15 @@ func testUniqueTagKey(t *testing.T) string {
 	return fmt.Sprintf("terraform-acc-%s", id)
 }
 
+// testUniqueStorageAccountNamePrefix returns a unique storage account name
+// prefix which can be used by both region specific archival locations and
+// source region archival locations.
+func testUniqueStorageAccountNamePrefix(t *testing.T) string {
+	t.Helper()
+
+	return "tfacc" + strings.ReplaceAll(uuid.NewString(), "-", "")[:11]
+}
+
 // testClient returns an RSC client for testing outside the Terraform provider.
 // E.g. checking if resources have been destroyed in a check destroy function.
 func testClient(t *testing.T) *polaris.Client {
@@ -274,149 +375,276 @@ func testAuthDomainID(t *testing.T) string {
 	return conf.AuthDomainID
 }
 
-// testAWSArchivalLocationID returns the ID of a pre-existing AWS archival
-// location without bucket tags.
-func testAWSArchivalLocationID(t *testing.T) string {
+// testAWSRCVRegion returns the RCV region from the AWS test configuration. The
+// test is skipped if the value is not set.
+func testAWSRCVRegion(t *testing.T) string {
 	t.Helper()
 	skipUnlessAcceptanceTest(t)
 
-	_, conf := loadRSCTestConfig(t)
-	if conf.AWSArchivalLocationID == "" {
-		t.Skip("AWS archival location fixture not available: awsArchivalLocationId not set")
+	_, conf := loadAWSTestConfig(t)
+	if conf.RCV.Region == "" {
+		t.Skip("AWS RCV fixture not available: rcv.region not set")
 	}
 
-	return conf.AWSArchivalLocationID
+	return conf.RCV.Region
 }
 
-// testAWSArchivalLocationName returns the name of the AWS archival location
-// returned by testAWSArchivalLocationID.
-func testAWSArchivalLocationName(t *testing.T) string {
+// testAWSArchivalRegion returns the archival region from the AWS test
+// configuration. The test is skipped if the value is not set.
+func testAWSArchivalRegion(t *testing.T) string {
 	t.Helper()
 	skipUnlessAcceptanceTest(t)
 
-	_, conf := loadRSCTestConfig(t)
-	if conf.AWSArchivalLocationName == "" {
-		t.Skip("AWS archival location fixture not available: awsArchivalLocationName not set")
+	_, conf := loadAWSTestConfig(t)
+	if conf.Archival.Region == "" {
+		t.Skip("AWS archival fixture not available: archival.region not set")
 	}
 
-	return conf.AWSArchivalLocationName
+	return conf.Archival.Region
 }
 
-// testAWSKeyManagerID
-func testAWSKeyManagerID(t *testing.T) string {
+// testAWSKMSRegion returns the KMS region from the AWS test configuration. The
+// test is skipped if the value is not set.
+func testAWSKMSRegion(t *testing.T) string {
 	t.Helper()
 	skipUnlessAcceptanceTest(t)
 
-	_, conf := loadRSCTestConfig(t)
-	if conf.AWSKeyManagerID == "" {
-		t.Skip("AWS key manager fixture not available: awsKeyManagerID not set")
+	_, conf := loadAWSTestConfig(t)
+	if conf.KMS.Region == "" {
+		t.Skip("AWS KMS fixture not available: kms.region not set")
 	}
 
-	return conf.AWSKeyManagerID
+	return conf.KMS.Region
 }
 
-// testAWSKeyManagerName
-func testAWSKeyManagerName(t *testing.T) string {
+// testAWSKMSKeyIDs returns the KMS key IDs from the AWS test configuration.
+// The test is skipped if fewer than two keys are set.
+func testAWSKMSKeyIDs(t *testing.T) []string {
 	t.Helper()
 	skipUnlessAcceptanceTest(t)
 
-	_, conf := loadRSCTestConfig(t)
-	if conf.AWSKeyManagerName == "" {
-		t.Skip("AWS key manager fixture not available: awsKeyManagerName not set")
+	_, conf := loadAWSTestConfig(t)
+	if len(conf.KMS.KeyIDs) < 2 {
+		t.Skip("AWS KMS fixture not available: kms.keyIds must hold two keys")
 	}
 
-	return conf.AWSKeyManagerName
+	return conf.KMS.KeyIDs
 }
 
-// testAWSKeyManagerRegion
-func testAWSKeyManagerRegion(t *testing.T) string {
+// testAWSCloudApplicationTargetAccountID returns the ID of the AWS account
+// used as the target of cloud applications, from the crossAccountId field of
+// the AWS test configuration. The test is skipped if the value is not set.
+func testAWSCloudApplicationTargetAccountID(t *testing.T) string {
 	t.Helper()
 	skipUnlessAcceptanceTest(t)
 
-	_, conf := loadRSCTestConfig(t)
-	if conf.AWSKeyManagerRegion == "" {
-		t.Skip("AWS key manager fixture not available: awsKeyManagerRegion not set")
+	_, conf := loadAWSTestConfig(t)
+	if conf.CrossAccountID == "" {
+		t.Skip("AWS cloud application target fixture not available: crossAccountId not set")
 	}
 
-	return conf.AWSKeyManagerRegion
+	return conf.CrossAccountID
 }
 
-// testAzureKeyManagerID
-func testAzureKeyManagerID(t *testing.T) string {
+// testAWSCloudApplicationTargetAccountName returns the name of the AWS account
+// used as the target of cloud applications, from the crossAccountName field of
+// the AWS test configuration. The test is skipped if the value is not set.
+func testAWSCloudApplicationTargetAccountName(t *testing.T) string {
 	t.Helper()
 	skipUnlessAcceptanceTest(t)
 
-	_, conf := loadRSCTestConfig(t)
-	if conf.AzureKeyManagerID == "" {
-		t.Skip("Azure key manager fixture not available: azureKeyManagerID not set")
+	_, conf := loadAWSTestConfig(t)
+	if conf.CrossAccountName == "" {
+		t.Skip("AWS cloud application target fixture not available: crossAccountName not set")
 	}
 
-	return conf.AzureKeyManagerID
+	return conf.CrossAccountName
 }
 
-// testAzureKeyManagerName
-func testAzureKeyManagerName(t *testing.T) string {
+// testAWSCloudApplicationTargetRole returns the ARN of the IAM role assumed to
+// manage the AWS account used as the target of cloud applications, from the
+// crossAccountRole field of the AWS test configuration. The test is skipped if
+// the value is not set.
+func testAWSCloudApplicationTargetRole(t *testing.T) string {
 	t.Helper()
 	skipUnlessAcceptanceTest(t)
 
-	_, conf := loadRSCTestConfig(t)
-	if conf.AzureKeyManagerName == "" {
-		t.Skip("Azure key manager fixture not available: azureKeyManagerName not set")
+	_, conf := loadAWSTestConfig(t)
+	if conf.CrossAccountRole == "" {
+		t.Skip("AWS cloud application target fixture not available: crossAccountRole not set")
 	}
 
-	return conf.AzureKeyManagerName
+	return conf.CrossAccountRole
 }
 
-// testAzureKeyManagerRegion
-func testAzureKeyManagerRegion(t *testing.T) string {
+// testAzureRCVRegion returns the RCV region from the Azure test configuration.
+// The test is skipped if the value is not set.
+func testAzureRCVRegion(t *testing.T) string {
 	t.Helper()
 	skipUnlessAcceptanceTest(t)
 
-	_, conf := loadRSCTestConfig(t)
-	if conf.AzureKeyManagerRegion == "" {
-		t.Skip("Azure key manager fixture not available: azureKeyManagerRegion not set")
+	_, conf := loadAzureTestConfig(t)
+	if conf.RCV.Region == "" {
+		t.Skip("Azure RCV fixture not available: rcv.region not set")
 	}
 
-	return conf.AzureKeyManagerRegion
+	return conf.RCV.Region
 }
 
-// testGCPKeyManagerID
-func testGCPKeyManagerID(t *testing.T) string {
+// testAzureArchivalRegion returns the first archival region from the Azure test
+// configuration. The test is skipped if no region is set.
+func testAzureArchivalRegion(t *testing.T) string {
 	t.Helper()
 	skipUnlessAcceptanceTest(t)
 
-	_, conf := loadRSCTestConfig(t)
-	if conf.GCPKeyManagerID == "" {
-		t.Skip("GCP key manager fixture not available: gcpKeyManagerID not set")
+	_, conf := loadAzureTestConfig(t)
+	if len(conf.Archival.Regions) == 0 {
+		t.Skip("Azure archival fixture not available: archival.regions not set")
 	}
 
-	return conf.GCPKeyManagerID
+	return conf.Archival.Regions[0]
 }
 
-// testGCPKeyManagerName
-func testGCPKeyManagerName(t *testing.T) string {
+// testAzureArchivalResourceGroupName returns the archival resource group name
+// from the Azure test configuration. The test is skipped if the value is not
+// set.
+func testAzureArchivalResourceGroupName(t *testing.T) string {
 	t.Helper()
 	skipUnlessAcceptanceTest(t)
 
-	_, conf := loadRSCTestConfig(t)
-	if conf.GCPKeyManagerName == "" {
-		t.Skip("GCP key manager fixture not available: gcpKeyManagerName not set")
+	_, conf := loadAzureTestConfig(t)
+	if conf.Archival.ResourceGroupName == "" {
+		t.Skip("Azure archival fixture not available: archival.resourceGroupName not set")
 	}
 
-	return conf.GCPKeyManagerName
+	return conf.Archival.ResourceGroupName
 }
 
-// testGCPKeyManagerRegion
-func testGCPKeyManagerRegion(t *testing.T) string {
+// testAzureArchivalResourceGroupRegion returns the archival resource group
+// region from the Azure test configuration. The test is skipped if the value
+// is not set.
+func testAzureArchivalResourceGroupRegion(t *testing.T) string {
 	t.Helper()
 	skipUnlessAcceptanceTest(t)
 
-	_, conf := loadRSCTestConfig(t)
-	if conf.GCPKeyManagerRegion == "" {
-		t.Skip("GCP key manager fixture not available: gcpKeyManagerRegion not set")
+	_, conf := loadAzureTestConfig(t)
+	if conf.Archival.ResourceGroupRegion == "" {
+		t.Skip("Azure archival fixture not available: archival.resourceGroupRegion not set")
 	}
 
-	return conf.GCPKeyManagerRegion
+	return conf.Archival.ResourceGroupRegion
+}
+
+// testAzureKMSRegion returns the KMS region from the Azure test configuration.
+// The test is skipped if the value is not set.
+func testAzureKMSRegion(t *testing.T) string {
+	t.Helper()
+	skipUnlessAcceptanceTest(t)
+
+	_, conf := loadAzureTestConfig(t)
+	if conf.KMS.Region == "" {
+		t.Skip("Azure KMS fixture not available: kms.region not set")
+	}
+
+	return conf.KMS.Region
+}
+
+// testAzureKMSVaultName returns the key vault name from the Azure test
+// configuration. The test is skipped if the value is not set.
+func testAzureKMSVaultName(t *testing.T) string {
+	t.Helper()
+	skipUnlessAcceptanceTest(t)
+
+	_, conf := loadAzureTestConfig(t)
+	if conf.KMS.VaultName == "" {
+		t.Skip("Azure KMS fixture not available: kms.vaultName not set")
+	}
+
+	return conf.KMS.VaultName
+}
+
+// testAzureKMSKeys returns the key vault keys from the Azure test
+// configuration. The test is skipped if fewer than two keys are set.
+func testAzureKMSKeys(t *testing.T) []testKMSKey {
+	t.Helper()
+	skipUnlessAcceptanceTest(t)
+
+	_, conf := loadAzureTestConfig(t)
+	if len(conf.KMS.Keys) < 2 {
+		t.Skip("Azure KMS fixture not available: kms.keys must hold two keys")
+	}
+
+	return conf.KMS.Keys
+}
+
+// testGCPRCVRegion returns the RCV region from the GCP test configuration. The
+// test is skipped if the value is not set.
+func testGCPRCVRegion(t *testing.T) string {
+	t.Helper()
+	skipUnlessAcceptanceTest(t)
+
+	_, conf := loadGCPTestConfig(t)
+	if conf.RCV.Region == "" {
+		t.Skip("GCP RCV fixture not available: rcv.region not set")
+	}
+
+	return conf.RCV.Region
+}
+
+// testGCPArchivalRegion returns the archival region from the GCP test
+// configuration. The test is skipped if the value is not set.
+func testGCPArchivalRegion(t *testing.T) string {
+	t.Helper()
+	skipUnlessAcceptanceTest(t)
+
+	_, conf := loadGCPTestConfig(t)
+	if conf.Archival.Region == "" {
+		t.Skip("GCP archival fixture not available: archival.region not set")
+	}
+
+	return conf.Archival.Region
+}
+
+// testGCPKMSRegion returns the KMS region from the GCP test configuration. The
+// test is skipped if the value is not set.
+func testGCPKMSRegion(t *testing.T) string {
+	t.Helper()
+	skipUnlessAcceptanceTest(t)
+
+	_, conf := loadGCPTestConfig(t)
+	if conf.KMS.Region == "" {
+		t.Skip("GCP KMS fixture not available: kms.region not set")
+	}
+
+	return conf.KMS.Region
+}
+
+// testGCPKMSKeyRing returns the key ring from the GCP test configuration. The
+// test is skipped if the value is not set.
+func testGCPKMSKeyRing(t *testing.T) string {
+	t.Helper()
+	skipUnlessAcceptanceTest(t)
+
+	_, conf := loadGCPTestConfig(t)
+	if conf.KMS.KeyRing == "" {
+		t.Skip("GCP KMS fixture not available: kms.keyRing not set")
+	}
+
+	return conf.KMS.KeyRing
+}
+
+// testGCPKMSKeys returns the Cloud KMS keys from the GCP test configuration.
+// The test is skipped if fewer than two keys are set.
+func testGCPKMSKeys(t *testing.T) []testKMSKey {
+	t.Helper()
+	skipUnlessAcceptanceTest(t)
+
+	_, conf := loadGCPTestConfig(t)
+	if len(conf.KMS.Keys) < 2 {
+		t.Skip("GCP KMS fixture not available: kms.keys must hold two keys")
+	}
+
+	return conf.KMS.Keys
 }
 
 // createTestRole creates a custom role via the SDK and registers a cleanup
@@ -528,19 +756,155 @@ func skipUnlessSSOGroupDefined(t *testing.T) {
 	testSSOGroupName(t)
 }
 
+// skipUnlessAWSRCVDefined skips the test if fixtures required for
+// AWS RCV tests, the rcv section of TEST_AWSACCOUNT_FILE, are not set.
+func skipUnlessAWSRCVDefined(t *testing.T) {
+	t.Helper()
+	skipUnlessAcceptanceTest(t)
+
+	testAWSRCVRegion(t)
+}
+
+// skipUnlessAWSArchivalDefined skips the test if fixtures required for
+// AWS Archival tests, the archival section of TEST_AWSACCOUNT_FILE, are not set.
+func skipUnlessAWSArchivalDefined(t *testing.T) {
+	t.Helper()
+	skipUnlessAcceptanceTest(t)
+
+	testAWSArchivalRegion(t)
+}
+
+// skipUnlessAWSKMSDefined skips the test if fixtures required for
+// AWS KMS tests, the kms section of TEST_AWSACCOUNT_FILE, are not set.
+func skipUnlessAWSKMSDefined(t *testing.T) {
+	t.Helper()
+	skipUnlessAcceptanceTest(t)
+
+	testAWSKMSRegion(t)
+	testAWSKMSKeyIDs(t)
+}
+
+// skipUnlessAzureRCVDefined skips the test if fixtures required for
+// Azure RCV tests, the rcv section of TEST_AZURESUBSCRIPTION_FILE, are not set.
+func skipUnlessAzureRCVDefined(t *testing.T) {
+	t.Helper()
+	skipUnlessAcceptanceTest(t)
+
+	testAzureRCVRegion(t)
+}
+
+// skipUnlessAzureArchivalDefined skips the test if fixtures required for
+// Azure Archival tests, the archival section of TEST_AZURESUBSCRIPTION_FILE, are not set.
+func skipUnlessAzureArchivalDefined(t *testing.T) {
+	t.Helper()
+	skipUnlessAcceptanceTest(t)
+
+	testAzureArchivalRegion(t)
+	testAzureArchivalResourceGroupName(t)
+	testAzureArchivalResourceGroupRegion(t)
+}
+
+// skipUnlessAzureKMSDefined skips the test if fixtures required for
+// Azure KMS tests, the kms section of TEST_AZURESUBSCRIPTION_FILE, are not set.
+func skipUnlessAzureKMSDefined(t *testing.T) {
+	t.Helper()
+	skipUnlessAcceptanceTest(t)
+
+	testAzureKMSRegion(t)
+	testAzureKMSVaultName(t)
+	testAzureKMSKeys(t)
+}
+
+// skipUnlessGCPRCVDefined skips the test if fixtures required for
+// GCP RCV tests, the rcv section of TEST_GCPPROJECT_FILE, are not set.
+func skipUnlessGCPRCVDefined(t *testing.T) {
+	t.Helper()
+	skipUnlessAcceptanceTest(t)
+
+	testGCPRCVRegion(t)
+}
+
+// skipUnlessGCPArchivalDefined skips the test if fixtures required for
+// GCP Archival tests, the archival section of TEST_GCPPROJECT_FILE, are not set.
+func skipUnlessGCPArchivalDefined(t *testing.T) {
+	t.Helper()
+	skipUnlessAcceptanceTest(t)
+
+	testGCPArchivalRegion(t)
+}
+
+// skipUnlessGCPKMSDefined skips the test if fixtures required for
+// GCP KMS tests, the kms section of TEST_GCPPROJECT_FILE, are not set.
+func skipUnlessGCPKMSDefined(t *testing.T) {
+	t.Helper()
+	skipUnlessAcceptanceTest(t)
+
+	testGCPKMSRegion(t)
+	testGCPKMSKeyRing(t)
+	testGCPKMSKeys(t)
+}
+
 // skipUnlessFeatureEnabled skips the test if the specified feature is not
 // enabled.
 func skipUnlessFeatureEnabled(t *testing.T, featureFlag core.FeatureFlagName) {
 	t.Helper()
-	skipUnlessAcceptanceTest(t)
 
-	ctx := context.Background()
-	c, err := newClient(ctx, testCredentials(t), polaris.CacheParams{})
-	if err != nil {
-		t.Fatalf("failed to create client: %v", err)
-	}
-
-	if !c.flag(ctx, featureFlag) {
+	if !featureFlagEnabled(t, featureFlag) {
 		t.Skipf("Feature flag %q not enabled", featureFlag)
 	}
+}
+
+// testVariables returns a copy of base with the variables of each
+// override added, replacing variables with the same name. Later overrides
+// take precedence.
+func testVariables(t *testing.T, base config.Variables, overrides ...config.Variables) config.Variables {
+	t.Helper()
+
+	vars := maps.Clone(base)
+	for _, override := range overrides {
+		maps.Copy(vars, override)
+	}
+	return vars
+}
+
+// testGCPExocomputeRegion returns the Exocompute region from the GCP test
+// configuration. The test is skipped if the value is not set.
+func testGCPExocomputeRegion(t *testing.T) string {
+	t.Helper()
+	skipUnlessAcceptanceTest(t)
+
+	_, conf := loadGCPTestConfig(t)
+	if conf.Exocompute.Region == "" {
+		t.Skip("GCP Exocompute fixture not available: exocompute.region not set")
+	}
+
+	return conf.Exocompute.Region
+}
+
+// testGCPExocomputeSubnetName returns the Exocompute subnet name from the GCP
+// test configuration. The test is skipped if the value is not set.
+func testGCPExocomputeSubnetName(t *testing.T) string {
+	t.Helper()
+	skipUnlessAcceptanceTest(t)
+
+	_, conf := loadGCPTestConfig(t)
+	if conf.Exocompute.SubnetName == "" {
+		t.Skip("GCP Exocompute fixture not available: exocompute.subnetName not set")
+	}
+
+	return conf.Exocompute.SubnetName
+}
+
+// testGCPExocomputeVPCName returns the Exocompute VPC network name from the
+// GCP test configuration. The test is skipped if the value is not set.
+func testGCPExocomputeVPCName(t *testing.T) string {
+	t.Helper()
+	skipUnlessAcceptanceTest(t)
+
+	_, conf := loadGCPTestConfig(t)
+	if conf.Exocompute.VPCName == "" {
+		t.Skip("GCP Exocompute fixture not available: exocompute.vpcNetworkName not set")
+	}
+
+	return conf.Exocompute.VPCName
 }
