@@ -122,27 +122,43 @@ func (d *deploymentDataSource) Read(ctx context.Context, req datasource.ReadRequ
 		return
 	}
 
-	// The ID is a hash of the IP addresses in the order returned by RSC,
-	// followed by the version.
+	state := deploymentModelFromRemote(ipAddresses, string(version))
+	res.Diagnostics.Append(res.State.Set(ctx, &state)...)
+}
+
+// deploymentModelFromRemote returns the data source state for the IP addresses
+// and the version RSC returned.
+//
+// The ID is a SHA-256 hash of the IP addresses, in the order RSC returned them,
+// followed by the version. The order matters for the ID, so it is computed
+// before the addresses are sorted.
+//
+// The ip_addresses attribute is a set, so its elements must be unique and the
+// addresses are sorted and compacted, since slices.Compact only removes
+// adjacent duplicates. The Framework rejects a duplicate set element with
+// "Duplicate Set Element" (terraform-plugin-framework, types/basetypes/
+// set_type.go). The SDKv2 data source dropped duplicates silently (assumed, not
+// verified). The input slice is not modified.
+//
+// A nil slice is written as null (terraform-plugin-framework, internal/reflect/
+// slice.go, FromSlice), so the result is never nil, to give an empty set when
+// RSC returns no IP addresses. That the SDKv2 data source also gave an empty
+// set and not null is assumed, not verified.
+func deploymentModelFromRemote(ipAddresses []string, version string) deploymentModel {
 	hash := sha256.New()
 	for _, ipAddress := range ipAddresses {
 		hash.Write([]byte(ipAddress))
 	}
 	hash.Write([]byte(version))
 
-	// The ip_addresses attribute is a set, so duplicates are removed. The slice
-	// is never nil so that an empty result is an empty set, not null.
-	addresses := slices.Clone(ipAddresses)
+	addresses := slices.Compact(slices.Sorted(slices.Values(ipAddresses)))
 	if addresses == nil {
 		addresses = []string{}
 	}
-	slices.Sort(addresses)
-	addresses = slices.Compact(addresses)
 
-	state := deploymentModel{
+	return deploymentModel{
 		ID:          types.StringValue(fmt.Sprintf("%x", hash.Sum(nil))),
 		IPAddresses: addresses,
-		Version:     types.StringValue(string(version)),
+		Version:     types.StringValue(version),
 	}
-	res.Diagnostics.Append(res.State.Set(ctx, &state)...)
 }
