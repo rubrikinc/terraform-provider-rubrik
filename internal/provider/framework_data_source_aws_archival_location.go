@@ -178,39 +178,34 @@ func (d *awsArchivalLocationDataSource) Read(ctx context.Context, req datasource
 		return
 	}
 
-	client, err := d.client.polaris()
+	polarisClient, err := d.client.polaris()
 	if err != nil {
-		res.Diagnostics.AddError("Client Error", err.Error())
+		res.Diagnostics.AddError("RSC client error", err.Error())
 		return
 	}
 
+	// Read the archival location using either the ID or the name. The
+	// deprecated archival_location_id attribute is an alias for id.
 	var targetMapping gqlarchival.AWSTargetMapping
-	if !config.ID.IsNull() && !config.ID.IsUnknown() {
-		id, err := uuid.Parse(config.ID.ValueString())
+	idAttr, idKey := config.ID, keyID
+	if idAttr.IsNull() || idAttr.IsUnknown() {
+		idAttr, idKey = config.ArchivalLocationID, keyArchivalLocationID
+	}
+	if !idAttr.IsNull() && !idAttr.IsUnknown() {
+		id, err := uuid.Parse(idAttr.ValueString())
 		if err != nil {
-			res.Diagnostics.AddAttributeError(path.Root(keyID), "Invalid UUID", err.Error())
+			res.Diagnostics.AddAttributeError(path.Root(idKey), "Invalid UUID", err.Error())
 			return
 		}
-		targetMapping, err = archival.Wrap(client).AWSTargetMappingByID(ctx, id)
+		targetMapping, err = archival.Wrap(polarisClient).AWSTargetMappingByID(ctx, id)
 		if err != nil {
-			res.Diagnostics.AddError("Failed to Read AWS Archival Location by ID", err.Error())
-			return
-		}
-	} else if !config.ArchivalLocationID.IsNull() && !config.ArchivalLocationID.IsUnknown() {
-		id, err := uuid.Parse(config.ArchivalLocationID.ValueString())
-		if err != nil {
-			res.Diagnostics.AddAttributeError(path.Root(keyArchivalLocationID), "Invalid UUID", err.Error())
-			return
-		}
-		targetMapping, err = archival.Wrap(client).AWSTargetMappingByID(ctx, id)
-		if err != nil {
-			res.Diagnostics.AddError("Failed to Read AWS Archival Location by Archival Location ID", err.Error())
+			res.Diagnostics.AddError("failed to read AWS archival location by ID", err.Error())
 			return
 		}
 	} else {
-		targetMapping, err = archival.Wrap(client).AWSTargetMappingByName(ctx, config.Name.ValueString())
+		targetMapping, err = archival.Wrap(polarisClient).AWSTargetMappingByName(ctx, config.Name.ValueString())
 		if err != nil {
-			res.Diagnostics.AddError("Failed to Read AWS Archival Location by Name", err.Error())
+			res.Diagnostics.AddError("failed to read AWS archival location by name", err.Error())
 			return
 		}
 	}
@@ -233,10 +228,12 @@ func (d *awsArchivalLocationDataSource) Read(ctx context.Context, req datasource
 	for _, tag := range targetTemplate.BucketTags {
 		bucketTags[tag.Key] = tag.Value
 	}
-	state.BucketTags, res.Diagnostics = types.MapValueFrom(ctx, types.StringType, bucketTags)
+	bucketTagsValue, diags := types.MapValueFrom(ctx, types.StringType, bucketTags)
+	res.Diagnostics.Append(diags...)
 	if res.Diagnostics.HasError() {
 		return
 	}
+	state.BucketTags = bucketTagsValue
 
 	res.Diagnostics.Append(res.State.Set(ctx, &state)...)
 }

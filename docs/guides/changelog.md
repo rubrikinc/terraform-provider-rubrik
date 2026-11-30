@@ -4,6 +4,11 @@ page_title: "Changelog"
 
 # Changelog
 
+## v1.13.0
+* Migrate the `rubrik_aws_archival_location` data source to the Terraform Plugin Framework. The `bucket_tags`
+  attribute is now an empty map, instead of null, for an archival location without bucket tags.
+  [[docs](../data-sources/aws_archival_location.md)]
+
 ## v1.12.0
 * New resource added for `rubrik_gcp_private_container_registry` which registers a customer-owned Google Artifact
   Registry as the private container registry for GCP Exocompute. The service account ownership token is write-only
@@ -88,7 +93,6 @@ page_title: "Changelog"
   `rubrik_aws_cnp_artifacts`, `rubrik_aws_cnp_permissions`, `rubrik_azure_permissions` and `rubrik_gcp_permissions` data
   sources. Permission groups which aren't supported by the feature they are given for are now rejected when the
   configuration is planned. See the [v1.12.0 upgrade guide](upgrade_guide_v1.12.0.md).
-* Migrate the `rubrik_aws_archival_location` data source to the Terraform Plugin Framework. [[docs](../data-sources/aws_archival_location.md)]
 
 ## v1.11.2
 * Update the Go version used to build the provider to 1.26.10.

@@ -274,6 +274,34 @@ func testAuthDomainID(t *testing.T) string {
 	return conf.AuthDomainID
 }
 
+// testAWSArchivalLocationID returns the ID of a pre-existing AWS archival
+// location without bucket tags.
+func testAWSArchivalLocationID(t *testing.T) string {
+	t.Helper()
+	skipUnlessAcceptanceTest(t)
+
+	_, conf := loadRSCTestConfig(t)
+	if conf.AWSArchivalLocationID == "" {
+		t.Skip("AWS archival location fixture not available: awsArchivalLocationId not set")
+	}
+
+	return conf.AWSArchivalLocationID
+}
+
+// testAWSArchivalLocationName returns the name of the AWS archival location
+// returned by testAWSArchivalLocationID.
+func testAWSArchivalLocationName(t *testing.T) string {
+	t.Helper()
+	skipUnlessAcceptanceTest(t)
+
+	_, conf := loadRSCTestConfig(t)
+	if conf.AWSArchivalLocationName == "" {
+		t.Skip("AWS archival location fixture not available: awsArchivalLocationName not set")
+	}
+
+	return conf.AWSArchivalLocationName
+}
+
 // testAWSKeyManagerID
 func testAWSKeyManagerID(t *testing.T) string {
 	t.Helper()
