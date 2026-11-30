@@ -49,12 +49,7 @@ func (r *azureManagementGroupResource) ModifyPlan(ctx context.Context, req resou
 	if res.Diagnostics.HasError() || state.Regions.Equal(plan.Regions) {
 		return
 	}
-	planRegions, err := plan.Regions.ToTerraformValue(ctx)
-	if err != nil {
-		res.Diagnostics.AddAttributeError(path.Root(keyRegions), "Invalid planned regions", err.Error())
-		return
-	}
-	if !planRegions.IsFullyKnown() {
+	if plan.Regions.IsUnknown() || slices.ContainsFunc(plan.Regions.Elements(), attr.Value.IsUnknown) {
 		return
 	}
 	if slices.ContainsFunc(state.Regions.Elements(), func(oldRegion attr.Value) bool {
@@ -64,9 +59,11 @@ func (r *azureManagementGroupResource) ModifyPlan(ctx context.Context, req resou
 		return
 	}
 	// Unknown values can be resolved only at apply. Recheck them there.
-	featureValue, featureErr := plan.Feature.ToTerraformValue(ctx)
-	subscriptionValue, subscriptionErr := plan.SubscriptionIDs.ToTerraformValue(ctx)
-	if featureErr != nil || subscriptionErr != nil || !featureValue.IsFullyKnown() || !subscriptionValue.IsFullyKnown() {
+	if plan.SubscriptionIDs.IsUnknown() || slices.ContainsFunc(plan.SubscriptionIDs.Elements(), attr.Value.IsUnknown) {
+		return
+	}
+	featureValue, err := plan.Feature.ToTerraformValue(ctx)
+	if err != nil || !featureValue.IsFullyKnown() {
 		return
 	}
 	if !state.Feature.Equal(plan.Feature) || !state.SubscriptionIDs.Equal(plan.SubscriptionIDs) {
@@ -114,16 +111,12 @@ func azureManagementGroupRegionUpdates(accounts []gqlazure.CloudAccount, owned [
 	update.expected = slices.Sorted(maps.Keys(expected))
 	needsAlignment := false
 	for _, account := range accounts {
-		// Matches AzureCustomerRegionalFeatures in cloudaccounts. These
-		// sibling rows are rewritten by the Cloud Discovery update.
-		switch account.Feature.Feature {
-		case core.CloudDiscovery, core.CloudNativeProtection, core.CloudNativeBlobProtection,
-			core.AzureSQLDBProtection, core.AzureSQLMIProtection, core.DSPMMetadata, core.DSPMData,
-			core.CyberRecoveryDataClassificationMetadata, core.CyberRecoveryDataClassificationData,
-			core.LaminarTargetApplication, core.LaminarTargetManagedIdentity:
-		case core.CloudNativeArchival, core.CloudNativeArchivalEncryption, core.CloudNativeUEMKeyManagement,
-			core.Exocompute, core.ServerAndApps, core.AzurePostgresFlexibleServerProtection, core.CloudCostReport:
-			continue // RSC does not align these features to Cloud Discovery.
+		feature := core.Feature{Name: account.Feature.Feature}
+		switch feature.AzureSubscriptionRegionAlignment() {
+		case core.AzureRegionAlignmentCloudDiscovery:
+			// Cloud Discovery updates also rewrite this feature's regions.
+		case core.AzureRegionAlignmentIndependent:
+			continue
 		default:
 			if len(account.Feature.Regions) == 0 {
 				continue

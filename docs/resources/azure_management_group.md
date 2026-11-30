@@ -11,8 +11,6 @@ description: |-
   must therefore have the Contributor and User Access Administrator roles at the management group scope. RSC can
   only remove its role assignments when these roles are in place, so keep them until the resource is destroyed.
   ~> Note: The RSC account must have AZURE_CLOUDACCOUNTS_MANAGEMENT_GROUP_ENABLED enabled.
-  CNP_AZURE_DISABLE_DELETE_COMBINED is not required. If it is off, the provider deletes the feature and its Azure role
-  assignments in a separate step after any required disable job completes.
   ~> Note: A subscription must not be managed by both this resource and the rubrik_azure_subscription resource.
   Once a subscription has been onboarded through a management group, it can no longer be updated through
   rubrik_azure_subscription.
@@ -59,8 +57,6 @@ must therefore have the `Contributor` and `User Access Administrator` roles at t
 only remove its role assignments when these roles are in place, so keep them until the resource is destroyed.
 
 ~> **Note:** The RSC account must have `AZURE_CLOUDACCOUNTS_MANAGEMENT_GROUP_ENABLED` enabled.
-`CNP_AZURE_DISABLE_DELETE_COMBINED` is not required. If it is off, the provider deletes the feature and its Azure role
-assignments in a separate step after any required disable job completes.
 
 ~> **Note:** A subscription must not be managed by both this resource and the `rubrik_azure_subscription` resource.
 Once a subscription has been onboarded through a management group, it can no longer be updated through
@@ -209,6 +205,7 @@ resource "rubrik_azure_management_group" "prod" {
 ### Optional
 
 - `delete_snapshots_on_destroy` (Boolean) Delete the snapshots of the subscriptions when the resource is destroyed. Default value is `false`.
+- `timeouts` (Attributes) (see [below for nested schema](#nestedatt--timeouts))
 
 ### Read-Only
 
@@ -231,6 +228,17 @@ Optional:
 - `resource_group_name` (String) Name of the Azure resource group RSC creates the feature's resources in. Required for `CLOUD_NATIVE_ARCHIVAL` and may be required for other features, such as `CLOUD_NATIVE_PROTECTION`, depending on RSC configuration.
 - `resource_group_region` (String) Region of the Azure resource group, e.g. `eastus`.
 - `resource_group_tags` (Map of String) Tags to add to the Azure resource group.
+
+
+<a id="nestedatt--timeouts"></a>
+### Nested Schema for `timeouts`
+
+Optional:
+
+- `create` (String) Time allowed to onboard subscriptions. Defaults to `45m`.
+- `delete` (String) Time allowed to remove managed subscription features. Defaults to `45m`.
+- `read` (String) Time allowed to refresh, including waiting for a pending onboarding task. Defaults to `45m`.
+- `update` (String) Time allowed to update subscriptions and features. Defaults to `45m`.
 
 ## Import
 

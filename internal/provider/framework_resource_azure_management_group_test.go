@@ -21,8 +21,7 @@
 package provider
 
 import (
-	"fmt"
-	"os"
+	"maps"
 	"slices"
 	"strings"
 	"testing"
@@ -32,6 +31,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/types"
+	"github.com/hashicorp/terraform-plugin-testing/config"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	"github.com/hashicorp/terraform-plugin-testing/knownvalue"
 	"github.com/hashicorp/terraform-plugin-testing/plancheck"
@@ -44,18 +44,32 @@ import (
 )
 
 func TestAzureManagementGroupRequiresCloudDiscovery(t *testing.T) {
-	featureTypes := map[string]attr.Type{keyName: types.StringType}
+	featureTypes := map[string]attr.Type{
+		keyName:             types.StringType,
+		keyPermissionGroups: types.SetType{ElemType: types.StringType},
+	}
+	discovery := types.StringValue(core.CloudDiscovery)
+	basic := types.SetValueMust(types.StringType, []attr.Value{types.StringValue(string(core.PermissionGroupBasic))})
+	recovery := types.SetValueMust(types.StringType, []attr.Value{types.StringValue(string(core.PermissionGroupRecovery))})
+	unknownGroups := types.SetValueMust(types.StringType, []attr.Value{types.StringUnknown()})
 	for _, tc := range []struct {
-		name    string
-		feature types.String
-		wantErr bool
+		name        string
+		feature     types.String
+		permissions types.Set
+		wantErr     bool
 	}{
-		{name: "Missing", feature: types.StringValue(core.CloudNativeProtection), wantErr: true},
-		{name: "Configured", feature: types.StringValue(core.CloudDiscovery)},
-		{name: "Unknown", feature: types.StringUnknown()},
+		{name: "Missing", feature: types.StringValue(core.CloudNativeProtection), permissions: basic, wantErr: true},
+		{name: "Configured", feature: discovery, permissions: basic},
+		{name: "Wrong permission", feature: discovery, permissions: recovery, wantErr: true},
+		{name: "No permissions", feature: discovery, permissions: types.SetValueMust(types.StringType, nil), wantErr: true},
+		{name: "Unknown name", feature: types.StringUnknown(), permissions: basic},
+		{name: "Unknown permission set", feature: discovery, permissions: types.SetUnknown(types.StringType)},
+		{name: "Unknown permission element", feature: discovery, permissions: unknownGroups},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			feature := types.ObjectValueMust(featureTypes, map[string]attr.Value{keyName: tc.feature})
+			feature := types.ObjectValueMust(featureTypes, map[string]attr.Value{
+				keyName: tc.feature, keyPermissionGroups: tc.permissions,
+			})
 			var res validator.SetResponse
 			azureManagementGroupDiscoveryValidator{}.ValidateSet(t.Context(), validator.SetRequest{
 				Path:        path.Root(keyFeature),
@@ -244,56 +258,109 @@ func TestAzureManagementGroupImportRejectsDifferentSettings(t *testing.T) {
 	}
 }
 
+func TestAzureManagementGroupImportPreservesFeatures(t *testing.T) {
+	first, second := uuid.New(), uuid.New()
+	data := azureManagementGroupData{
+		appID: uuid.New(),
+		group: azure.ManagementGroup{NativeID: "mg", Name: "MG", CustomerID: uuid.New()},
+	}
+	for _, subscription := range []uuid.UUID{first, second} {
+		data.accounts = append(data.accounts, azure.CloudAccount{NativeID: subscription, Features: []azure.Feature{
+			{Feature: core.FeatureCloudDiscovery.WithPermissionGroups(core.PermissionGroupBasic), Status: core.StatusConnected, Regions: []string{"eastus2"}},
+			{
+				Feature: core.FeatureCloudNativeProtection.WithPermissionGroups(core.PermissionGroupBasic), Status: core.StatusConnected, Regions: []string{"eastus2"},
+				ResourceGroup: azure.FeatureResourceGroup{Name: "rsc-protection", Region: "eastus2", Tags: map[string]string{"owner": "terraform"}},
+			},
+		}})
+	}
+	var model azureManagementGroupModel
+	if diags := data.setModel(t.Context(), &model, "example.onmicrosoft.com", "mg"); diags.HasError() {
+		t.Fatal(diags)
+	}
+	input, diags := azureManagementGroupInputFromModel(t.Context(), model)
+	if diags.HasError() {
+		t.Fatal(diags)
+	}
+	if input.appID != data.appID || len(input.subscriptions) != 2 || !slices.Contains(input.subscriptions, first) ||
+		!slices.Contains(input.subscriptions, second) || !slices.Equal(input.regions, []regions.Region{regions.RegionFromName("eastus2")}) {
+		t.Fatalf("unexpected imported app, subscriptions, or regions: %+v", input)
+	}
+	if len(input.features) != 2 || input.features[0].name != core.CloudDiscovery || !slices.Equal(input.features[0].permissionGroups, []string{"BASIC"}) {
+		t.Fatalf("unexpected imported features: %+v", input.features)
+	}
+	if cnp := input.features[1]; cnp.name != core.CloudNativeProtection || !slices.Equal(cnp.permissionGroups, []string{"BASIC"}) ||
+		cnp.resourceGroupName != "rsc-protection" || cnp.resourceGroupRegion != "eastus2" || cnp.resourceGroupTags["owner"] != "terraform" {
+		t.Fatalf("unexpected imported protection settings: %+v", cnp)
+	}
+	for _, subscription := range []uuid.UUID{first, second} {
+		names := input.managed[subscription.String()]
+		if len(names) != 2 || !slices.Contains(names, core.CloudDiscovery) || !slices.Contains(names, core.CloudNativeProtection) {
+			t.Errorf("unexpected imported ownership for %s: %v", subscription, names)
+		}
+	}
+}
+
 func TestAccAzureManagementGroupResource(t *testing.T) {
+	fixture := testAzureManagementGroup(t)
 	skipUnlessFeatureEnabled(t, core.FeatureFlagAzureCloudAccountsManagementGroup)
 
-	// The management group must contain at least two subscriptions that are
-	// eligible for CLOUD_NATIVE_PROTECTION, and the service principal of the
-	// app must have the Contributor and User Access Administrator roles at the
-	// management group scope.
-	appID := os.Getenv("TEST_AZURE_MANAGEMENT_GROUP_APP_ID")
-	managementGroupID := os.Getenv("TEST_AZURE_MANAGEMENT_GROUP_ID")
-	subscriptionIDs := strings.Split(os.Getenv("TEST_AZURE_MANAGEMENT_GROUP_SUBSCRIPTION_IDS"), ",")
-	if appID == "" || managementGroupID == "" || len(subscriptionIDs) < 2 || subscriptionIDs[0] == "" {
-		t.Skip("TEST_AZURE_MANAGEMENT_GROUP_APP_ID, TEST_AZURE_MANAGEMENT_GROUP_ID and " +
-			"TEST_AZURE_MANAGEMENT_GROUP_SUBSCRIPTION_IDS (at least two) must be set")
+	tenantDomain, managementGroupID := fixture.TenantDomain, fixture.ManagementGroup.ID
+	subscriptionIDs := fixture.ManagementGroup.SubscriptionIDs
+	first, second := config.StringVariable(subscriptionIDs[0]), config.StringVariable(subscriptionIDs[1])
+	firstVars := config.Variables{
+		"credentials":         config.StringVariable(fixture.Credentials),
+		"tenant_domain":       config.StringVariable(tenantDomain),
+		"management_group_id": config.StringVariable(managementGroupID),
+		"subscription_ids":    config.SetVariable(first),
 	}
-	tenantDomain := testAzureTenantDomain(t)
+	bothVars := maps.Clone(firstVars)
+	bothVars["subscription_ids"] = config.SetVariable(first, second)
+	lastVars := maps.Clone(firstVars)
+	lastVars["subscription_ids"] = config.SetVariable(second)
 
-	credentials := testAzureCredentials(t)
-	config := func(subscriptions ...string) string {
-		quoted := make([]string, 0, len(subscriptions))
-		for _, id := range subscriptions {
-			quoted = append(quoted, fmt.Sprintf("%q", id))
+	const configuration = `
+		variable "credentials" {
+			type = string
 		}
-		return fmt.Sprintf(`
-			resource "rubrik_azure_service_principal" "default" {
-				credentials   = %q
-				tenant_domain = %q
-			}
 
-			resource "rubrik_azure_management_group" "test" {
-				tenant_domain       = rubrik_azure_service_principal.default.tenant_domain
-				app_id              = %q
-				management_group_id = %q
-				regions             = ["eastus2"]
-				subscription_ids    = [%s]
+		variable "tenant_domain" {
+			type = string
+		}
 
-					feature = [
-					{
-						name              = "CLOUD_DISCOVERY"
-						permission_groups = ["BASIC"]
-					},
-					{
-						name                  = "CLOUD_NATIVE_PROTECTION"
-						permission_groups     = ["BASIC"]
-						resource_group_name   = "terraform-mg-acceptance-test"
-						resource_group_region = "eastus2"
-					},
-				]
-			}
-		`, credentials, tenantDomain, appID, managementGroupID, strings.Join(quoted, ", "))
-	}
+		variable "management_group_id" {
+			type = string
+		}
+
+		variable "subscription_ids" {
+			type = set(string)
+		}
+
+		resource "rubrik_azure_service_principal" "default" {
+			credentials   = var.credentials
+			tenant_domain = var.tenant_domain
+		}
+
+		resource "rubrik_azure_management_group" "test" {
+			tenant_domain       = rubrik_azure_service_principal.default.tenant_domain
+			app_id              = rubrik_azure_service_principal.default.id
+			management_group_id = var.management_group_id
+			regions             = ["eastus2"]
+			subscription_ids    = var.subscription_ids
+
+			feature = [
+				{
+					name              = "CLOUD_DISCOVERY"
+					permission_groups = ["BASIC"]
+				},
+				{
+					name                  = "CLOUD_NATIVE_PROTECTION"
+					permission_groups     = ["BASIC"]
+					resource_group_name   = "terraform-mg-acceptance-test"
+					resource_group_region = "eastus2"
+				},
+			]
+		}
+	`
 
 	resource.Test(t, resource.TestCase{
 		ProtoV6ProviderFactories: protoV6ProviderFactories,
@@ -301,7 +368,8 @@ func TestAccAzureManagementGroupResource(t *testing.T) {
 		Steps: []resource.TestStep{{
 			// Verify that a management group can be onboarded with a single
 			// subscription.
-			Config: config(subscriptionIDs[0]),
+			Config:          configuration,
+			ConfigVariables: firstVars,
 			ConfigStateChecks: []statecheck.StateCheck{
 				statecheck.ExpectKnownValue("rubrik_azure_management_group.test", tfjsonpath.New(keyID),
 					knownvalue.StringExact(tenantDomain+"/"+managementGroupID)),
@@ -321,7 +389,8 @@ func TestAccAzureManagementGroupResource(t *testing.T) {
 			},
 		}, {
 			// Verify that a subscription can be added in place.
-			Config: config(subscriptionIDs[0], subscriptionIDs[1]),
+			Config:          configuration,
+			ConfigVariables: bothVars,
 			ConfigPlanChecks: resource.ConfigPlanChecks{
 				PreApply: []plancheck.PlanCheck{
 					plancheck.ExpectResourceAction("rubrik_azure_management_group.test", plancheck.ResourceActionUpdate),
@@ -333,7 +402,8 @@ func TestAccAzureManagementGroupResource(t *testing.T) {
 			},
 		}, {
 			// Verify that a subscription can be removed in place.
-			Config: config(subscriptionIDs[1]),
+			Config:          configuration,
+			ConfigVariables: lastVars,
 			ConfigPlanChecks: resource.ConfigPlanChecks{
 				PreApply: []plancheck.PlanCheck{
 					plancheck.ExpectResourceAction("rubrik_azure_management_group.test", plancheck.ResourceActionUpdate),
@@ -346,12 +416,14 @@ func TestAccAzureManagementGroupResource(t *testing.T) {
 		}, {
 			// Terraform import.
 			ResourceName:      "rubrik_azure_management_group.test",
+			ConfigVariables:   lastVars,
 			ImportStateKind:   resource.ImportCommandWithID,
 			ImportState:       true,
 			ImportStateVerify: true,
 		}, {
 			// import {} block with id attribute.
 			ResourceName:    "rubrik_azure_management_group.test",
+			ConfigVariables: lastVars,
 			ImportStateKind: resource.ImportBlockWithID,
 			ImportState:     true,
 			ImportPlanChecks: resource.ImportPlanChecks{
@@ -360,6 +432,7 @@ func TestAccAzureManagementGroupResource(t *testing.T) {
 		}, {
 			// import {} block with identity attribute.
 			ResourceName:    "rubrik_azure_management_group.test",
+			ConfigVariables: lastVars,
 			ImportStateKind: resource.ImportBlockWithResourceIdentity,
 			ImportState:     true,
 			ImportPlanChecks: resource.ImportPlanChecks{
@@ -397,6 +470,12 @@ func TestAzureManagementGroupRegionUpdates(t *testing.T) {
 		{name: "Rejects alignment that changes unmanaged feature", accounts: []gqlazure.CloudAccount{
 			row(core.CloudDiscovery, east), row(core.CloudNativeProtection, east), row(core.DSPMMetadata, east),
 		}, wantErr: "would change unmanaged feature DSPM_METADATA"},
+		{name: "Rejects unclassified sibling with regions", accounts: []gqlazure.CloudAccount{
+			row(core.CloudDiscovery, east), row("UNKNOWN_AZURE_FEATURE", east),
+		}, wantErr: "cannot confirm that region alignment is safe"},
+		{name: "Ignores unclassified sibling with no regions", accounts: []gqlazure.CloudAccount{
+			row(core.CloudDiscovery, east), row("UNKNOWN_AZURE_FEATURE"),
+		}, wantAdd: []regions.Region{west}},
 		{name: "Requires Cloud Discovery", accounts: []gqlazure.CloudAccount{
 			row(core.CloudNativeProtection, east),
 		}, wantErr: "require a connected CLOUD_DISCOVERY"},

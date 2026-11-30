@@ -30,6 +30,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/hashicorp/terraform-plugin-framework-timeouts/resource/timeouts"
 	"github.com/hashicorp/terraform-plugin-framework-validators/mapvalidator"
 	"github.com/hashicorp/terraform-plugin-framework-validators/setvalidator"
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
@@ -63,8 +64,6 @@ must therefore have the ´Contributor´ and ´User Access Administrator´ roles 
 only remove its role assignments when these roles are in place, so keep them until the resource is destroyed.
 
 ~> **Note:** The RSC account must have ´AZURE_CLOUDACCOUNTS_MANAGEMENT_GROUP_ENABLED´ enabled.
-´CNP_AZURE_DISABLE_DELETE_COMBINED´ is not required. If it is off, the provider deletes the feature and its Azure role
-assignments in a separate step after any required disable job completes.
 
 ~> **Note:** A subscription must not be managed by both this resource and the ´rubrik_azure_subscription´ resource.
 Once a subscription has been onboarded through a management group, it can no longer be updated through
@@ -111,7 +110,10 @@ The resource ID is ´<tenant_domain>/<management_group_id>´. Import adopts the 
 supported features. Only import a non-OAuth group whose subscriptions all have the same connected supported features and settings.
 `
 
-const azureManagementGroupOperationTimeout = 45 * time.Minute
+const (
+	azureManagementGroupDefaultTimeout = 45 * time.Minute
+	azureManagementGroupPollInterval   = 10 * time.Second
+)
 
 var (
 	_ resource.Resource                = &azureManagementGroupResource{}
@@ -129,18 +131,19 @@ type azureManagementGroupResource struct {
 // azureManagementGroupModel is the resource state. Field order follows the
 // schema.
 type azureManagementGroupModel struct {
-	ID                          types.String `tfsdk:"id"`
-	TenantDomain                types.String `tfsdk:"tenant_domain"`
-	AppID                       types.String `tfsdk:"app_id"`
-	ManagementGroupID           types.String `tfsdk:"management_group_id"`
-	ManagementGroupName         types.String `tfsdk:"management_group_name"`
-	CustomerManagementGroupID   types.String `tfsdk:"customer_management_group_id"`
-	Regions                     types.Set    `tfsdk:"regions"`
-	SubscriptionIDs             types.Set    `tfsdk:"subscription_ids"`
-	DeleteSnapshotsOnDestroy    types.Bool   `tfsdk:"delete_snapshots_on_destroy"`
-	Feature                     types.Set    `tfsdk:"feature"`
-	ManagedSubscriptionFeatures types.Map    `tfsdk:"managed_subscription_features"`
-	OnboardingTaskID            types.String `tfsdk:"onboarding_task_id"`
+	ID                          types.String   `tfsdk:"id"`
+	TenantDomain                types.String   `tfsdk:"tenant_domain"`
+	AppID                       types.String   `tfsdk:"app_id"`
+	ManagementGroupID           types.String   `tfsdk:"management_group_id"`
+	ManagementGroupName         types.String   `tfsdk:"management_group_name"`
+	CustomerManagementGroupID   types.String   `tfsdk:"customer_management_group_id"`
+	Regions                     types.Set      `tfsdk:"regions"`
+	SubscriptionIDs             types.Set      `tfsdk:"subscription_ids"`
+	DeleteSnapshotsOnDestroy    types.Bool     `tfsdk:"delete_snapshots_on_destroy"`
+	Feature                     types.Set      `tfsdk:"feature"`
+	ManagedSubscriptionFeatures types.Map      `tfsdk:"managed_subscription_features"`
+	OnboardingTaskID            types.String   `tfsdk:"onboarding_task_id"`
+	Timeouts                    timeouts.Value `tfsdk:"timeouts"`
 }
 
 // azureManagementGroupFeatureModel is the model of a feature entry.
@@ -276,6 +279,16 @@ func (r *azureManagementGroupResource) Schema(ctx context.Context, _ resource.Sc
 				Computed:    true,
 				Description: "Accepted onboarding task that has not yet been cleared from state.",
 			},
+			keyTimeouts: timeouts.Attributes(ctx, timeouts.Opts{
+				Create:            true,
+				Read:              true,
+				Update:            true,
+				Delete:            true,
+				CreateDescription: "Time allowed to onboard subscriptions. Defaults to `45m`.",
+				ReadDescription:   "Time allowed to refresh, including waiting for a pending onboarding task. Defaults to `45m`.",
+				UpdateDescription: "Time allowed to update subscriptions and features. Defaults to `45m`.",
+				DeleteDescription: "Time allowed to remove managed subscription features. Defaults to `45m`.",
+			}),
 			keyFeature: schema.SetNestedAttribute{
 				Required:    true,
 				Description: "RSC features to enable on all the subscriptions. Include `CLOUD_DISCOVERY` with the `BASIC` permission group.",
@@ -339,36 +352,6 @@ func (r *azureManagementGroupResource) Schema(ctx context.Context, _ resource.Sc
 	}
 }
 
-type azureManagementGroupDiscoveryValidator struct{}
-
-func (azureManagementGroupDiscoveryValidator) Description(_ context.Context) string {
-	return "Include CLOUD_DISCOVERY with the BASIC permission group."
-}
-
-func (v azureManagementGroupDiscoveryValidator) MarkdownDescription(ctx context.Context) string {
-	return v.Description(ctx)
-}
-
-func (v azureManagementGroupDiscoveryValidator) ValidateSet(ctx context.Context, req validator.SetRequest, res *validator.SetResponse) {
-	if req.ConfigValue.IsNull() || req.ConfigValue.IsUnknown() {
-		return
-	}
-	for _, value := range req.ConfigValue.Elements() {
-		feature, ok := value.(types.Object)
-		if !ok || feature.IsNull() {
-			continue
-		}
-		if feature.IsUnknown() {
-			return
-		}
-		name, ok := feature.Attributes()[keyName].(types.String)
-		if ok && (name.IsUnknown() || name.ValueString() == core.CloudDiscovery) {
-			return
-		}
-	}
-	res.Diagnostics.AddAttributeError(req.Path, "Cloud Discovery is required", v.Description(ctx))
-}
-
 func (r *azureManagementGroupResource) IdentitySchema(ctx context.Context, _ resource.IdentitySchemaRequest, res *resource.IdentitySchemaResponse) {
 	tflog.Trace(ctx, "azureManagementGroupResource.IdentitySchema")
 
@@ -413,9 +396,15 @@ func (r *azureManagementGroupResource) Create(ctx context.Context, req resource.
 		return
 	}
 
-	tenantDomain, managementGroupID := plan.TenantDomain.ValueString(), plan.ManagementGroupID.ValueString()
-	ctx, cancel := context.WithTimeout(ctx, azureManagementGroupOperationTimeout)
+	timeout, diags := plan.Timeouts.Create(ctx, azureManagementGroupDefaultTimeout)
+	res.Diagnostics.Append(diags...)
+	if res.Diagnostics.HasError() {
+		return
+	}
+	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
+
+	tenantDomain, managementGroupID := plan.TenantDomain.ValueString(), plan.ManagementGroupID.ValueString()
 	data, err := readAzureManagementGroup(ctx, api, tenantDomain, managementGroupID)
 	if err != nil && !errors.Is(err, graphql.ErrNotFound) {
 		res.Diagnostics.AddError("Failed to check existing subscriptions", err.Error())
@@ -485,24 +474,31 @@ func (r *azureManagementGroupResource) Read(ctx context.Context, req resource.Re
 		return
 	}
 
+	timeout, diags := state.Timeouts.Read(ctx, azureManagementGroupDefaultTimeout)
+	res.Diagnostics.Append(diags...)
+	if res.Diagnostics.HasError() {
+		return
+	}
+	ctx, cancel := context.WithTimeout(ctx, timeout)
+	defer cancel()
+
 	if !state.OnboardingTaskID.IsNull() {
 		taskID, err := uuid.Parse(state.OnboardingTaskID.ValueString())
 		if err != nil {
 			res.Diagnostics.AddError("Invalid onboarding task ID", err.Error())
 			return
 		}
-		task, err := core.Wrap(polarisClient.GQL).KorgTaskChainStatus(ctx, taskID)
+		taskState, err := core.Wrap(polarisClient.GQL).WaitForTaskChain(ctx, taskID, azureManagementGroupPollInterval)
 		if err != nil {
-			res.Diagnostics.AddError("Cannot refresh pending onboarding task", err.Error())
+			// Keep the accepted task and ownership for the next refresh.
+			res.Diagnostics.AddError("Cannot refresh pending onboarding task", fmt.Sprintf("Task %s: %s", taskID, err))
 			return
 		}
-		switch task.State {
-		case core.TaskChainSucceeded, core.TaskChainFailed, core.TaskChainCanceled:
-			state.OnboardingTaskID = types.StringNull()
-		default:
-			// Keep the accepted job and ownership while it can still create rows.
-			return
+		if taskState != core.TaskChainSucceeded {
+			res.Diagnostics.AddWarning("Management group onboarding did not complete",
+				fmt.Sprintf("Task %s ended in state %s. Refreshing subscription features that were recorded before the task ended.", taskID, taskState))
 		}
+		state.OnboardingTaskID = types.StringNull()
 	}
 	data, err := readAzureManagementGroup(ctx, azure.Wrap(polarisClient), tenantDomain, managementGroupID)
 	if errors.Is(err, graphql.ErrNotFound) && state.ManagedSubscriptionFeatures.IsNull() {
@@ -582,8 +578,14 @@ func (r *azureManagementGroupResource) Update(ctx context.Context, req resource.
 		res.Diagnostics.AddError("Management group onboarding still pending", "Refresh after the accepted onboarding task finishes before updating.")
 		return
 	}
-	ctx, cancel := context.WithTimeout(ctx, azureManagementGroupOperationTimeout)
+	timeout, diags := plan.Timeouts.Update(ctx, azureManagementGroupDefaultTimeout)
+	res.Diagnostics.Append(diags...)
+	if res.Diagnostics.HasError() {
+		return
+	}
+	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
+
 	tenantDomain, managementGroupID := plan.TenantDomain.ValueString(), plan.ManagementGroupID.ValueString()
 	data, err := readAzureManagementGroup(ctx, api, tenantDomain, managementGroupID)
 	if err != nil && !errors.Is(err, graphql.ErrNotFound) {
@@ -678,8 +680,14 @@ func (r *azureManagementGroupResource) Delete(ctx context.Context, req resource.
 		return
 	}
 
-	ctx, cancel := context.WithTimeout(ctx, azureManagementGroupOperationTimeout)
+	timeout, diags := state.Timeouts.Delete(ctx, azureManagementGroupDefaultTimeout)
+	res.Diagnostics.Append(diags...)
+	if res.Diagnostics.HasError() {
+		return
+	}
+	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
+
 	if !state.OnboardingTaskID.IsNull() {
 		taskID, err := uuid.Parse(state.OnboardingTaskID.ValueString())
 		if err != nil {
@@ -687,7 +695,7 @@ func (r *azureManagementGroupResource) Delete(ctx context.Context, req resource.
 			return
 		}
 		// Failed/canceled onboarding can still leave rows to delete.
-		if _, err := core.Wrap(polarisClient.GQL).WaitForTaskChain(ctx, taskID, 10*time.Second); err != nil {
+		if _, err := core.Wrap(polarisClient.GQL).WaitForTaskChain(ctx, taskID, azureManagementGroupPollInterval); err != nil {
 			res.Diagnostics.AddError("Cannot delete while onboarding may still be running", err.Error())
 			return
 		}
@@ -1046,11 +1054,11 @@ func (d azureManagementGroupData) setModel(ctx context.Context, model *azureMana
 	}
 	diags.Append(model.setManagedFeatures(ctx, pairs)...)
 
-	subscriptionIDs := make([]attr.Value, 0, len(d.accounts))
+	subscriptionIDs := make([]string, 0, len(d.accounts))
 	regionSet := make(map[string]struct{})
 	featureByName := make(map[string]azure.Feature)
 	for _, account := range d.accounts {
-		subscriptionIDs = append(subscriptionIDs, types.StringValue(account.NativeID.String()))
+		subscriptionIDs = append(subscriptionIDs, account.NativeID.String())
 		for _, feature := range account.Features {
 			if previous, ok := featureByName[feature.Name]; ok {
 				// One Terraform feature entry applies to every subscription. Do not
@@ -1070,26 +1078,28 @@ func (d azureManagementGroupData) setModel(ctx context.Context, model *azureMana
 			}
 		}
 	}
-	model.SubscriptionIDs = types.SetValueMust(types.StringType, subscriptionIDs)
+	var conversionDiags diag.Diagnostics
+	model.SubscriptionIDs, conversionDiags = types.SetValueFrom(ctx, types.StringType, subscriptionIDs)
+	diags.Append(conversionDiags...)
 
-	regionValues := make([]attr.Value, 0, len(regionSet))
-	for _, region := range slices.Sorted(maps.Keys(regionSet)) {
-		regionValues = append(regionValues, types.StringValue(region))
-	}
-	model.Regions = types.SetValueMust(types.StringType, regionValues)
+	regionValues := slices.AppendSeq(make([]string, 0, len(regionSet)), maps.Keys(regionSet))
+	model.Regions, conversionDiags = types.SetValueFrom(ctx, types.StringType, regionValues)
+	diags.Append(conversionDiags...)
 
-	featureValues := make([]attr.Value, 0, len(featureByName))
+	featureValues := make([]azureManagementGroupFeatureModel, 0, len(featureByName))
 	for _, name := range slices.Sorted(maps.Keys(featureByName)) {
 		feature := featureByName[name]
 
-		permGroups := make([]attr.Value, 0, len(feature.PermissionGroups))
+		permGroups := make([]string, 0, len(feature.PermissionGroups))
 		for _, group := range feature.PermissionGroups {
-			permGroups = append(permGroups, types.StringValue(string(group)))
+			permGroups = append(permGroups, string(group))
 		}
+		permissionGroups, permDiags := types.SetValueFrom(ctx, types.StringType, permGroups)
+		diags.Append(permDiags...)
 
 		featureModel := azureManagementGroupFeatureModel{
 			Name:                types.StringValue(name),
-			PermissionGroups:    types.SetValueMust(types.StringType, permGroups),
+			PermissionGroups:    permissionGroups,
 			ResourceGroupName:   types.StringNull(),
 			ResourceGroupRegion: types.StringNull(),
 			ResourceGroupTags:   types.MapNull(types.StringType),
@@ -1104,11 +1114,10 @@ func (d azureManagementGroupData) setModel(ctx context.Context, model *azureMana
 			}
 		}
 
-		value, objDiags := types.ObjectValueFrom(ctx, azureManagementGroupFeatureAttrTypes, featureModel)
-		diags.Append(objDiags...)
-		featureValues = append(featureValues, value)
+		featureValues = append(featureValues, featureModel)
 	}
-	model.Feature = types.SetValueMust(types.ObjectType{AttrTypes: azureManagementGroupFeatureAttrTypes}, featureValues)
+	model.Feature, conversionDiags = types.SetValueFrom(ctx, types.ObjectType{AttrTypes: azureManagementGroupFeatureAttrTypes}, featureValues)
+	diags.Append(conversionDiags...)
 
 	return diags
 }

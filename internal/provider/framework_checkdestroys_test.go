@@ -510,7 +510,9 @@ func azureManagementGroupCheckDestroy(t *testing.T) func(*terraform.State) error
 	api := azure.Wrap(testClient(t))
 	return func(s *terraform.State) error {
 		for _, rs := range s.RootModule().Resources {
-			if rs.Type != keyRubrik+"_"+keyAzureManagementGroup {
+			switch rs.Type {
+			case keyRubrik + "_" + keyAzureManagementGroup, keyPolaris + "_" + keyAzureManagementGroup:
+			default:
 				continue
 			}
 			tenant, group, ok := strings.Cut(rs.Primary.ID, "/")

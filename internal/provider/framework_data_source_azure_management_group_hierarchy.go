@@ -22,8 +22,6 @@ package provider
 
 import (
 	"context"
-	"slices"
-	"strings"
 
 	"github.com/google/uuid"
 	"github.com/hashicorp/terraform-plugin-framework-validators/setvalidator"
@@ -31,6 +29,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
 	"github.com/hashicorp/terraform-plugin-framework/datasource/schema"
+	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-log/tflog"
@@ -42,6 +41,7 @@ const dataSourceAzureManagementGroupHierarchyDescription = `
 The ´rubrik_azure_management_group_hierarchy´ data source lists the subscriptions and management groups under an Azure
 management group, and whether each subscription is eligible for onboarding through the management group. Use it to
 compute the ´subscription_ids´ of the ´rubrik_azure_management_group´ resource.
+Set ´recurse = false´ to return only immediate child management groups and directly attached subscriptions.
 
 RSC signs in as the customer app registered with the ´rubrik_azure_service_principal´ resource. The app's service
 principal must have the ´Contributor´ and ´User Access Administrator´ roles at the management group scope.
@@ -72,6 +72,18 @@ type azureManagementGroupHierarchyDataSourceModel struct {
 	ManagementGroups         types.List   `tfsdk:"management_groups"`
 	AllSubscriptionIDs       types.Set    `tfsdk:"all_subscription_ids"`
 	EligibleSubscriptionIDs  types.Set    `tfsdk:"eligible_subscription_ids"`
+}
+
+type azureManagementGroupHierarchySubscriptionModel struct {
+	NativeID            string `tfsdk:"native_id"`
+	Name                string `tfsdk:"name"`
+	Eligible            bool   `tfsdk:"eligible"`
+	IneligibilityReason string `tfsdk:"ineligibility_reason"`
+}
+
+type azureManagementGroupHierarchyGroupModel struct {
+	NativeID string `tfsdk:"native_id"`
+	Name     string `tfsdk:"name"`
 }
 
 var azureManagementGroupHierarchySubscriptionAttrTypes = map[string]attr.Type{
@@ -253,42 +265,44 @@ func (d *azureManagementGroupHierarchyDataSource) Read(ctx context.Context, req 
 		return
 	}
 
-	// Sort the results to keep the Terraform lists stable across reads.
-	slices.SortFunc(hierarchy.Subscriptions, func(a, b azure.ManagementGroupHierarchySubscription) int {
-		return strings.Compare(a.NativeID.String(), b.NativeID.String())
-	})
-	slices.SortFunc(hierarchy.ManagementGroups, func(a, b azure.ManagementGroup) int {
-		return strings.Compare(a.NativeID, b.NativeID)
-	})
+	res.Diagnostics.Append(config.setHierarchy(ctx, hierarchy)...)
+	if res.Diagnostics.HasError() {
+		return
+	}
+	config.ID = types.StringValue(config.TenantDomain.ValueString() + "/" + config.ManagementGroupID.ValueString())
+	res.Diagnostics.Append(res.State.Set(ctx, &config)...)
+}
 
-	subscriptions := make([]attr.Value, 0, len(hierarchy.Subscriptions))
-	allIDs := make([]attr.Value, 0, len(hierarchy.Subscriptions))
-	var eligibleIDs []attr.Value
+func (m *azureManagementGroupHierarchyDataSourceModel) setHierarchy(ctx context.Context, hierarchy azure.ManagementGroupHierarchy) diag.Diagnostics {
+	subscriptions := make([]azureManagementGroupHierarchySubscriptionModel, 0, len(hierarchy.Subscriptions))
+	allIDs := make([]string, 0, len(hierarchy.Subscriptions))
+	eligibleIDs := make([]string, 0, len(hierarchy.Subscriptions))
 	for _, sub := range hierarchy.Subscriptions {
-		id := types.StringValue(sub.NativeID.String())
+		id := sub.NativeID.String()
 		allIDs = append(allIDs, id)
 		if sub.IsEligible {
 			eligibleIDs = append(eligibleIDs, id)
 		}
-		subscriptions = append(subscriptions, types.ObjectValueMust(azureManagementGroupHierarchySubscriptionAttrTypes, map[string]attr.Value{
-			keyNativeID:            id,
-			keyName:                types.StringValue(sub.Name),
-			keyEligible:            types.BoolValue(sub.IsEligible),
-			keyIneligibilityReason: types.StringValue(sub.IneligibilityReason),
-		}))
+		subscriptions = append(subscriptions, azureManagementGroupHierarchySubscriptionModel{
+			NativeID:            id,
+			Name:                sub.Name,
+			Eligible:            sub.IsEligible,
+			IneligibilityReason: sub.IneligibilityReason,
+		})
 	}
-	groups := make([]attr.Value, 0, len(hierarchy.ManagementGroups))
+	groups := make([]azureManagementGroupHierarchyGroupModel, 0, len(hierarchy.ManagementGroups))
 	for _, group := range hierarchy.ManagementGroups {
-		groups = append(groups, types.ObjectValueMust(azureManagementGroupHierarchyGroupAttrTypes, map[string]attr.Value{
-			keyNativeID: types.StringValue(group.NativeID),
-			keyName:     types.StringValue(group.Name),
-		}))
+		groups = append(groups, azureManagementGroupHierarchyGroupModel{NativeID: group.NativeID, Name: group.Name})
 	}
 
-	config.ID = types.StringValue(config.TenantDomain.ValueString() + "/" + config.ManagementGroupID.ValueString())
-	config.Subscriptions = types.ListValueMust(types.ObjectType{AttrTypes: azureManagementGroupHierarchySubscriptionAttrTypes}, subscriptions)
-	config.ManagementGroups = types.ListValueMust(types.ObjectType{AttrTypes: azureManagementGroupHierarchyGroupAttrTypes}, groups)
-	config.AllSubscriptionIDs = types.SetValueMust(types.StringType, allIDs)
-	config.EligibleSubscriptionIDs = types.SetValueMust(types.StringType, eligibleIDs)
-	res.Diagnostics.Append(res.State.Set(ctx, &config)...)
+	var diags, conversionDiags diag.Diagnostics
+	m.Subscriptions, conversionDiags = types.ListValueFrom(ctx, types.ObjectType{AttrTypes: azureManagementGroupHierarchySubscriptionAttrTypes}, subscriptions)
+	diags.Append(conversionDiags...)
+	m.ManagementGroups, conversionDiags = types.ListValueFrom(ctx, types.ObjectType{AttrTypes: azureManagementGroupHierarchyGroupAttrTypes}, groups)
+	diags.Append(conversionDiags...)
+	m.AllSubscriptionIDs, conversionDiags = types.SetValueFrom(ctx, types.StringType, allIDs)
+	diags.Append(conversionDiags...)
+	m.EligibleSubscriptionIDs, conversionDiags = types.SetValueFrom(ctx, types.StringType, eligibleIDs)
+	diags.Append(conversionDiags...)
+	return diags
 }

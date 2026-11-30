@@ -105,6 +105,27 @@ func testAzureSubscriptionName(t *testing.T) string {
 	return conf.SubscriptionName
 }
 
+// testAzureManagementGroup returns the optional management-group fixture.
+func testAzureManagementGroup(t *testing.T) testAzureSubscription {
+	t.Helper()
+	skipUnlessAcceptanceTest(t)
+	if os.Getenv(azureSubscriptionFileEnv) == "" {
+		t.Skip("Azure management-group fixture not available: TEST_AZURESUBSCRIPTION_FILE is not set")
+	}
+	_, conf := loadAzureTestConfig(t)
+	group := conf.ManagementGroup
+	if group.ID == "" || len(group.SubscriptionIDs) < 2 || group.SubscriptionIDs[0] == "" || group.SubscriptionIDs[1] == "" ||
+		conf.TenantDomain == "" || conf.Credentials == "" {
+		t.Skip("Azure management-group fixture not available: set managementGroup.id, two managementGroup.subscriptionIds, tenantDomain, and credentials in TEST_AZURESUBSCRIPTION_FILE")
+	}
+	first, firstErr := uuid.Parse(group.SubscriptionIDs[0])
+	second, secondErr := uuid.Parse(group.SubscriptionIDs[1])
+	if firstErr != nil || secondErr != nil || first == uuid.Nil || second == uuid.Nil || first == second {
+		t.Fatal("managementGroup.subscriptionIds must start with two distinct Azure subscription UUIDs")
+	}
+	return conf
+}
+
 // testAzureResourceGroupName returns the cloud native protection resource group
 // name from the Azure test configuration.
 func testAzureResourceGroupName(t *testing.T) string {

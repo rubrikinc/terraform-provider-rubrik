@@ -31,6 +31,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
+	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/graphql/core"
@@ -283,6 +284,60 @@ func (v featurePermissionGroupsObjectValidator) ValidateObject(_ context.Context
 	}
 	if err := checkFeaturePermissionGroups(v.features, name.ValueString(), groups); err != nil {
 		res.Diagnostics.AddAttributeError(req.Path, "Invalid permission group", err.Error())
+	}
+}
+
+// azureManagementGroupDiscoveryValidator requires CLOUD_DISCOVERY with only
+// BASIC in the set of feature objects. Unknown values are rechecked at apply.
+type azureManagementGroupDiscoveryValidator struct{}
+
+func (azureManagementGroupDiscoveryValidator) Description(_ context.Context) string {
+	return "Include CLOUD_DISCOVERY with the BASIC permission group."
+}
+
+func (v azureManagementGroupDiscoveryValidator) MarkdownDescription(ctx context.Context) string {
+	return v.Description(ctx)
+}
+
+func (v azureManagementGroupDiscoveryValidator) ValidateSet(ctx context.Context, req validator.SetRequest, res *validator.SetResponse) {
+	if req.ConfigValue.IsNull() || req.ConfigValue.IsUnknown() {
+		return
+	}
+
+	var unknown bool
+	for _, value := range req.ConfigValue.Elements() {
+		feature, ok := value.(types.Object)
+		if !ok || feature.IsNull() {
+			continue
+		}
+		if feature.IsUnknown() {
+			unknown = true
+			continue
+		}
+		name, ok := feature.Attributes()[keyName].(types.String)
+		if !ok {
+			continue
+		}
+		if name.IsUnknown() {
+			unknown = true
+			continue
+		}
+		if name.ValueString() != core.CloudDiscovery {
+			continue
+		}
+
+		groups, ok := feature.Attributes()[keyPermissionGroups].(types.Set)
+		elements := groups.Elements()
+		if ok && (groups.IsUnknown() || slices.ContainsFunc(elements, attr.Value.IsUnknown)) {
+			return
+		}
+		if !ok || len(elements) != 1 || !elements[0].Equal(types.StringValue(string(core.PermissionGroupBasic))) {
+			res.Diagnostics.AddAttributeError(req.Path, "Invalid Cloud Discovery permission groups", v.Description(ctx))
+		}
+		return
+	}
+	if !unknown {
+		res.Diagnostics.AddAttributeError(req.Path, "Cloud Discovery is required", v.Description(ctx))
 	}
 }
 
