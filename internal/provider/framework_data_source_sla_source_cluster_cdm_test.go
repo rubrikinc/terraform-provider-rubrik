@@ -71,9 +71,9 @@ func TestAccCDMSLASourceClusterDataSource_FrameworkMigration(t *testing.T) {
 
 	resource.Test(t, resource.TestCase{
 		ExternalProviders: map[string]resource.ExternalProvider{
-			"polaris-sdkv2": {
-				Source:            "rubrikinc/polaris",
-				VersionConstraint: "1.11.2",
+			"rubrik-sdkv2": {
+				Source:            "rubrikinc/rubrik",
+				VersionConstraint: "1.12.0",
 			},
 		},
 		ProtoV6ProviderFactories: protoV6ProviderFactories,
@@ -81,43 +81,37 @@ func TestAccCDMSLASourceClusterDataSource_FrameworkMigration(t *testing.T) {
 			// Verify that the SDKv2 and Framework data sources return
 			// identical values for every attribute.
 			Config: `
-				variable "credentials" {
-					type = string
-				}
 				variable "name" {
 					type = string
 				}
 
-				provider "polaris-sdkv2" {
-					credentials = var.credentials
-				}
+				provider "rubrik-sdkv2" {}
 
-				data "polaris_sla_source_cluster" "old" {
-					provider = polaris-sdkv2
+				data "rubrik_sla_source_cluster" "old" {
+					provider = rubrik-sdkv2
 
 					name = var.name
 				}
 
-				data "polaris_sla_source_cluster" "new" {
+				data "rubrik_sla_source_cluster" "new" {
 					name = var.name
 				}
 			`,
 			ConfigVariables: config.Variables{
-				"credentials": config.StringVariable(testCredentials(t)),
-				"name":        config.StringVariable(clusterName),
+				"name": config.StringVariable(clusterName),
 			},
 			ConfigStateChecks: []statecheck.StateCheck{
 				statecheck.CompareValuePairs(
-					"data.polaris_sla_source_cluster.old", tfjsonpath.New(keyID),
-					"data.polaris_sla_source_cluster.new", tfjsonpath.New(keyID),
+					"data.rubrik_sla_source_cluster.old", tfjsonpath.New(keyID),
+					"data.rubrik_sla_source_cluster.new", tfjsonpath.New(keyID),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.polaris_sla_source_cluster.old", tfjsonpath.New(keyName),
-					"data.polaris_sla_source_cluster.new", tfjsonpath.New(keyName),
+					"data.rubrik_sla_source_cluster.old", tfjsonpath.New(keyName),
+					"data.rubrik_sla_source_cluster.new", tfjsonpath.New(keyName),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.polaris_sla_source_cluster.old", tfjsonpath.New(keyVersion),
-					"data.polaris_sla_source_cluster.new", tfjsonpath.New(keyVersion),
+					"data.rubrik_sla_source_cluster.old", tfjsonpath.New(keyVersion),
+					"data.rubrik_sla_source_cluster.new", tfjsonpath.New(keyVersion),
 					compare.ValuesSame()),
 			},
 		}},
