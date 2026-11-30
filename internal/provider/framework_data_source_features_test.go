@@ -26,7 +26,6 @@ import (
 
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
 	"github.com/hashicorp/terraform-plugin-testing/compare"
-	"github.com/hashicorp/terraform-plugin-testing/config"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	"github.com/hashicorp/terraform-plugin-testing/knownvalue"
 	"github.com/hashicorp/terraform-plugin-testing/statecheck"
@@ -117,9 +116,9 @@ func TestAccFeaturesDataSource(t *testing.T) {
 func TestAccFeaturesDataSource_FrameworkMigration(t *testing.T) {
 	resource.Test(t, resource.TestCase{
 		ExternalProviders: map[string]resource.ExternalProvider{
-			"polaris-sdkv2": {
-				Source:            "rubrikinc/polaris",
-				VersionConstraint: "1.11.2",
+			"rubrik-sdkv2": {
+				Source:            "rubrikinc/rubrik",
+				VersionConstraint: "1.12.0",
 			},
 		},
 		ProtoV6ProviderFactories: protoV6ProviderFactories,
@@ -127,31 +126,22 @@ func TestAccFeaturesDataSource_FrameworkMigration(t *testing.T) {
 			// Verify that the SDKv2 and Framework data sources return
 			// identical values for every attribute.
 			Config: `
-				variable "credentials" {
-					type = string
+				provider "rubrik-sdkv2" {}
+
+				data "rubrik_features" "old" {
+					provider = rubrik-sdkv2
 				}
 
-				provider "polaris-sdkv2" {
-					credentials = var.credentials
-				}
-
-				data "polaris_features" "old" {
-					provider = polaris-sdkv2
-				}
-
-				data "polaris_features" "new" {}
+				data "rubrik_features" "new" {}
 			`,
-			ConfigVariables: config.Variables{
-				"credentials": config.StringVariable(testCredentials(t)),
-			},
 			ConfigStateChecks: []statecheck.StateCheck{
 				statecheck.CompareValuePairs(
-					"data.polaris_features.old", tfjsonpath.New(keyID),
-					"data.polaris_features.new", tfjsonpath.New(keyID),
+					"data.rubrik_features.old", tfjsonpath.New(keyID),
+					"data.rubrik_features.new", tfjsonpath.New(keyID),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.polaris_features.old", tfjsonpath.New(keyFeatures),
-					"data.polaris_features.new", tfjsonpath.New(keyFeatures),
+					"data.rubrik_features.old", tfjsonpath.New(keyFeatures),
+					"data.rubrik_features.new", tfjsonpath.New(keyFeatures),
 					compare.ValuesSame()),
 			},
 		}},
