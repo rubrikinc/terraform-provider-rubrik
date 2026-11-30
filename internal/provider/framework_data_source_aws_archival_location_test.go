@@ -32,85 +32,84 @@ import (
 	"github.com/hashicorp/terraform-plugin-testing/tfjsonpath"
 )
 
-func TestAccAwsArchivalLocationDataSourceValidation(t *testing.T) {
+func TestAccAWSArchivalLocationDataSourceInvalidConfigs(t *testing.T) {
+	missingSelector := regexp.MustCompile(`No\s+attribute\s+specified\s+when\s+one\s+\(and\s+only\s+one\)\s+of`)
+	multipleSelectors := regexp.MustCompile(`2\s+attributes\s+specified\s+when\s+one\s+\(and\s+only\s+one\)\s+of`)
+	invalidUUID := regexp.MustCompile(`"not-a-uuid"\s+is\s+not\s+a\s+valid\s+UUID`)
+
 	resource.Test(t, resource.TestCase{
 		ProtoV6ProviderFactories: protoV6ProviderFactories,
 		Steps: []resource.TestStep{{
-			// A lookup requires exactly one of the three selectors.
-			Config:      `data "rubrik_aws_archival_location" "test" {}`,
-			PlanOnly:    true,
-			ExpectError: regexp.MustCompile(`Invalid Attribute Combination`),
-		}, {
-			// ID and name cannot be combined.
+			// A lookup requires a selector.
 			Config: `
-				data "rubrik_aws_archival_location" "test" {
+				data "rubrik_aws_archival_location" "invalid" {}
+			`,
+			PlanOnly:    true,
+			ExpectError: missingSelector,
+		}, {
+			// The deprecated data source must enforce the same requirement.
+			Config: `
+				data "polaris_aws_archival_location" "invalid" {}
+			`,
+			PlanOnly:    true,
+			ExpectError: missingSelector,
+		}, {
+			// A name cannot be combined with id.
+			Config: `
+				data "rubrik_aws_archival_location" "invalid" {
 					id   = "c9c7f6b4-2e92-4911-8e01-d0b8159b95f2"
 					name = "my-archival-location"
 				}
 			`,
 			PlanOnly:    true,
-			ExpectError: regexp.MustCompile(`Invalid Attribute Combination`),
+			ExpectError: multipleSelectors,
 		}, {
-			// ID and the deprecated ID cannot be combined.
+			// The deprecated ID cannot be combined with id.
 			Config: `
-				data "rubrik_aws_archival_location" "test" {
+				data "rubrik_aws_archival_location" "invalid" {
 					id                   = "c9c7f6b4-2e92-4911-8e01-d0b8159b95f2"
 					archival_location_id = "c9c7f6b4-2e92-4911-8e01-d0b8159b95f2"
 				}
 			`,
 			PlanOnly:    true,
-			ExpectError: regexp.MustCompile(`Invalid Attribute Combination`),
+			ExpectError: multipleSelectors,
 		}, {
-			// The deprecated ID and name cannot be combined.
+			// The deprecated ID cannot be combined with name.
 			Config: `
-				data "rubrik_aws_archival_location" "test" {
+				data "rubrik_aws_archival_location" "invalid" {
 					archival_location_id = "c9c7f6b4-2e92-4911-8e01-d0b8159b95f2"
 					name                 = "my-archival-location"
 				}
 			`,
 			PlanOnly:    true,
-			ExpectError: regexp.MustCompile(`Invalid Attribute Combination`),
+			ExpectError: multipleSelectors,
 		}, {
-			// ID must be a UUID.
+			// An invalid UUID must be rejected before a lookup by id.
 			Config: `
-				data "rubrik_aws_archival_location" "test" {
+				data "rubrik_aws_archival_location" "invalid" {
 					id = "not-a-uuid"
 				}
 			`,
 			PlanOnly:    true,
-			ExpectError: regexp.MustCompile(`Invalid UUID`),
+			ExpectError: invalidUUID,
 		}, {
-			// The deprecated ID must also be a UUID.
+			// The deprecated ID undergoes the same UUID validation.
 			Config: `
-				data "rubrik_aws_archival_location" "test" {
+				data "rubrik_aws_archival_location" "invalid" {
 					archival_location_id = "not-a-uuid"
 				}
 			`,
 			PlanOnly:    true,
-			ExpectError: regexp.MustCompile(`Invalid UUID`),
+			ExpectError: invalidUUID,
 		}, {
-			// Whitespace cannot be used as a name.
+			// A name containing only whitespace is invalid.
 			Config: `
-				data "rubrik_aws_archival_location" "test" {
+				data "rubrik_aws_archival_location" "invalid" {
 					name = "   "
 				}
 			`,
 			PlanOnly:    true,
-			ExpectError: regexp.MustCompile(`value must not be empty or contain only whitespace`),
-		}, {
-			// The deprecated alias has the same selector validation.
-			Config:      `data "polaris_aws_archival_location" "test" {}`,
-			PlanOnly:    true,
-			ExpectError: regexp.MustCompile(`Invalid Attribute Combination`),
-		}, {
-			// The deprecated alias also validates the ID as a UUID.
-			Config: `
-				data "polaris_aws_archival_location" "test" {
-					id = "not-a-uuid"
-				}
-			`,
-			PlanOnly:    true,
-			ExpectError: regexp.MustCompile(`Invalid UUID`),
+			ExpectError: regexp.MustCompile(`value\s+must\s+not\s+be\s+empty\s+or\s+contain\s+only\s+whitespace`),
 		}},
 	})
 }
