@@ -5,6 +5,15 @@ page_title: "Changelog"
 # Changelog
 
 ## v1.13.0
+* New resource added for `rubrik_azure_management_group` which onboards the subscriptions of an Azure management group
+  to RSC without OAuth. RSC signs in as the customer app set with `rubrik_azure_service_principal`, so the app's service
+  principal needs the Contributor and User Access Administrator roles at the management group scope. Requires the
+  `AZURE_CLOUDACCOUNTS_MANAGEMENT_GROUP_ENABLED` feature flag. [[docs](../resources/azure_management_group.md)]
+* New data source added for `rubrik_azure_management_group_hierarchy` which lists the subscriptions and management
+  groups under an Azure management group, and the eligibility of the subscriptions for onboarding.
+  [[docs](../data-sources/azure_management_group_hierarchy.md)]
+  Both management group types also have `polaris_` aliases in `rubrikinc/rubrik` for configurations that retain
+  the `polaris` local provider name.
 * Add support for AWS accounts using multiple roles in the `rubrik_aws_cnp_artifacts` and `rubrik_aws_cnp_permissions`
   data sources, using the new `native_id` field. Given the AWS account ID, the data sources return the roles and
   policies matching the account's trust policies, or the role mode RSC uses for new accounts if it has not been

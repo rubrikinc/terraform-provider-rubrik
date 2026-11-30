@@ -253,6 +253,14 @@ type testAzureSubscription struct {
 		Keys      []testKMSKey `json:"keys"`
 	} `json:"kms"`
 
+	// ManagementGroup is optional. The configured app must have Contributor
+	// and User Access Administrator at the group scope. Use two disposable
+	// subscriptions that are eligible for management-group onboarding.
+	ManagementGroup struct {
+		ID              string   `json:"id"`
+		SubscriptionIDs []string `json:"subscriptionIds"`
+	} `json:"managementGroup"`
+
 	VMName string `json:"vmName"`
 }
 
