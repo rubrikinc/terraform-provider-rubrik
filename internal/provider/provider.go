@@ -98,7 +98,6 @@ func Provider() *schema.Provider {
 			keyPolarisDataCenterArchivalLocation: dataSourceDataCenterArchivalLocation(),
 			keyPolarisFeatures:                   dataSourceFeatures(),
 			keyPolarisNCDArchivalLocation:        dataSourceNCDArchivalLocation(),
-			keyPolarisSnapshot:                   dataSourceSnapshot(),
 			keyPolarisSLADomain:                  dataSourceSLADomain(),
 			keyPolarisTagRule:                    dataSourceTagRule(),
 		}),

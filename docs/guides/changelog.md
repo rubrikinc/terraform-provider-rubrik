@@ -118,6 +118,8 @@ page_title: "Changelog"
   [[docs](../data-sources/deployment.md)]
 * Migrate the `rubrik_sla_source_cluster` data source to the Terraform Plugin Framework.
   [[docs](../data-sources/sla_source_cluster.md)]
+* Migrate the `rubrik_snapshot` data source to the Terraform Plugin Framework.
+  [[docs](../data-sources/snapshot.md)]
 
 ## v1.12.0
 * New resource added for `rubrik_aws_cloud_application` which manages an AWS Cloud Application, grouping the resources

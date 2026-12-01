@@ -277,6 +277,8 @@ func (p *FrameworkProvider) DataSources(ctx context.Context) []func() datasource
 		newPolarisSSOGroupDataSource,
 		newSLASourceClusterDataSource,
 		newPolarisSLASourceClusterDataSource,
+		newSnapshotDataSource,
+		newPolarisSnapshotDataSource,
 		newUserDataSource,
 		newPolarisUserDataSource,
 	}
