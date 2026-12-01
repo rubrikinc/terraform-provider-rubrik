@@ -267,6 +267,8 @@ func (p *FrameworkProvider) DataSources(ctx context.Context) []func() datasource
 		newPolarisAzureManagementGroupHierarchyDataSource,
 		newGCPKeyManagerDataSource,
 		newPolarisGCPKeyManagerDataSource,
+		newNCDArchivalLocationDataSource,
+		newPolarisNCDArchivalLocationDataSource,
 		newObjectDataSource,
 		newPolarisObjectDataSource,
 		newObjectsDataSource,
