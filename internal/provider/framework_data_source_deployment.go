@@ -135,15 +135,7 @@ func (d *deploymentDataSource) Read(ctx context.Context, req datasource.ReadRequ
 //
 // The ip_addresses attribute is a set, so its elements must be unique and the
 // addresses are sorted and compacted, since slices.Compact only removes
-// adjacent duplicates. The Framework rejects a duplicate set element with
-// "Duplicate Set Element" (terraform-plugin-framework, types/basetypes/
-// set_type.go). The SDKv2 data source dropped duplicates silently (assumed, not
-// verified). The input slice is not modified.
-//
-// A nil slice is written as null (terraform-plugin-framework, internal/reflect/
-// slice.go, FromSlice), so the result is never nil, to give an empty set when
-// RSC returns no IP addresses. That the SDKv2 data source also gave an empty
-// set and not null is assumed, not verified.
+// adjacent duplicates. The Framework rejects a duplicate set element.
 func deploymentModelFromRemote(ipAddresses []string, version string) deploymentModel {
 	hash := sha256.New()
 	for _, ipAddress := range ipAddresses {
