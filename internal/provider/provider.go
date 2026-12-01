@@ -96,7 +96,6 @@ func Provider() *schema.Provider {
 
 		DataSourcesMap: withDeprecatedPolarisAlias(map[string]*schema.Resource{
 			keyPolarisDataCenterArchivalLocation: dataSourceDataCenterArchivalLocation(),
-			keyPolarisFeatures:                   dataSourceFeatures(),
 			keyPolarisNCDArchivalLocation:        dataSourceNCDArchivalLocation(),
 			keyPolarisSLADomain:                  dataSourceSLADomain(),
 			keyPolarisTagRule:                    dataSourceTagRule(),

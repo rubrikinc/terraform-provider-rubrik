@@ -409,7 +409,6 @@ const (
 	keyPolarisDataCenterArchivalLocation            = "polaris_data_center_archival_location"
 	keyPolarisDataCenterArchivalLocationAmazonS3    = "polaris_data_center_archival_location_amazon_s3"
 	keyPolarisDataCenterAWSAccount                  = "polaris_data_center_aws_account"
-	keyPolarisFeatures                              = "polaris_features"
 	keyPolarisGCPArchivalLocation                   = "polaris_gcp_archival_location"
 	keyPolarisGCPProject                            = "polaris_gcp_project"
 	keyPolarisRefresh                               = "polaris_refresh"
