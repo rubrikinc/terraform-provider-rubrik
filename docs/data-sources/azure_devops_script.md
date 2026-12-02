@@ -7,7 +7,8 @@ description: |-
   onboarding scripts — a bash and a PowerShell variant — for one or more
   organizations. Run the variant that matches your environment against each
   target organization to create the Rubrik group, grant the Rubrik service
-  principal read access, and assign a Basic license.
+  principal the permissions required by the configured features, and assign a
+  Basic license. Use one feature block per feature to include in the script.
   ~> Warning: The Azure AD tenant and service principal referenced by
   tenant_domain must already be onboarded to RSC for the Azure DevOps use case.
   Reading this data source fails if the tenant has not been onboarded.
@@ -23,12 +24,10 @@ description: |-
   Project Collection Administrator. See the azure_devops example module in the
   terraform-provider-polaris-examples repository for a complete configuration.
   Permission Groups
-  Following is a list of features and their applicable permission groups. These
-  are used when specifying the feature block.
-  AZURE_DEVOPS_REPOSITORY_PROTECTION
-  BASIC - Represents the basic set of permissions required to onboard the
-  feature.RECOVERY - Represents the set of permissions required for all recovery
-  operations.
+  Use the following permission groups with each Azure DevOps feature:
+  AZURE_DEVOPS_DEVELOPER_COLLABORATION_PROTECTION: BASIC, RECOVERYAZURE_DEVOPS_REPOSITORY_PROTECTION: BASIC, RECOVERY
+  BASIC grants the permissions required for onboarding. RECOVERY grants the
+  permissions required for recovery operations.
 ---
 
 # rubrik_azure_devops_script (Data Source)
@@ -37,7 +36,8 @@ The `rubrik_azure_devops_script` data source generates the Azure DevOps
 onboarding scripts — a bash and a PowerShell variant — for one or more
 organizations. Run the variant that matches your environment against each
 target organization to create the Rubrik group, grant the Rubrik service
-principal read access, and assign a Basic license.
+principal the permissions required by the configured features, and assign a
+Basic license. Use one `feature` block per feature to include in the script.
 
 ~> **Warning:** The Azure AD tenant and service principal referenced by
 `tenant_domain` must already be onboarded to RSC for the Azure DevOps use case.
@@ -57,14 +57,13 @@ Project Collection Administrator. See the `azure_devops` example module in the
 `terraform-provider-polaris-examples` repository for a complete configuration.
 
 ## Permission Groups
-Following is a list of features and their applicable permission groups. These
-are used when specifying the `feature` block.
+Use the following permission groups with each Azure DevOps feature:
 
-`AZURE_DEVOPS_REPOSITORY_PROTECTION`
-  * `BASIC` - Represents the basic set of permissions required to onboard the
-    feature.
-  * `RECOVERY` - Represents the set of permissions required for all recovery
-    operations.
+* `AZURE_DEVOPS_DEVELOPER_COLLABORATION_PROTECTION`: `BASIC`, `RECOVERY`
+* `AZURE_DEVOPS_REPOSITORY_PROTECTION`: `BASIC`, `RECOVERY`
+
+`BASIC` grants the permissions required for onboarding. `RECOVERY` grants the
+permissions required for recovery operations.
 
 ## Example Usage
 
@@ -110,5 +109,5 @@ output "onboarding_powershell_script" {
 
 Required:
 
-- `name` (String) RSC feature name. Possible value is `AZURE_DEVOPS_REPOSITORY_PROTECTION`.
+- `name` (String) RSC feature name. Possible values are `AZURE_DEVOPS_DEVELOPER_COLLABORATION_PROTECTION` and `AZURE_DEVOPS_REPOSITORY_PROTECTION`.
 - `permission_groups` (Set of String) Permission groups for the RSC feature. Possible values are `BASIC` and `RECOVERY`. At least one is required.
