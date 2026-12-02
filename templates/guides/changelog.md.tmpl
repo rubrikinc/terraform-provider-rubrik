@@ -5,130 +5,69 @@ page_title: "Changelog"
 # Changelog
 
 ## v1.13.0
-* New resource added for `rubrik_azure_management_group` which onboards the subscriptions of an Azure management group
-  to RSC without OAuth. RSC signs in as the customer app set with `rubrik_azure_service_principal`, so the app's service
-  principal needs the Contributor and User Access Administrator roles at the management group scope. Requires the
-  `AZURE_CLOUDACCOUNTS_MANAGEMENT_GROUP_ENABLED` feature flag. [[docs](../resources/azure_management_group.md)]
-* New data source added for `rubrik_azure_management_group_hierarchy` which lists the subscriptions and management
-  groups under an Azure management group, and the eligibility of the subscriptions for onboarding.
-  [[docs](../data-sources/azure_management_group_hierarchy.md)]
-  Both management group types also have `polaris_` aliases in `rubrikinc/rubrik` for configurations that retain
-  the `polaris` local provider name.
-* Add support for AWS accounts using multiple roles in the `rubrik_aws_cnp_artifacts` and `rubrik_aws_cnp_permissions`
-  data sources, using the new `native_id` field. Given the AWS account ID, the data sources return the roles and
-  policies matching the account's trust policies, or the role mode RSC uses for new accounts if it has not been
-  onboarded yet. Omitting `native_id` preserves the legacy single-role response.
-  See the [v1.13.0 upgrade guide](upgrade_guide_v1.13.0.md).
-  [[docs](../data-sources/aws_cnp_artifacts.md)]
-* Add `AZURE_DEVOPS_DEVELOPER_COLLABORATION_PROTECTION` support to the `rubrik_azure_devops_organization` resource and
-  the `rubrik_azure_devops_permissions` and `rubrik_azure_devops_script` data sources. It can be configured alongside
-  repository protection. [[docs](../resources/azure_devops_organization.md)]
-* Migrate the `rubrik_aws_archival_location` data source to the Terraform Plugin Framework.
-  [[docs](../data-sources/aws_archival_location.md)]
-* Migrate the `rubrik_gcp_archival_location` data source to the Terraform Plugin Framework.
-  [[docs](../data-sources/gcp_archival_location.md)]
-* Migrate the `rubrik_gcp_archival_location` resource to the Terraform Plugin Framework. The resource now supports
-  import by identity, and state can be moved from `polaris_gcp_archival_location` with a `moved` block. When no region
-  is specified the `region` field is now null instead of an empty string, and when no bucket labels are specified the
-  `bucket_labels` field is null instead of an empty map. [[docs](../resources/gcp_archival_location.md)]
-* Migrate the `rubrik_gcp_exocompute` resource to the Terraform Plugin Framework. The resource now supports import by
-  identity, and state can be moved from `polaris_gcp_exocompute` with a `moved` block. Unset `host_project_id`,
-  `region`, `subnet_name` and `vpc_name` fields in the `regional_config` block are now null instead of empty strings.
-  [[docs](../resources/gcp_exocompute.md)]
-* Migrate the `rubrik_gcp_permissions` data source to the Terraform Plugin Framework. The `permission_groups` field is
-  now optional and computed. [[docs](../data-sources/gcp_permissions.md)]
-* Migrate the `rubrik_gcp_project` data source to the Terraform Plugin Framework.
-  [[docs](../data-sources/gcp_project.md)]
-* Migrate the `rubrik_gcp_project` resource to the Terraform Plugin Framework. The resource now supports import by
-  identity, and state can be moved from `polaris_gcp_project` with a `moved` block. The Plugin Framework has no computed
-  blocks, so only the block in use is populated: with `feature` blocks the `cloud_native_protection` block is empty, and
-  with the deprecated `cloud_native_protection` block the `feature` set is empty. For a configuration using the
-  deprecated block, the first plan after upgrading shows the `feature` set being emptied. Applying it only updates the
-  state, the features in RSC are left as they are. When switching from the deprecated block to `feature` blocks, the
-  features in RSC are compared with the configured ones, so features already enabled aren't added again and features
-  not configured are removed. The plan can't show the removal, so it warns about the features that will be removed.
-  Empty strings stored by the SDKv2 resource for unset fields are upgraded to null once, in a new schema version. The
-  SDKv2 resource stored an empty `organization_name` the same way whether it was left out or set to `""`, so a
-  configuration setting `organization_name = ""` shows a one-time update from null to `""`. Applying it only updates
-  the state. [[docs](../resources/gcp_project.md)]
-* Migrate the `rubrik_gcp_service_account` resource to the Terraform Plugin Framework. State can be moved from
-  `polaris_gcp_service_account` with a `moved` block. The resource still has no import, since RSC doesn't return the
-  service account key. [[docs](../resources/gcp_service_account.md)]
-* Fix a bug in the Plugin Framework resources, such as the state upgraders of the `rubrik_gcp_project` resource, where
-  calling RSC before the provider was configured caused a panic. An error is now reported instead.
-* Fix a bug in the `rubrik_gcp_project` resource where upgrading state from schema version 1 read the status of the
-  Exocompute feature instead of the Cloud Native Protection feature, and failed for a project without Exocompute.
-* Fix a bug in the `rubrik_gcp_project` resource where removing `credentials` from the configuration made every
-  apply fail, trying to set the service account with an empty key.
-* Fix a bug in the `rubrik_gcp_archival_location` resource where the `storage_class` field was described as the AWS
-  bucket storage class.
-* Fix a bug in the `rubrik_aws_cloud_cluster` resource where setting the `cloud_account_id` field in the state failed
-  after the cloud cluster was created. The planned value was kept and the error was only logged, except when the
-  provider was run by an acceptance test, where the error crashed the provider.
-* Fix the documentation of the `rubrik_gcp_service_account` resource, which said that the `name` field sets the name of
-  the service account in RSC. Since v1.10.0, RSC always uses the client email of the service account key as the name,
-  and the `name` field is not sent to RSC. [[docs](../resources/gcp_service_account.md)]
-* Migrate the `rubrik_azure_archival_location` data source to the Terraform Plugin Framework.
-  [[docs](../data-sources/azure_archival_location.md)]
-* Add support for the `key_vault_key` field in the `rubrik_azure_archival_location` data source. Reading an archival
-  location encrypted with a key from a key manager requires the `VIEW_KMS_KEY_VAULT` permission. See the
-  [v1.13.0 upgrade guide](upgrade_guide_v1.13.0.md). [[docs](../data-sources/azure_archival_location.md)]
-* Fix a bug in the `rubrik_azure_archival_location` data source where `customer_managed_key` returned unused customer
-  managed keys for an archival location encrypted with a key vault key.
-* Migrate the `rubrik_azure_archival_location` resource to the Terraform Plugin Framework. The resource now supports
-  import by identity, and state can be moved from `polaris_azure_archival_location` with a moved block.
-  [[docs](../resources/azure_archival_location.md)]
-* Improve the validation of the `storage_account_region` field and the `region` field of the `customer_managed_key`
-  block in the `rubrik_azure_archival_location` resource, only regions supported by RSC for archival locations are
-  accepted.
-* Improve the `rubrik_azure_archival_location` resource so that reading an archival location which isn't encrypted
-  with a key from a key manager no longer requires the `VIEW_KMS_KEY_VAULT` permission.
-* Migrate the `rubrik_azure_service_principal` resource to the Terraform Plugin Framework. State can be moved from
-  `polaris_azure_service_principal` with a moved block. [[docs](../resources/azure_service_principal.md)]
-* Migrate the `rubrik_azure_subscription` data source to the Terraform Plugin Framework.
-  [[docs](../data-sources/azure_subscription.md)]
-* Add support for reading the enabled features in the `rubrik_azure_subscription` data source. The new `feature`
-  attribute exposes each feature's permission groups, regions, status, resource group and user-assigned managed
-  identity. [[docs](../data-sources/azure_subscription.md)]
-* Migrate the `rubrik_azure_permissions` data source to the Terraform Plugin Framework.
-  [[docs](../data-sources/azure_permissions.md)]
-* **Deprecated:** Customer managed Exocompute in the `rubrik_azure_exocompute` resource, which is a configuration with
-  `region` but neither `subnet` nor `pod_overlay_network_cidr`. RSC no longer supports it, and the provider warns when
-  such a configuration is planned. [[docs](../resources/azure_exocompute.md)]
-* Migrate the `rubrik_azure_exocompute` resource to the Terraform Plugin Framework. The resource now supports import by
-  identity, and state can be moved from `polaris_azure_exocompute` with a moved block.
-  [[docs](../resources/azure_exocompute.md)]
-* **Deprecated:** The `rubrik_azure_exocompute_cluster_attachment` resource. RSC no longer supports customer managed
-  Exocompute.
-* Migrate the `rubrik_azure_exocompute_cluster_attachment` resource to the Terraform Plugin Framework. The resource
-  now supports resource identity, and state can be moved from `polaris_azure_exocompute_cluster_attachment` with a
-  moved block. Fix a bug where changing `token_refresh` failed. [[docs](../resources/azure_exocompute_cluster_attachment.md)]
-* **Breaking Change:** The `manifest` field of the `rubrik_azure_exocompute_cluster_attachment` resource is now
-  sensitive. An output exposing it must be marked `sensitive = true`. See the
-  [v1.13.0 upgrade guide](upgrade_guide_v1.13.0.md).
-* Migrate the `rubrik_data_center_azure_subscription` resource to the Terraform Plugin Framework. The resource now
-  supports import by identity, and state can be moved from `polaris_data_center_azure_subscription` with a moved block.
-  [[docs](../resources/data_center_azure_subscription.md)]
-* Migrate the `rubrik_data_center_aws_account` data source to the Terraform Plugin Framework.
-  [[docs](../data-sources/data_center_aws_account.md)]
-* Migrate the `rubrik_data_center_azure_subscription` data source to the Terraform Plugin Framework.
-  [[docs](../data-sources/data_center_azure_subscription.md)]
-* Migrate the `rubrik_azure_private_container_registry` resource to the Terraform Plugin Framework. The resource now
-  supports import by identity, and state can be moved from `polaris_azure_private_container_registry` with a moved
-  block. [[docs](../resources/azure_private_container_registry.md)]
-* Migrate the `rubrik_account` data source to the Terraform Plugin Framework. [[docs](../data-sources/account.md)]
-* Migrate the `rubrik_deployment` data source to the Terraform Plugin Framework.
-  [[docs](../data-sources/deployment.md)]
-* Migrate the `rubrik_sla_source_cluster` data source to the Terraform Plugin Framework.
-  [[docs](../data-sources/sla_source_cluster.md)]
-* Migrate the `rubrik_snapshot` data source to the Terraform Plugin Framework.
-  [[docs](../data-sources/snapshot.md)]
-* Migrate the `rubrik_features` data source to the Terraform Plugin Framework. The data source is still
-  deprecated, use the `features` field of the `rubrik_account` data source instead.
-* Migrate the `rubrik_ncd_archival_location` data source to the Terraform Plugin Framework.
-  [[docs](../data-sources/ncd_archival_location.md)]
-* Migrate the `rubrik_data_center_archival_location` data source to the Terraform Plugin Framework.
-  [[docs](../data-sources/data_center_archival_location.md)]
+* **Breaking Change:** The `manifest` field of `rubrik_azure_exocompute_cluster_attachment` is now sensitive. Mark any output that exposes it with `sensitive = true`. [See the upgrade guide](upgrade_guide_v1.13.0.md#the-manifest-field-of-the-rubrik_azure_exocompute_cluster_attachment-resource-is-sensitive).
+* **Breaking Change:** Some previously empty strings and maps are now null in the Azure archival location, Azure and GCP Exocompute, data center Azure subscription, GCP archival location, and GCP project resources. Update expressions that assume these values are never null. [See the affected fields in the upgrade guide](upgrade_guide_v1.13.0.md#significant-changes).
+* **Breaking Change:** The `rubrik_gcp_project` resource now populates only the configured block: `feature` or the deprecated `cloud_native_protection`. Switching to `feature` blocks removes any enabled RSC feature not in the configuration. [See the upgrade guide](upgrade_guide_v1.13.0.md#the-rubrik_gcp_project-resource-only-populates-the-configured-feature-block).
+* **Breaking Change:** `rubrik_azure_archival_location` now accepts only regions supported by RSC for archival locations in `storage_account_region` and `customer_managed_key.region`. `rubrik_data_center_azure_subscription` now validates that `subscription_id` is a UUID. [See the upgrade guide](upgrade_guide_v1.13.0.md#significant-changes).
+* **Breaking Change:** Reading a key manager-encrypted Azure archival location with the `rubrik_azure_archival_location` data source now requires `VIEW_KMS_KEY_VAULT` in addition to `VIEW_STORAGE_SETTINGS`. [See the upgrade guide](upgrade_guide_v1.13.0.md#the-rubrik_azure_archival_location-data-source-can-require-the-view_kms_key_vault-permission).
+* **Deprecated:** Customer-managed Azure Exocompute and the `rubrik_azure_exocompute_cluster_attachment` resource. RSC no longer supports this configuration. The `rubrik_azure_exocompute` resource warns when a configuration specifies `region` but neither `subnet` nor `pod_overlay_network_cidr`. [See the upgrade guide](upgrade_guide_v1.13.0.md#customer-managed-azure-exocompute-is-deprecated).
+
+### New resources and features
+
+* New resource added for `rubrik_azure_management_group` which onboards subscriptions from an Azure management group to RSC without OAuth. Requires the `AZURE_CLOUDACCOUNTS_MANAGEMENT_GROUP_ENABLED` feature flag and a service principal with the Contributor and User Access Administrator roles at the management group scope. Both management group types also have `polaris_*` aliases in `rubrikinc/rubrik`. [[docs](../resources/azure_management_group.md)]
+* New data source added for `rubrik_azure_management_group_hierarchy` which lists the subscriptions and management groups under an Azure management group, and reports which subscriptions are eligible for onboarding. [[docs](../data-sources/azure_management_group_hierarchy.md)]
+* Add support for multi-role AWS accounts to `rubrik_aws_cnp_artifacts` and `rubrik_aws_cnp_permissions` through the optional `native_id` field. Passing the AWS account ID returns the roles and policies that match the account's trust policies, or the role mode RSC uses for new accounts if it is not onboarded yet. Omitting `native_id` keeps the legacy single-role response. [See the upgrade guide](upgrade_guide_v1.13.0.md#aws-accounts-using-multiple-roles). [[artifacts docs](../data-sources/aws_cnp_artifacts.md)] [[permissions docs](../data-sources/aws_cnp_permissions.md)]
+* Add support for `AZURE_DEVOPS_DEVELOPER_COLLABORATION_PROTECTION` in `rubrik_azure_devops_organization`, `rubrik_azure_devops_permissions`, `rubrik_azure_devops_script`, and `rubrik_azure_permission_groups`. It can be configured alongside repository protection. [[docs](../resources/azure_devops_organization.md)]
+* Add the `key_vault_key` output to the `rubrik_azure_archival_location` data source. It identifies the key used to encrypt a location that uses an RSC key manager. [[docs](../data-sources/azure_archival_location.md)]
+* Add the `feature` output to the `rubrik_azure_subscription` data source. It exposes each enabled feature's permission groups, regions, status, resource group, and user-assigned managed identity. [[docs](../data-sources/azure_subscription.md)]
+
+### Terraform Plugin Framework migrations
+
+The resources below can now move state from their `polaris_*` aliases to `rubrik_*` with a `moved` block. Existing `rubrik_*` addresses and string import IDs stay the same. See the [v1.13.0 upgrade guide](upgrade_guide_v1.13.0.md) for move instructions, Terraform version requirements, and changes to configuration and state.
+
+**Resources**
+* Migrate `rubrik_azure_archival_location`; adds import by identity. [[docs](../resources/azure_archival_location.md)]
+* Migrate `rubrik_azure_exocompute`; adds import by identity. [[docs](../resources/azure_exocompute.md)]
+* Migrate `rubrik_azure_exocompute_cluster_attachment`; adds resource identity, but not import. [[docs](../resources/azure_exocompute_cluster_attachment.md)]
+* Migrate `rubrik_azure_private_container_registry`; adds import by identity. [[docs](../resources/azure_private_container_registry.md)]
+* Migrate `rubrik_azure_service_principal`; import remains unsupported because RSC cannot read the service principal back. [[docs](../resources/azure_service_principal.md)]
+* Migrate `rubrik_data_center_azure_subscription`; adds import by identity. [[docs](../resources/data_center_azure_subscription.md)]
+* Migrate `rubrik_gcp_archival_location`; adds import by identity. [[docs](../resources/gcp_archival_location.md)]
+* Migrate `rubrik_gcp_exocompute`; adds import by identity. [[docs](../resources/gcp_exocompute.md)]
+* Migrate `rubrik_gcp_project`; adds import by identity. [[docs](../resources/gcp_project.md)]
+* Migrate `rubrik_gcp_service_account`; import remains unsupported because RSC does not return the service account key. [[docs](../resources/gcp_service_account.md)]
+
+**Data sources**
+* Migrate `rubrik_account`. [[docs](../data-sources/account.md)]
+* Migrate `rubrik_aws_archival_location`. [[docs](../data-sources/aws_archival_location.md)]
+* Migrate `rubrik_azure_archival_location`. [[docs](../data-sources/azure_archival_location.md)]
+* Migrate `rubrik_azure_permissions`. [[docs](../data-sources/azure_permissions.md)]
+* Migrate `rubrik_azure_subscription`. [[docs](../data-sources/azure_subscription.md)]
+* Migrate `rubrik_data_center_archival_location`. [[docs](../data-sources/data_center_archival_location.md)]
+* Migrate `rubrik_data_center_aws_account`. [[docs](../data-sources/data_center_aws_account.md)]
+* Migrate `rubrik_data_center_azure_subscription`. [[docs](../data-sources/data_center_azure_subscription.md)]
+* Migrate `rubrik_deployment`. [[docs](../data-sources/deployment.md)]
+* Migrate `rubrik_features`. It remains deprecated; use `rubrik_account` for feature and permission-group information instead. [[docs](../data-sources/account.md)]
+* Migrate `rubrik_gcp_archival_location`. [[docs](../data-sources/gcp_archival_location.md)]
+* Migrate `rubrik_gcp_permissions`; `permission_groups` is now optional and computed. [[docs](../data-sources/gcp_permissions.md)]
+* Migrate `rubrik_gcp_project`; lookups still return the values stored in RSC. [[docs](../data-sources/gcp_project.md)]
+* Migrate `rubrik_ncd_archival_location`. [[docs](../data-sources/ncd_archival_location.md)]
+* Migrate `rubrik_sla_source_cluster`. [[docs](../data-sources/sla_source_cluster.md)]
+* Migrate `rubrik_snapshot`; `exclude_quarantined` and `exclude_anomalous` still default to `true` when omitted. [[docs](../data-sources/snapshot.md)]
+
+### Improvements and bug fixes
+
+* Update the bundled Rubrik Polaris Go SDK to [v1.13.0](https://github.com/rubrikinc/rubrik-polaris-sdk-for-go/releases/tag/v1.13.0).
+* Accept the `ARCHIVE` and `COLD` storage tiers in the `rubrik_azure_archival_location` resource, in addition to `COOL` and `HOT`. The default remains `COOL`. [[docs](../resources/azure_archival_location.md)]
+* Stop requiring `VIEW_KMS_KEY_VAULT` when refreshing a `rubrik_azure_archival_location` resource that is not encrypted with a key from a key manager.
+* Fix a bug in the `rubrik_aws_cloud_cluster` resource where saving `cloud_account_id` after creation failed and left the planned value in state.
+* Fix a bug in the `rubrik_azure_archival_location` data source where `customer_managed_key` returned unused keys for a location encrypted with a key vault key.
+* Fix a bug in `rubrik_azure_exocompute_cluster_attachment` where changing `token_refresh` failed because the provider called the AWS API instead of the Azure API.
+* Fix a bug where calling RSC before the provider is configured, such as in a legacy state upgrader, could panic. The provider now reports an error.
+* Fix a bug in `rubrik_gcp_project` where upgrading schema version 1 state read the Exocompute status instead of the Cloud Native Protection status and failed for a project without Exocompute.
+* Fix a bug in `rubrik_gcp_project` where removing `credentials` from the configuration caused the provider to send an empty service account key on apply.
+* Correct the `rubrik_gcp_archival_location` resource docs to describe `storage_class` as the GCP bucket storage class.
+* Correct the `rubrik_gcp_service_account` resource docs: since v1.10.0 RSC has used the client email in the key as the default service account name, rather than the provider's `name` field. [[docs](../resources/gcp_service_account.md)]
 
 ## v1.12.0
 * New resource added for `rubrik_aws_cloud_application` which manages an AWS Cloud Application, grouping the resources

@@ -2,10 +2,12 @@
 page_title: "{{.Name}} {{.Type}} - {{.ProviderName}}"
 subcategory: ""
 description: |-
-  {{.Description}}
+  Deprecated resource for attaching an Azure AKS cluster to a customer-managed Exocompute configuration.
 ---
 
 # {{.Name}} ({{.Type}})
+
+~> **Deprecated:** RSC no longer supports customer-managed Azure Exocompute. Do not use this resource for new configurations. See the [rubrik_azure_exocompute docs](azure_exocompute.md) for supported configurations.
 
 {{.Description}}
 
