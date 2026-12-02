@@ -57,6 +57,7 @@ The resources below can now move state from their `polaris_*` aliases to `rubrik
 
 ### Improvements and bug fixes
 
+* Update the bundled Rubrik Polaris Go SDK to [v1.13.0](https://github.com/rubrikinc/rubrik-polaris-sdk-for-go/releases/tag/v1.13.0).
 * Accept the `ARCHIVE` and `COLD` storage tiers in the `rubrik_azure_archival_location` resource, in addition to `COOL` and `HOT`. The default remains `COOL`. [[docs](../resources/azure_archival_location.md)]
 * Stop requiring `VIEW_KMS_KEY_VAULT` when refreshing a `rubrik_azure_archival_location` resource that is not encrypted with a key from a key manager.
 * Fix a bug in the `rubrik_aws_cloud_cluster` resource where saving `cloud_account_id` after creation failed and left the planned value in state.
