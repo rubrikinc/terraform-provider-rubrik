@@ -17,10 +17,11 @@ description: |-
   the feature. This makes it convenient for triggering a re-apply of the
   onboarding script when the required permissions change.
   Permission Groups
-  Use the following permission groups with each Azure DevOps feature:
-  AZURE_DEVOPS_DEVELOPER_COLLABORATION_PROTECTION: BASIC, RECOVERYAZURE_DEVOPS_REPOSITORY_PROTECTION: BASIC, RECOVERY
-  BASIC grants the permissions required for onboarding. RECOVERY grants the
-  permissions required for recovery operations.
+  Following is a list of Azure DevOps features and their applicable permission groups.
+  AZURE_DEVOPS_DEVELOPER_COLLABORATION_PROTECTION
+  BASIC - Grants the permissions required for onboarding.RECOVERY - Grants the permissions required for recovery operations.
+  AZURE_DEVOPS_REPOSITORY_PROTECTION
+  BASIC - Grants the permissions required for onboarding.RECOVERY - Grants the permissions required for recovery operations.
 ---
 
 # rubrik_azure_devops_permissions (Data Source)
@@ -42,13 +43,15 @@ the feature. This makes it convenient for triggering a re-apply of the
 onboarding script when the required permissions change.
 
 ## Permission Groups
-Use the following permission groups with each Azure DevOps feature:
+Following is a list of Azure DevOps features and their applicable permission groups.
 
-* `AZURE_DEVOPS_DEVELOPER_COLLABORATION_PROTECTION`: `BASIC`, `RECOVERY`
-* `AZURE_DEVOPS_REPOSITORY_PROTECTION`: `BASIC`, `RECOVERY`
+`AZURE_DEVOPS_DEVELOPER_COLLABORATION_PROTECTION`
+  * `BASIC` - Grants the permissions required for onboarding.
+  * `RECOVERY` - Grants the permissions required for recovery operations.
 
-`BASIC` grants the permissions required for onboarding. `RECOVERY` grants the
-permissions required for recovery operations.
+`AZURE_DEVOPS_REPOSITORY_PROTECTION`
+  * `BASIC` - Grants the permissions required for onboarding.
+  * `RECOVERY` - Grants the permissions required for recovery operations.
 
 ## Example Usage
 

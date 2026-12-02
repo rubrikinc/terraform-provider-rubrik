@@ -299,9 +299,9 @@ func (r *azureDevOpsOrganizationResource) Schema(ctx context.Context, _ resource
 						},
 						keyPermissions: schema.StringAttribute{
 							Optional: true,
-							Description: fmt.Sprintf("Permissions updated signal. When this field changes, the provider will "+
-								"notify RSC that the permissions for the feature have been updated. Set this field to "+
-								"the `id` of the `%s_azure_devops_permissions` data source for this feature.", r.prefix),
+							Description: "Set this to the `id` of the `rubrik_azure_devops_permissions` data source for this " +
+								"feature. When it changes, the provider notifies RSC that the updated permissions have " +
+								"been granted.",
 							Validators: []validator.String{
 								isNotWhiteSpace(),
 							},

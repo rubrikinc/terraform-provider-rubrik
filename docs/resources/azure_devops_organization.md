@@ -41,10 +41,11 @@ description: |-
   Any other field update requires re-onboarding the organization. RCV
   organizations are immutable apart from their feature permission groups.
   Permission Groups
-  Use the following permission groups with each Azure DevOps feature:
-  AZURE_DEVOPS_DEVELOPER_COLLABORATION_PROTECTION: BASIC, RECOVERYAZURE_DEVOPS_REPOSITORY_PROTECTION: BASIC, RECOVERY
-  BASIC grants the permissions required for onboarding. RECOVERY grants the
-  permissions required for recovery operations.
+  Following is a list of Azure DevOps features and their applicable permission groups.
+  AZURE_DEVOPS_DEVELOPER_COLLABORATION_PROTECTION
+  BASIC - Grants the permissions required for onboarding.RECOVERY - Grants the permissions required for recovery operations.
+  AZURE_DEVOPS_REPOSITORY_PROTECTION
+  BASIC - Grants the permissions required for onboarding.RECOVERY - Grants the permissions required for recovery operations.
 ---
 
 # rubrik_azure_devops_organization (Resource)
@@ -100,13 +101,15 @@ Any other field update requires re-onboarding the organization. `RCV`
 organizations are immutable apart from their `feature` permission groups.
 
 ## Permission Groups
-Use the following permission groups with each Azure DevOps feature:
+Following is a list of Azure DevOps features and their applicable permission groups.
 
-* `AZURE_DEVOPS_DEVELOPER_COLLABORATION_PROTECTION`: `BASIC`, `RECOVERY`
-* `AZURE_DEVOPS_REPOSITORY_PROTECTION`: `BASIC`, `RECOVERY`
+`AZURE_DEVOPS_DEVELOPER_COLLABORATION_PROTECTION`
+  * `BASIC` - Grants the permissions required for onboarding.
+  * `RECOVERY` - Grants the permissions required for recovery operations.
 
-`BASIC` grants the permissions required for onboarding. `RECOVERY` grants the
-permissions required for recovery operations.
+`AZURE_DEVOPS_REPOSITORY_PROTECTION`
+  * `BASIC` - Grants the permissions required for onboarding.
+  * `RECOVERY` - Grants the permissions required for recovery operations.
 
 ## Example Usage
 
@@ -217,7 +220,7 @@ Required:
 
 Optional:
 
-- `permissions` (String) Permissions updated signal. When this field changes, the provider will notify RSC that the permissions for the feature have been updated. Set this field to the `id` of the `rubrik_azure_devops_permissions` data source for this feature.
+- `permissions` (String) Set this to the `id` of the `rubrik_azure_devops_permissions` data source for this feature. When it changes, the provider notifies RSC that the updated permissions have been granted.
 
 ## Import
 
