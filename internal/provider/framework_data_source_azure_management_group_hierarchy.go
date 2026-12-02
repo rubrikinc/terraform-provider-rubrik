@@ -40,7 +40,7 @@ import (
 const dataSourceAzureManagementGroupHierarchyDescription = `
 The ´rubrik_azure_management_group_hierarchy´ data source lists the subscriptions and management groups under an Azure
 management group, and whether each subscription is eligible for onboarding through the management group. Use it to
-compute the ´subscription_ids´ of the ´rubrik_azure_management_group´ resource.
+check eligibility before choosing explicit ´subscription_ids´ for the ´rubrik_azure_management_group´ resource.
 Set ´recurse = false´ to return only immediate child management groups and directly attached subscriptions.
 
 RSC signs in as the customer app registered with the ´rubrik_azure_service_principal´ resource. The app's service

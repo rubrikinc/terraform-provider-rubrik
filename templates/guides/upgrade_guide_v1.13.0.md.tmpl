@@ -37,21 +37,15 @@ Validate the configuration:
 ```shell
 % terraform plan
 ```
-If you get an error or an unwanted diff, please see the _New Features_ section below for additional instructions.
-Otherwise, refresh the state to the v1.13.0 version:
+Review [Significant Changes](#significant-changes) for expected state differences and configuration changes. Do not apply an unexpected replacement. If the plan has only refresh changes, persist them with:
 ```shell
 % terraform apply -refresh-only
 ```
-The rest of this section covers users coming from the `rubrikinc/polaris` provider and does not apply to you.
+Use a normal `terraform apply` after reviewing any planned configuration changes. You do not need `moved` blocks for resources already named `rubrik_*`: moving a resource implementation from SDKv2 to the Plugin Framework does not change its Terraform address.
 
 ### If you are coming from the `rubrikinc/polaris` provider
 
-There are two realistic upgrade paths. Pick the one that matches what your configuration uses today.
-
-Note that migration is per-module, not per-resource. The local provider name in `required_providers` dictates the
-prefix every resource and data source of that provider must use within the module: a module configured with the local
-name `polaris` uses the `polaris` prefix throughout, and a module configured with `rubrik` uses the `rubrik` prefix
-throughout. Mixing the two prefixes in a single module is not possible.
+Choose a default prefix for each module and update any provider declarations and module `providers` mappings that refer to the old local name. Terraform infers the local provider name from the type prefix unless the block specifies a `provider` explicitly. Apply the upgrade separately in each workspace that uses the provider.
 
 #### Option 1: Switch source to `rubrikinc/rubrik` but keep the `polaris` local name
 
@@ -68,15 +62,11 @@ terraform {
   }
 }
 ```
-The renamed provider knows about both the `polaris` and `rubrik` resource and data source prefixes, so existing
-configurations and state continue to work without changes. Terraform will emit a deprecation warning for each
-`polaris` resource or data source you reference, but no state surgery is required.
+The renamed provider still registers the `polaris_*` types, so their Terraform addresses do not change. Keep those names in your configuration and expect deprecation warnings. No `moved` blocks or re-imports are needed. See [Applying the upgrade](#applying-the-upgrade) for changing the provider source recorded in state.
 
 #### Option 2: Switch source to `rubrikinc/rubrik` and change the local name to `rubrik`
 
-This is the cleaner end state. It is realistic for modules that contain only data sources, only resources that support
-`moved {}`, or other resources you are willing to remove from state and re-import. Update both the local name and the
-source:
+Use this path to adopt the `rubrik_*` names. Changing a resource's type with a `moved` block requires Terraform v1.8.0 or later. Check that each managed resource you want to rename is listed below, or has a documented import path. Update both the local name and the source:
 ```terraform
 terraform {
   required_providers {
@@ -89,18 +79,28 @@ terraform {
 ```
 If your configuration contains an explicit `provider "polaris" {}` block, rename it to `provider "rubrik" {}`.
 
-The following resources support state migration via Terraform's `moved {}` block:
+The following resources support state migration via Terraform's `moved` block. The ten resources newly migrated to the Plugin Framework in this release are marked **New in v1.13.0**.
 
 * `polaris_aws_account_managed` → `rubrik_aws_account_managed`
 * `polaris_aws_account_managed_stack` → `rubrik_aws_account_managed_stack`
 * `polaris_aws_cnp_account` → `rubrik_aws_cnp_account`
 * `polaris_aws_cnp_account_attachments` → `rubrik_aws_cnp_account_attachments`
 * `polaris_aws_custom_tags` → `rubrik_aws_custom_tags`
+* `polaris_azure_archival_location` → `rubrik_azure_archival_location` (**New in v1.13.0**)
 * `polaris_azure_custom_tags` → `rubrik_azure_custom_tags`
 * `polaris_azure_devops_organization` → `rubrik_azure_devops_organization`
+* `polaris_azure_exocompute` → `rubrik_azure_exocompute` (**New in v1.13.0**)
+* `polaris_azure_exocompute_cluster_attachment` → `rubrik_azure_exocompute_cluster_attachment` (**New in v1.13.0**; deprecated)
+* `polaris_azure_private_container_registry` → `rubrik_azure_private_container_registry` (**New in v1.13.0**)
+* `polaris_azure_service_principal` → `rubrik_azure_service_principal` (**New in v1.13.0**)
 * `polaris_custom_role` → `rubrik_custom_role`
+* `polaris_data_center_azure_subscription` → `rubrik_data_center_azure_subscription` (**New in v1.13.0**)
+* `polaris_gcp_archival_location` → `rubrik_gcp_archival_location` (**New in v1.13.0**)
 * `polaris_gcp_cloud_cluster` → `rubrik_gcp_cloud_cluster`
 * `polaris_gcp_custom_labels` → `rubrik_gcp_custom_labels`
+* `polaris_gcp_exocompute` → `rubrik_gcp_exocompute` (**New in v1.13.0**)
+* `polaris_gcp_project` → `rubrik_gcp_project` (**New in v1.13.0**)
+* `polaris_gcp_service_account` → `rubrik_gcp_service_account` (**New in v1.13.0**)
 * `polaris_role_assignment` → `rubrik_role_assignment`
 * `polaris_sso_group` → `rubrik_sso_group`
 * `polaris_user` → `rubrik_user`
@@ -118,33 +118,27 @@ resource "rubrik_aws_cnp_account" "account" {
   # ... existing configuration ...
 }
 ```
-Data sources do not have state, so they only need their prefix renamed. For example, a `polaris_aws_cnp_artifacts` data
-source named `artifacts` would become:
+Terraform refreshes data sources from their configuration. Rename their types and references without adding a `moved` block. For example, a `polaris_aws_cnp_artifacts` data source named `artifacts` would become:
 ```terraform
 data "rubrik_aws_cnp_artifacts" "artifacts" {
   # ... existing configuration ...
 }
 ```
-Any other resource in the module must be removed from state and re-imported, or recreated. This is potentially
-destructive — if you are not willing to do this for every such resource in the module, use Option 1 instead.
+For a resource not on the list, prefer Option 1. If you choose to rename it anyway, verify that the destination supports import before removing the old address from state. Without a move or an import, Terraform can plan to destroy the existing resource and create another.
 
 #### Applying the upgrade
 
-Once you have updated the configuration for whichever option you chose, install the renamed provider by running:
+In an existing workspace, check `terraform providers` for the provider addresses recorded in state. If the state still lists `rubrikinc/polaris` and you are switching all uses of it in this workspace, back up the state and rewrite the old address:
+```shell
+% terraform state replace-provider registry.terraform.io/rubrikinc/polaris registry.terraform.io/rubrikinc/rubrik
+```
+This command changes the provider source for the entire workspace. It does not change resource type names. Do not use it for a partial migration that still uses `rubrikinc/polaris`.
+
+After updating the configuration, install the renamed provider:
 ```shell
 % terraform init -upgrade
 ```
-Then validate the configuration:
-```shell
-% terraform plan
-```
-For Option 1, the plan should show no changes (apart from deprecation warnings for each `polaris` resource and data
-source). For Option 2, the plan should show the moved resources with no other changes. If you get an error or an
-unwanted diff, see the _New Features_ section below for additional context. Otherwise, proceed by running:
-```shell
-% terraform apply
-```
-This will record the renames (Option 2) in state and migrate the local Terraform state to the v1.13.0 version.
+Run `terraform plan` and check that the provider switch does not create, replace, or destroy managed resources. For Option 2, check that the plan reports each intended move. Review [Significant Changes](#significant-changes) for expected state differences, then apply the reviewed changes with `terraform apply` to save the state.
 
 ## New Features
 
@@ -231,7 +225,19 @@ Without `native_id`, the data sources behave as before. An account using multipl
 one role per feature, but roles and policies for a single `CROSSACCOUNT` role, so the roles built from them do not
 match.
 
+### Azure management group onboarding
+
+Use the [rubrik_azure_management_group resource](../resources/azure_management_group.md) to onboard an explicit set of subscriptions without OAuth. Enable the RSC feature flag `AZURE_CLOUDACCOUNTS_MANAGEMENT_GROUP_ENABLED` and grant the service principal registered with `rubrik_azure_service_principal` the `Contributor` and `User Access Administrator` roles on the management group. Use the [hierarchy data source](../data-sources/azure_management_group_hierarchy.md) to check eligibility, but do not drive the managed set directly from `eligible_subscription_ids`: it can shrink after onboarding. Do not manage the same subscription with both `rubrik_azure_management_group` and `rubrik_azure_subscription`.
+
+### Azure DevOps collaboration protection
+
+To onboard an organization for `AZURE_DEVOPS_DEVELOPER_COLLABORATION_PROTECTION`, declare it as a separate `feature` block in the [rubrik_azure_devops_organization resource](../resources/azure_devops_organization.md). It can be configured alongside repository protection. Use the same features and permission groups in the [onboarding script data source](../data-sources/azure_devops_script.md) and run the generated script before applying. Use [rubrik_azure_devops_permissions](../data-sources/azure_devops_permissions.md) to track permission changes per feature.
+
 ## Significant Changes
+
+### Framework migration and import
+
+The [changelog](changelog.md#v1130) lists the migrated resources and data sources. Existing `rubrik_*` addresses and supported string import IDs are unchanged. Terraform v1.12.0 or later can also import the seven migrated resources that support import by identity. The Azure service principal, GCP service account, and deprecated Azure Exocompute cluster attachment still do not support import; use their `moved` blocks when renaming them from `polaris_*`.
 
 ### The `rubrik_azure_archival_location` data source can require the `VIEW_KMS_KEY_VAULT` permission
 
@@ -240,8 +246,7 @@ returned in the new `key_vault_key` field. RSC only returns the key to a user wi
 so reading an archival location encrypted with a key from a key manager now requires `VIEW_KMS_KEY_VAULT` in addition
 to `VIEW_STORAGE_SETTINGS`. Reading any other archival location only requires `VIEW_STORAGE_SETTINGS`, as before.
 
-If reading the data source fails after upgrading, add the `VIEW_KMS_KEY_VAULT` permission to the RSC role of the
-service account used by the provider.
+If the data source reports a missing `VIEW_KMS_KEY_VAULT` permission after upgrading, add that permission to the RSC role of the service account used by the provider.
 
 ### The `rubrik_azure_archival_location` resource stores an unset `storage_account_region` as null
 
@@ -255,6 +260,10 @@ for a source region archival location. Compare the field to `null` instead.
 The `storage_account_region` field and the `region` field of the `customer_managed_key` block of the
 `rubrik_azure_archival_location` resource only accept the Azure regions RSC supports for archival locations. A
 configuration using any other Azure region fails validation after upgrading.
+
+### Customer-managed Azure Exocompute is deprecated
+
+RSC no longer supports attaching your own AKS cluster as an Azure Exocompute host. A `rubrik_azure_exocompute` configuration with `region` but neither `subnet` nor `pod_overlay_network_cidr` now produces a deprecation warning. The `rubrik_azure_exocompute_cluster_attachment` resource is also deprecated. Use a supported host or application configuration described in the [rubrik_azure_exocompute docs](../resources/azure_exocompute.md). Switching configurations can require replacement; review the plan before applying.
 
 ### The `rubrik_azure_exocompute` resource stores unset strings as null
 
@@ -281,3 +290,18 @@ Compare the field to `null` first, e.g. `description != null ? description : ""`
 
 The `subscription_id` field of the `rubrik_data_center_azure_subscription` resource must be a UUID. A configuration
 using any other value fails validation after upgrading.
+
+### The GCP archival location and Exocompute resources return null for unset values
+
+* In `rubrik_gcp_archival_location`, an unset `region` is now null instead of an empty string, and unset `bucket_labels` is null instead of an empty map.
+* In `rubrik_gcp_exocompute`, unset `host_project_id`, `region`, `subnet_name`, and `vpc_name` values in `regional_config` are now null instead of empty strings.
+
+Update expressions that compare these values to empty strings or maps, and guard functions such as `length` against null. For example, use `rubrik_gcp_archival_location.location.bucket_labels == null ? {} : rubrik_gcp_archival_location.location.bucket_labels` if a consumer still needs an empty map.
+
+### The `rubrik_gcp_project` resource only populates the configured feature block
+
+With `feature` blocks, `cloud_native_protection` is empty. With the deprecated `cloud_native_protection` block, the `feature` set is empty. Update any outputs or expressions that read the unused block. With unchanged legacy configuration, a first plan may show the previously populated `feature` set being cleared; that change only updates Terraform state and does not disable features in RSC.
+
+If you switch to `feature` blocks, include every enabled RSC feature you want to retain. Applying the change removes enabled features that are not configured, even though the plan cannot list them as removals from the old `feature` set. Review the plan warning before applying. Snapshots for removed features are kept unless `delete_snapshots_on_destroy` is `true`.
+
+The state upgrade also converts legacy empty strings for unset fields to null. If you explicitly configure `organization_name = ""`, the first plan can show a one-time update from null to `""`; that change only updates state. If a project last refreshed with an older provider fails with a provider-not-configured error during state upgrade, try refreshing and saving its state with v1.12.0 before retrying v1.13.0. Do not remove the project from state or recreate it just to resolve this error.

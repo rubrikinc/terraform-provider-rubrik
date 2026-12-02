@@ -2,17 +2,12 @@
 page_title: "rubrik_azure_exocompute_cluster_attachment Resource - terraform-provider-rubrik"
 subcategory: ""
 description: |-
-  
-The `rubrik_azure_exocompute_cluster_attachment` resource attaches an Azure AKS
-cluster to a customer managed host Exocompute configuration, allowing RSC to use
-the cluster for Exocompute operations.
-
-The cluster name must be specified as `<resource-group>/<cluster-name>`, e.g.
-`my-resource-group/my-cluster`.
-
+  Deprecated resource for attaching an Azure AKS cluster to a customer-managed Exocompute configuration.
 ---
 
 # rubrik_azure_exocompute_cluster_attachment (Resource)
+
+~> **Deprecated:** RSC no longer supports customer-managed Azure Exocompute. Do not use this resource for new configurations. See the [rubrik_azure_exocompute docs](azure_exocompute.md) for supported configurations.
 
 
 The `rubrik_azure_exocompute_cluster_attachment` resource attaches an Azure AKS
