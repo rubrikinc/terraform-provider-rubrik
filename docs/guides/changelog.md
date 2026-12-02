@@ -20,6 +20,9 @@ page_title: "Changelog"
   onboarded yet. Omitting `native_id` preserves the legacy single-role response.
   See the [v1.13.0 upgrade guide](upgrade_guide_v1.13.0.md).
   [[docs](../data-sources/aws_cnp_artifacts.md)]
+* Add `AZURE_DEVOPS_DEVELOPER_COLLABORATION_PROTECTION` support to the `rubrik_azure_devops_organization` resource and
+  the `rubrik_azure_devops_permissions` and `rubrik_azure_devops_script` data sources. It can be configured alongside
+  repository protection. [[docs](../resources/azure_devops_organization.md)]
 * Migrate the `rubrik_aws_archival_location` data source to the Terraform Plugin Framework.
   [[docs](../data-sources/aws_archival_location.md)]
 * Migrate the `rubrik_gcp_archival_location` data source to the Terraform Plugin Framework.

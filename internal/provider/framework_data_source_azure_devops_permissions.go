@@ -41,8 +41,9 @@ import (
 
 const dataSourceAzureDevOpsPermissionsDescription = `
 The ´rubrik_azure_devops_permissions´ data source returns the permissions RSC
-requires for a single Azure DevOps feature and permission groups, along with the
-version of each of its permission groups.
+requires for a single Azure DevOps feature and its selected permission groups,
+along with the version of each group. Use one data source instance per feature
+when configuring multiple features.
 
 The ´permissions´ field is the permission document returned verbatim by RSC as a
 raw JSON string. Use ´jsondecode´ to inspect it. It describes the Azure DevOps
@@ -55,14 +56,7 @@ group versions, so it changes whenever RSC updates the permissions required for
 the feature. This makes it convenient for triggering a re-apply of the
 onboarding script when the required permissions change.
 
-## Permission Groups
-Following is a list of features and their applicable permission groups.
-
-´AZURE_DEVOPS_REPOSITORY_PROTECTION´
-  * ´BASIC´ - Represents the basic set of permissions required to onboard the
-    feature.
-  * ´RECOVERY´ - Represents the set of permissions required for all recovery
-    operations.
+{{template "azureDevOpsPermissionGroups"}}
 `
 
 var (

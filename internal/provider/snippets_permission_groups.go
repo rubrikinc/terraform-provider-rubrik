@@ -211,6 +211,22 @@ are used when specifying the feature.
 {{- end -}}
 `
 
+const azureDevOpsPermissionGroupsSnippet = `
+{{- define "azureDevOpsPermissionGroups" -}}
+## Permission Groups
+Following is a list of Azure DevOps features and their applicable permission groups.
+{{range azureDevOpsOrganizationFeatures}}
+´{{.Name}}´
+{{- range .PermissionGroups}}
+  * ´{{.}}´
+    {{- if eq . "BASIC"}} - Grants the permissions required for onboarding.
+    {{- else if eq . "RECOVERY"}} - Grants the permissions required for recovery operations.
+    {{- end}}
+{{- end}}
+{{end -}}
+{{- end -}}
+`
+
 const gcpPermissionGroupsSnippet = `
 {{- define "gcpPermissionGroups" -}}
 ## Permission Groups

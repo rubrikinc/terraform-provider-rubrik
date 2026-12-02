@@ -11,7 +11,9 @@ description: |-
   rubrik_azure_devops_script data source and run it against the organization.
   The provider does not run the script; see that data source for how to run it.
   Each resource instance manages a single organization. Manage multiple
-  organizations with multiple instances or for_each.
+  organizations with multiple instances or for_each. To enable multiple features
+  when onboarding an organization, declare one feature block per feature and
+  use the same feature names and permission groups in the onboarding script.
   ~> Warning: Changing cloud, native_id or tenant_domain forces the
   organization to be replaced: it is destroyed and re-onboarded, which runs the
   destroy step and therefore honours delete_snapshots_on_destroy. A
@@ -39,12 +41,11 @@ description: |-
   Any other field update requires re-onboarding the organization. RCV
   organizations are immutable apart from their feature permission groups.
   Permission Groups
-  Following is a list of features and their applicable permission groups. These
-  are used when specifying the feature block.
+  Following is a list of Azure DevOps features and their applicable permission groups.
+  AZURE_DEVOPS_DEVELOPER_COLLABORATION_PROTECTION
+  BASIC - Grants the permissions required for onboarding.RECOVERY - Grants the permissions required for recovery operations.
   AZURE_DEVOPS_REPOSITORY_PROTECTION
-  BASIC - Represents the basic set of permissions required to onboard the
-  feature.RECOVERY - Represents the set of permissions required for all recovery
-  operations.
+  BASIC - Grants the permissions required for onboarding.RECOVERY - Grants the permissions required for recovery operations.
 ---
 
 # rubrik_azure_devops_organization (Resource)
@@ -59,7 +60,9 @@ DevOps use case with a `rubrik_azure_service_principal` resource using
 The provider does not run the script; see that data source for how to run it.
 
 Each resource instance manages a single organization. Manage multiple
-organizations with multiple instances or `for_each`.
+organizations with multiple instances or `for_each`. To enable multiple features
+when onboarding an organization, declare one `feature` block per feature and
+use the same feature names and permission groups in the onboarding script.
 
 ~> **Warning:** Changing `cloud`, `native_id` or `tenant_domain` forces the
 organization to be replaced: it is destroyed and re-onboarded, which runs the
@@ -98,14 +101,15 @@ Any other field update requires re-onboarding the organization. `RCV`
 organizations are immutable apart from their `feature` permission groups.
 
 ## Permission Groups
-Following is a list of features and their applicable permission groups. These
-are used when specifying the `feature` block.
+Following is a list of Azure DevOps features and their applicable permission groups.
+
+`AZURE_DEVOPS_DEVELOPER_COLLABORATION_PROTECTION`
+  * `BASIC` - Grants the permissions required for onboarding.
+  * `RECOVERY` - Grants the permissions required for recovery operations.
 
 `AZURE_DEVOPS_REPOSITORY_PROTECTION`
-  * `BASIC` - Represents the basic set of permissions required to onboard the
-    feature.
-  * `RECOVERY` - Represents the set of permissions required for all recovery
-    operations.
+  * `BASIC` - Grants the permissions required for onboarding.
+  * `RECOVERY` - Grants the permissions required for recovery operations.
 
 ## Example Usage
 
@@ -122,21 +126,31 @@ resource "rubrik_azure_service_principal" "devops" {
   use_case      = "AZURE_DEVOPS"
 }
 
-# Look up the permissions RSC requires for the feature. Wire its id into the
-# feature's permissions field to track permission changes.
+# Look up the permissions RSC requires for each feature. Wire each id into the
+# matching feature's permissions field to track permission changes.
 data "rubrik_azure_devops_permissions" "repo" {
   feature           = "AZURE_DEVOPS_REPOSITORY_PROTECTION"
   permission_groups = ["BASIC", "RECOVERY"]
 }
 
-# Generate the onboarding script for the organization.
+data "rubrik_azure_devops_permissions" "collaboration" {
+  feature           = "AZURE_DEVOPS_DEVELOPER_COLLABORATION_PROTECTION"
+  permission_groups = ["BASIC", "RECOVERY"]
+}
+
+# Generate the onboarding script for both features.
 data "rubrik_azure_devops_script" "onboard" {
   tenant_domain  = rubrik_azure_service_principal.devops.tenant_domain
   org_native_ids = ["my-org"]
 
   feature {
-    name              = "AZURE_DEVOPS_REPOSITORY_PROTECTION"
-    permission_groups = ["BASIC", "RECOVERY"]
+    name              = data.rubrik_azure_devops_permissions.repo.feature
+    permission_groups = data.rubrik_azure_devops_permissions.repo.permission_groups
+  }
+
+  feature {
+    name              = data.rubrik_azure_devops_permissions.collaboration.feature
+    permission_groups = data.rubrik_azure_devops_permissions.collaboration.permission_groups
   }
 }
 
@@ -154,9 +168,15 @@ resource "rubrik_azure_devops_organization" "org" {
   exocompute_region    = "eastus"
 
   feature {
-    name              = "AZURE_DEVOPS_REPOSITORY_PROTECTION"
-    permission_groups = ["BASIC", "RECOVERY"]
+    name              = data.rubrik_azure_devops_permissions.repo.feature
+    permission_groups = data.rubrik_azure_devops_permissions.repo.permission_groups
     permissions       = data.rubrik_azure_devops_permissions.repo.id
+  }
+
+  feature {
+    name              = data.rubrik_azure_devops_permissions.collaboration.feature
+    permission_groups = data.rubrik_azure_devops_permissions.collaboration.permission_groups
+    permissions       = data.rubrik_azure_devops_permissions.collaboration.id
   }
 
   depends_on = [rubrik_azure_service_principal.devops]
@@ -195,12 +215,12 @@ resource "rubrik_azure_devops_organization" "org" {
 
 Required:
 
-- `name` (String) RSC feature name. Possible value is `AZURE_DEVOPS_REPOSITORY_PROTECTION`.
+- `name` (String) RSC feature name. Possible values are `AZURE_DEVOPS_DEVELOPER_COLLABORATION_PROTECTION` and `AZURE_DEVOPS_REPOSITORY_PROTECTION`.
 - `permission_groups` (Set of String) Permission groups for the RSC feature. Possible values are `BASIC` and `RECOVERY`. At least one is required. Re-run the onboarding script against the organization to grant the new permissions before applying a change.
 
 Optional:
 
-- `permissions` (String) Permissions updated signal. When this field changes, the provider will notify RSC that the permissions for the feature have been updated. Use this field with the `polaris_azure_devops_permissions` data source.
+- `permissions` (String) Set this to the `id` of the `rubrik_azure_devops_permissions` data source for this feature. When it changes, the provider notifies RSC that the updated permissions have been granted.
 
 ## Import
 
