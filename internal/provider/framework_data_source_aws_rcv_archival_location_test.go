@@ -144,6 +144,24 @@ func TestAccAWSRCVArchivalLocationDataSource(t *testing.T) {
 					compare.ValuesSame()),
 			},
 		}, {
+			// Verify that a lookup by name ignores case, and that Terraform
+			// accepts the name from RSC in state although it differs from the
+			// configured name.
+			Config: conf + `
+				data "rubrik_aws_rcv_archival_location" "by_upper_name" {
+					name = upper(rubrik_aws_rcv_archival_location.location.name)
+				}
+			`,
+			ConfigVariables: vars,
+			ConfigStateChecks: []statecheck.StateCheck{
+				statecheck.CompareValuePairs(
+					"rubrik_aws_rcv_archival_location.location", tfjsonpath.New(keyID),
+					"data.rubrik_aws_rcv_archival_location.by_upper_name", tfjsonpath.New(keyID),
+					compare.ValuesSame()),
+				statecheck.ExpectKnownValue("data.rubrik_aws_rcv_archival_location.by_upper_name",
+					tfjsonpath.New(keyName), knownvalue.StringExact(name)),
+			},
+		}, {
 			// Verify that the customer hosted data source doesn't find the RCV
 			// archival location by ID, and that the error points to the RCV
 			// data source.
