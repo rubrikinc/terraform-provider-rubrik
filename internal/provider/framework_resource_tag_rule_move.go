@@ -24,6 +24,8 @@ import (
 	"context"
 	"strings"
 
+	"github.com/hashicorp/terraform-plugin-framework/attr"
+	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/types"
@@ -107,7 +109,87 @@ func (r *tagRuleResource) moveStateV0() resource.StateMover {
 				return
 			}
 
+			state, diags := normalizeMovedTagRule(ctx, state)
+			res.Diagnostics.Append(diags...)
+			if res.Diagnostics.HasError() {
+				return
+			}
+
 			res.Diagnostics.Append(res.TargetState.Set(ctx, &state)...)
 		},
 	}
+}
+
+// normalizeMovedTagRule changes the zero values in a moved state to null where
+// the configuration can't have set them. The SDKv2 state holds the zero value
+// of an optional attribute which the configuration leaves out, where a
+// Framework configuration has null, and the tag, tag_key, tag_value and
+// tag_all_values attributes force replacement. Without this, the plan after the
+// move replaces the tag rule (seen in TestAccTagRuleResource_MoveState).
+//
+// The attributes are conflicting, so an attribute can only have been set when
+// the one it conflicts with is not: tag_all_values and tag_value conflict with
+// each other, and both conflict with tag. A tag_all_values which is false is
+// null, since tag_value is then the one set, and a tag_value which is empty is
+// null when tag_all_values is true. An empty values list in a tag with match_all
+// set is null, since values must be empty then.
+func normalizeMovedTagRule(ctx context.Context, state tagRuleModel) (tagRuleModel, diag.Diagnostics) {
+	var diags diag.Diagnostics
+
+	if len(state.CloudAccountIDs.Elements()) == 0 {
+		state.CloudAccountIDs = types.SetNull(types.StringType)
+	}
+
+	objType := types.ObjectType{AttrTypes: tagRuleTagAttrTypes()}
+	if len(state.Tag.Elements()) == 0 {
+		state.Tag = types.ListNull(objType)
+
+		// A tag_all_values which is false is null, since tag_value is the one set.
+		if !state.TagAllValues.IsNull() && !state.TagAllValues.ValueBool() {
+			state.TagAllValues = types.BoolNull()
+		}
+		if state.TagAllValues.ValueBool() && state.TagValue.ValueString() == "" {
+			state.TagValue = types.StringNull()
+		}
+
+		return state, diags
+	}
+
+	// The configuration uses the tag block, so the deprecated attributes are null.
+	state.TagKey = types.StringNull()
+	state.TagValue = types.StringNull()
+	state.TagAllValues = types.BoolNull()
+
+	var tags []tagRuleTagModel
+	diags.Append(state.Tag.ElementsAs(ctx, &tags, false)...)
+	if diags.HasError() {
+		return state, diags
+	}
+	elems := make([]attr.Value, 0, len(tags))
+	for _, tag := range tags {
+		values := tag.Values
+		if tag.MatchAll.ValueBool() && len(values.Elements()) == 0 {
+			values = types.ListNull(types.StringType)
+		}
+
+		obj, objDiags := types.ObjectValue(tagRuleTagAttrTypes(), map[string]attr.Value{
+			keyKey:         tag.Key,
+			keyValues:      values,
+			keyTagMatchAll: tag.MatchAll,
+		})
+		diags.Append(objDiags...)
+		if diags.HasError() {
+			return state, diags
+		}
+		elems = append(elems, obj)
+	}
+
+	tagList, listDiags := types.ListValue(objType, elems)
+	diags.Append(listDiags...)
+	if diags.HasError() {
+		return state, diags
+	}
+	state.Tag = tagList
+
+	return state, diags
 }

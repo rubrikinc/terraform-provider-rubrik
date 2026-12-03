@@ -22,6 +22,7 @@ package provider
 
 import (
 	"regexp"
+	"slices"
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-framework/attr"
@@ -29,7 +30,6 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/defaults"
 	"github.com/hashicorp/terraform-plugin-framework/types"
-	"github.com/hashicorp/terraform-plugin-testing/compare"
 	"github.com/hashicorp/terraform-plugin-testing/config"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	"github.com/hashicorp/terraform-plugin-testing/knownvalue"
@@ -38,6 +38,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-testing/tfjsonpath"
 	"github.com/hashicorp/terraform-plugin-testing/tfversion"
 	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/graphql/core"
+	gqlsla "github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/graphql/sla"
 )
 
 func TestAccTagRuleResource(t *testing.T) {
@@ -354,75 +355,97 @@ func TestAccTagRuleResource_PlanValidation(t *testing.T) {
 }
 
 // TestAccTagRuleResource_FrameworkMigration verifies that the migrated tag_rule
-// resource and data source are backwards compatible with the SDKv2 provider.
+// resource is backwards compatible with the SDKv2 resource of the last release,
+// for both the tag block and the deprecated tag fields: tag rules created with
+// the SDKv2 resource must have no diff when read by the Framework resource.
 func TestAccTagRuleResource_FrameworkMigration(t *testing.T) {
+	const conf = `
+		resource "rubrik_tag_rule" "block" {
+			name        = "Terraform Test Tag Rule Migration"
+			object_type = "AWS_EC2_INSTANCE"
+
+			tag {
+				key    = "Environment"
+				values = ["Production"]
+			}
+		}
+
+		resource "rubrik_tag_rule" "legacy" {
+			name        = "Terraform Test Tag Rule Migration Legacy"
+			object_type = "AWS_EC2_INSTANCE"
+			tag_key     = "Environment"
+			tag_value   = "Production"
+		}
+	`
+
 	resource.Test(t, resource.TestCase{
-		ExternalProviders: map[string]resource.ExternalProvider{
-			"rubrik-sdkv2": {
-				Source:            "rubrikinc/rubrik",
-				VersionConstraint: "1.12.0",
+		CheckDestroy: tagRuleCheckDestroy(t),
+		Steps: []resource.TestStep{{
+			// Create the tag rules with the SDKv2 resource of the last release.
+			ExternalProviders: map[string]resource.ExternalProvider{
+				"rubrik": {
+					Source:            "rubrikinc/rubrik",
+					VersionConstraint: "1.12.0",
+				},
 			},
-		},
+			Config: conf,
+			ConfigStateChecks: []statecheck.StateCheck{
+				statecheck.ExpectKnownValue("rubrik_tag_rule.block", tfjsonpath.New(keyID), NonNullUUID()),
+				statecheck.ExpectKnownValue("rubrik_tag_rule.legacy", tfjsonpath.New(keyID), NonNullUUID()),
+			},
+		}, {
+			// Read the tag rules with the Framework resource, and verify that
+			// the plan is empty.
+			ProtoV6ProviderFactories: protoV6ProviderFactories,
+			Config:                   conf,
+			PlanOnly:                 true,
+		}},
+	})
+}
+
+// TestAccTagRuleResource_ValuesOrder verifies that the order of the values of a
+// tag is kept. The test framework fails a step if the plan after the apply and
+// the refresh is not empty, so a read which reordered the values would fail the
+// first step. The second step reads the tag rule again.
+func TestAccTagRuleResource_ValuesOrder(t *testing.T) {
+	skipUnlessFeatureEnabled(t, core.FeatureFlagMultipleKeyValuePairsInTagRules)
+
+	const conf = `
+		resource "rubrik_tag_rule" "rule" {
+			name        = "Terraform Test Tag Rule Values Order"
+			object_type = "AWS_EC2_INSTANCE"
+
+			tag {
+				key    = "Environment"
+				values = ["Staging", "Production"]
+			}
+		}
+	`
+
+	resource.Test(t, resource.TestCase{
 		ProtoV6ProviderFactories: protoV6ProviderFactories,
 		CheckDestroy:             tagRuleCheckDestroy(t),
 		Steps: []resource.TestStep{{
-			// Create a tag rule with the SDKv2 resource, and verify that the
-			// SDKv2 and Framework data sources return identical values.
-			Config: `
-				provider "rubrik-sdkv2" {}
-
-				resource "rubrik_tag_rule" "rule" {
-					provider = rubrik-sdkv2
-
-					name        = "Terraform Test Tag Rule Migration"
-					object_type = "AWS_EC2_INSTANCE"
-
-					tag {
-						key    = "Environment"
-						values = ["Production"]
-					}
-				}
-
-				data "rubrik_tag_rule" "old" {
-					provider = rubrik-sdkv2
-
-					id = rubrik_tag_rule.rule.id
-				}
-
-				data "rubrik_tag_rule" "new" {
-					id = rubrik_tag_rule.rule.id
-				}
-			`,
+			// Verify that values which are not in sorted order are kept in the
+			// order of the configuration.
+			Config: conf,
 			ConfigStateChecks: []statecheck.StateCheck{
-				statecheck.CompareValuePairs(
-					"data.rubrik_tag_rule.old", tfjsonpath.New(keyID),
-					"data.rubrik_tag_rule.new", tfjsonpath.New(keyID),
-					compare.ValuesSame()),
-				statecheck.CompareValuePairs(
-					"data.rubrik_tag_rule.old", tfjsonpath.New(keyName),
-					"data.rubrik_tag_rule.new", tfjsonpath.New(keyName),
-					compare.ValuesSame()),
-				statecheck.CompareValuePairs(
-					"data.rubrik_tag_rule.old", tfjsonpath.New(keyObjectType),
-					"data.rubrik_tag_rule.new", tfjsonpath.New(keyObjectType),
-					compare.ValuesSame()),
-				statecheck.CompareValuePairs(
-					"data.rubrik_tag_rule.old", tfjsonpath.New(keyTag),
-					"data.rubrik_tag_rule.new", tfjsonpath.New(keyTag),
-					compare.ValuesSame()),
-				statecheck.CompareValuePairs(
-					"data.rubrik_tag_rule.old", tfjsonpath.New(keyTagKey),
-					"data.rubrik_tag_rule.new", tfjsonpath.New(keyTagKey),
-					compare.ValuesSame()),
-				statecheck.CompareValuePairs(
-					"data.rubrik_tag_rule.old", tfjsonpath.New(keyTagValue),
-					"data.rubrik_tag_rule.new", tfjsonpath.New(keyTagValue),
-					compare.ValuesSame()),
-				statecheck.CompareValuePairs(
-					"data.rubrik_tag_rule.old", tfjsonpath.New(keyTagAllValues),
-					"data.rubrik_tag_rule.new", tfjsonpath.New(keyTagAllValues),
-					compare.ValuesSame()),
+				statecheck.ExpectKnownValue("rubrik_tag_rule.rule", tfjsonpath.New(keyTag),
+					knownvalue.ListExact([]knownvalue.Check{
+						knownvalue.ObjectExact(map[string]knownvalue.Check{
+							keyKey: knownvalue.StringExact("Environment"),
+							keyValues: knownvalue.ListExact([]knownvalue.Check{
+								knownvalue.StringExact("Staging"),
+								knownvalue.StringExact("Production"),
+							}),
+							keyTagMatchAll: knownvalue.Bool(false),
+						}),
+					})),
 			},
+		}, {
+			// Verify that reading the tag rule again gives no diff.
+			Config:   conf,
+			PlanOnly: true,
 		}},
 	})
 }
@@ -692,4 +715,281 @@ func TestTagRuleTagValues(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestTagRuleOrderLike(t *testing.T) {
+	tests := []struct {
+		name    string
+		prior   []string
+		current []string
+		want    []string
+	}{
+		{name: "NoPriorIsSorted", prior: nil, current: []string{"b", "a"}, want: []string{"a", "b"}},
+		{name: "SameElementsKeepThePriorOrder", prior: []string{"b", "a"}, current: []string{"a", "b"}, want: []string{"b", "a"}},
+		{name: "DuplicatesKeepThePriorOrder", prior: []string{"b", "a", "a"}, current: []string{"a", "a", "b"},
+			want: []string{"b", "a", "a"}},
+		{name: "DifferentElementsAreSorted", prior: []string{"b", "a"}, current: []string{"c", "a"}, want: []string{"a", "c"}},
+		{name: "DifferentLengthIsSorted", prior: []string{"b"}, current: []string{"b", "a"}, want: []string{"a", "b"}},
+		{name: "Empty", prior: nil, current: nil, want: nil},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			prior := slices.Clone(tc.prior)
+			got := tagRuleOrderLike(tc.prior, tc.current)
+			if !slices.Equal(got, tc.want) {
+				t.Errorf("got %v, want %v", got, tc.want)
+			}
+			if !slices.Equal(tc.prior, prior) {
+				t.Errorf("the prior slice was modified: got %v, want %v", tc.prior, prior)
+			}
+		})
+	}
+}
+
+func TestTagRuleTagList(t *testing.T) {
+	objType := types.ObjectType{AttrTypes: tagRuleTagAttrTypes()}
+	tag := func(key string, matchAll bool, values ...string) attr.Value {
+		valueList := types.ListNull(types.StringType)
+		if values != nil {
+			elems := make([]attr.Value, 0, len(values))
+			for _, value := range values {
+				elems = append(elems, types.StringValue(value))
+			}
+			valueList = types.ListValueMust(types.StringType, elems)
+		}
+		return types.ObjectValueMust(tagRuleTagAttrTypes(), map[string]attr.Value{
+			keyKey:         types.StringValue(key),
+			keyValues:      valueList,
+			keyTagMatchAll: types.BoolValue(matchAll),
+		})
+	}
+	list := func(tags ...attr.Value) types.List {
+		return types.ListValueMust(objType, tags)
+	}
+	pair := func(key string, matchAll bool, values ...string) gqlsla.TagPair {
+		return gqlsla.TagPair{Key: key, MatchAllTagValues: matchAll, Values: values}
+	}
+
+	tests := []struct {
+		name  string
+		pairs []gqlsla.TagPair
+		prior types.List
+		want  types.List
+	}{
+		{
+			// An import has no prior state, so the tags and the values are sorted.
+			name:  "NoPriorIsSorted",
+			pairs: []gqlsla.TagPair{pair("b", false, "y", "x"), pair("a", false, "z")},
+			prior: types.ListNull(objType),
+			want:  list(tag("a", false, "z"), tag("b", false, "x", "y")),
+		},
+		{
+			// A configuration with the tags B, A must not be reordered to A, B.
+			name:  "TagsKeepThePriorOrder",
+			pairs: []gqlsla.TagPair{pair("a", false, "1"), pair("b", false, "2")},
+			prior: list(tag("b", false, "2"), tag("a", false, "1")),
+			want:  list(tag("b", false, "2"), tag("a", false, "1")),
+		},
+		{
+			name:  "ValuesKeepThePriorOrder",
+			pairs: []gqlsla.TagPair{pair("a", false, "x", "y")},
+			prior: list(tag("a", false, "y", "x")),
+			want:  list(tag("a", false, "y", "x")),
+		},
+		{
+			name:  "ChangedTagsAreSorted",
+			pairs: []gqlsla.TagPair{pair("c", false, "1"), pair("a", false, "1")},
+			prior: list(tag("b", false, "1"), tag("a", false, "1")),
+			want:  list(tag("a", false, "1"), tag("c", false, "1")),
+		},
+		{
+			name:  "NoValuesAndNullPriorIsNull",
+			pairs: []gqlsla.TagPair{pair("a", true)},
+			prior: list(tag("a", true)),
+			want:  list(tag("a", true)),
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			got, diags := tagRuleTagList(t.Context(), tc.pairs, tc.prior)
+			if diags.HasError() {
+				t.Fatalf("unexpected error: %v", diags)
+			}
+			if !got.Equal(tc.want) {
+				t.Errorf("got %s, want %s", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestTagRuleLegacyFields(t *testing.T) {
+	str, null := types.StringValue, types.StringNull()
+	tests := []struct {
+		name         string
+		prior        tagRuleModel
+		value        string
+		allValues    bool
+		wantValue    types.String
+		wantAllValue types.Bool
+	}{
+		{
+			// The configuration sets tag_value only, so tag_all_values stays null.
+			name:         "UnsetAllValuesStaysNull",
+			prior:        tagRuleModel{TagValue: str("Production"), TagAllValues: types.BoolNull()},
+			value:        "Production",
+			wantValue:    str("Production"),
+			wantAllValue: types.BoolNull(),
+		},
+		{
+			// The configuration sets tag_all_values only, so tag_value stays null.
+			name:         "UnsetValueStaysNull",
+			prior:        tagRuleModel{TagValue: null, TagAllValues: types.BoolValue(true)},
+			value:        "",
+			allValues:    true,
+			wantValue:    null,
+			wantAllValue: types.BoolValue(true),
+		},
+		{
+			name:         "ExplicitFalseIsKept",
+			prior:        tagRuleModel{TagValue: null, TagAllValues: types.BoolValue(false)},
+			value:        "",
+			wantValue:    null,
+			wantAllValue: types.BoolValue(false),
+		},
+		{
+			name:         "ExplicitEmptyValueIsKept",
+			prior:        tagRuleModel{TagValue: str(""), TagAllValues: types.BoolNull()},
+			value:        "",
+			wantValue:    str(""),
+			wantAllValue: types.BoolNull(),
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			key, value, allValues := tagRuleLegacyFields(tc.prior, "Environment", tc.value, tc.allValues)
+			if !key.Equal(str("Environment")) {
+				t.Errorf("key = %s, want Environment", key)
+			}
+			if !value.Equal(tc.wantValue) {
+				t.Errorf("value = %s, want %s", value, tc.wantValue)
+			}
+			if !allValues.Equal(tc.wantAllValue) {
+				t.Errorf("all values = %s, want %s", allValues, tc.wantAllValue)
+			}
+		})
+	}
+}
+
+func TestNormalizeMovedTagRule(t *testing.T) {
+	objType := types.ObjectType{AttrTypes: tagRuleTagAttrTypes()}
+	emptyTags := types.ListValueMust(objType, []attr.Value{})
+	emptyAccounts := types.SetValueMust(types.StringType, []attr.Value{})
+	tag := func(matchAll bool, values ...attr.Value) types.List {
+		return types.ListValueMust(objType, []attr.Value{
+			types.ObjectValueMust(tagRuleTagAttrTypes(), map[string]attr.Value{
+				keyKey:         types.StringValue("Environment"),
+				keyValues:      types.ListValueMust(types.StringType, values),
+				keyTagMatchAll: types.BoolValue(matchAll),
+			}),
+		})
+	}
+
+	// The state of a tag rule using the deprecated attributes, as SDKv2 stores
+	// it: the attributes which are left out of the configuration hold zero values.
+	t.Run("LegacyWithTagValue", func(t *testing.T) {
+		got, diags := normalizeMovedTagRule(t.Context(), tagRuleModel{
+			TagKey:          types.StringValue("Environment"),
+			TagValue:        types.StringValue("Production"),
+			TagAllValues:    types.BoolValue(false),
+			Tag:             emptyTags,
+			CloudAccountIDs: emptyAccounts,
+		})
+		if diags.HasError() {
+			t.Fatalf("unexpected error: %v", diags)
+		}
+		if !got.TagAllValues.IsNull() || !got.Tag.IsNull() || !got.CloudAccountIDs.IsNull() {
+			t.Errorf("tag_all_values, tag and cloud_account_ids must be null: %s, %s, %s",
+				got.TagAllValues, got.Tag, got.CloudAccountIDs)
+		}
+		if got.TagKey.ValueString() != "Environment" || got.TagValue.ValueString() != "Production" {
+			t.Errorf("tag_key and tag_value must be kept: %s, %s", got.TagKey, got.TagValue)
+		}
+	})
+
+	t.Run("LegacyWithAllValues", func(t *testing.T) {
+		got, diags := normalizeMovedTagRule(t.Context(), tagRuleModel{
+			TagKey:          types.StringValue("Environment"),
+			TagValue:        types.StringValue(""),
+			TagAllValues:    types.BoolValue(true),
+			Tag:             emptyTags,
+			CloudAccountIDs: emptyAccounts,
+		})
+		if diags.HasError() {
+			t.Fatalf("unexpected error: %v", diags)
+		}
+		if !got.TagValue.IsNull() || !got.TagAllValues.ValueBool() {
+			t.Errorf("tag_value must be null and tag_all_values true: %s, %s", got.TagValue, got.TagAllValues)
+		}
+	})
+
+	t.Run("LegacyWithExplicitEmptyValue", func(t *testing.T) {
+		got, diags := normalizeMovedTagRule(t.Context(), tagRuleModel{
+			TagKey:          types.StringValue("Environment"),
+			TagValue:        types.StringValue(""),
+			TagAllValues:    types.BoolValue(false),
+			Tag:             emptyTags,
+			CloudAccountIDs: emptyAccounts,
+		})
+		if diags.HasError() {
+			t.Fatalf("unexpected error: %v", diags)
+		}
+		if got.TagValue.IsNull() || !got.TagAllValues.IsNull() {
+			t.Errorf("tag_value must be kept and tag_all_values null: %s, %s", got.TagValue, got.TagAllValues)
+		}
+	})
+
+	t.Run("TagBlock", func(t *testing.T) {
+		got, diags := normalizeMovedTagRule(t.Context(), tagRuleModel{
+			TagKey:          types.StringNull(),
+			TagValue:        types.StringValue(""),
+			TagAllValues:    types.BoolValue(false),
+			Tag:             tag(false, types.StringValue("Production")),
+			CloudAccountIDs: types.SetValueMust(types.StringType, []attr.Value{types.StringValue("a")}),
+		})
+		if diags.HasError() {
+			t.Fatalf("unexpected error: %v", diags)
+		}
+		if !got.TagKey.IsNull() || !got.TagValue.IsNull() || !got.TagAllValues.IsNull() {
+			t.Errorf("the deprecated attributes must be null: %s, %s, %s", got.TagKey, got.TagValue, got.TagAllValues)
+		}
+		if !got.Tag.Equal(tag(false, types.StringValue("Production"))) {
+			t.Errorf("the tag block must be kept: %s", got.Tag)
+		}
+		if got.CloudAccountIDs.IsNull() {
+			t.Errorf("cloud_account_ids must be kept when it has elements")
+		}
+	})
+
+	t.Run("MatchAllWithoutValues", func(t *testing.T) {
+		got, diags := normalizeMovedTagRule(t.Context(), tagRuleModel{
+			TagKey:          types.StringNull(),
+			TagValue:        types.StringNull(),
+			TagAllValues:    types.BoolNull(),
+			Tag:             tag(true),
+			CloudAccountIDs: types.SetNull(types.StringType),
+		})
+		if diags.HasError() {
+			t.Fatalf("unexpected error: %v", diags)
+		}
+		var tags []tagRuleTagModel
+		if diags := got.Tag.ElementsAs(t.Context(), &tags, false); diags.HasError() || len(tags) != 1 {
+			t.Fatalf("unexpected tags %s: %v", got.Tag, diags)
+		}
+		if !tags[0].Values.IsNull() {
+			t.Errorf("values must be null when match_all is true and values is empty: %s", tags[0].Values)
+		}
+	})
 }

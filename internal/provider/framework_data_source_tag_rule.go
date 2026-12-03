@@ -23,11 +23,11 @@ package provider
 import (
 	"cmp"
 	"context"
+	"fmt"
 	"slices"
 
 	"github.com/google/uuid"
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
-	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
 	"github.com/hashicorp/terraform-plugin-framework/datasource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/path"
@@ -44,7 +44,10 @@ rules. A tag rule is looked up using either the tag rule ID or the tag rule
 name.
 `
 
-var _ datasource.DataSource = &tagRuleDataSource{}
+var (
+	_ datasource.DataSource              = &tagRuleDataSource{}
+	_ datasource.DataSourceWithConfigure = &tagRuleDataSource{}
+)
 
 type tagRuleDataSource struct {
 	client *client
@@ -52,16 +55,24 @@ type tagRuleDataSource struct {
 }
 
 // tagRuleDataSourceModel is the data source state. The ID and the name are the
-// lookup keys, everything else is computed.
+// lookup keys, everything else is computed. The collections are slices, since
+// none of them can be unknown. A nil slice is null.
 type tagRuleDataSourceModel struct {
-	ID              types.String `tfsdk:"id"`
-	Name            types.String `tfsdk:"name"`
-	ObjectType      types.String `tfsdk:"object_type"`
-	TagKey          types.String `tfsdk:"tag_key"`
-	TagValue        types.String `tfsdk:"tag_value"`
-	TagAllValues    types.Bool   `tfsdk:"tag_all_values"`
-	Tag             types.List   `tfsdk:"tag"`
-	CloudAccountIDs types.Set    `tfsdk:"cloud_account_ids"`
+	ID              types.String                `tfsdk:"id"`
+	Name            types.String                `tfsdk:"name"`
+	ObjectType      types.String                `tfsdk:"object_type"`
+	TagKey          types.String                `tfsdk:"tag_key"`
+	TagValue        types.String                `tfsdk:"tag_value"`
+	TagAllValues    types.Bool                  `tfsdk:"tag_all_values"`
+	Tag             []tagRuleDataSourceTagModel `tfsdk:"tag"`
+	CloudAccountIDs []string                    `tfsdk:"cloud_account_ids"`
+}
+
+// tagRuleDataSourceTagModel is one element of the tag attribute.
+type tagRuleDataSourceTagModel struct {
+	Key      string   `tfsdk:"key"`
+	Values   []string `tfsdk:"values"`
+	MatchAll bool     `tfsdk:"match_all"`
 }
 
 func newTagRuleDataSource() datasource.DataSource {
@@ -103,10 +114,8 @@ func (d *tagRuleDataSource) Schema(ctx context.Context, _ datasource.SchemaReque
 			},
 			keyObjectType: schema.StringAttribute{
 				Computed: true,
-				Description: "Object type to which the tag rule will be applied. Possible values are " +
-					"`AWS_EBS_VOLUME`, `AWS_EC2_INSTANCE`, `AWS_RDS_INSTANCE`, `AWS_S3_BUCKET`, " +
-					"`AZURE_MANAGED_DISK`, `AZURE_SQL_DATABASE_DB`, `AZURE_SQL_DATABASE_SERVER`, " +
-					"`AZURE_SQL_MANAGED_INSTANCE_SERVER`, `AZURE_STORAGE_ACCOUNT` and `AZURE_VIRTUAL_MACHINE`.",
+				Description: fmt.Sprintf("Object type to which the tag rule will be applied. %s.",
+					possibleValues(gqlsla.AllCloudNativeTagObjectTypes())),
 			},
 			keyTagKey: schema.StringAttribute{
 				Computed:           true,
@@ -215,50 +224,33 @@ func (d *tagRuleDataSource) Read(ctx context.Context, req datasource.ReadRequest
 	slices.SortFunc(pairs, func(a, b gqlsla.TagPair) int {
 		return cmp.Compare(a.Key, b.Key)
 	})
-	tagElems := make([]attr.Value, 0, len(pairs))
+	tags := make([]tagRuleDataSourceTagModel, 0, len(pairs))
 	for _, pair := range pairs {
-		values := slices.Clone(pair.Values)
+		// The values are never nil, so a tag without values is an empty list.
+		values := append([]string{}, pair.Values...)
 		slices.Sort(values)
-
-		valueElems := make([]attr.Value, 0, len(values))
-		for _, value := range values {
-			valueElems = append(valueElems, types.StringValue(value))
-		}
-		valueList, diags := types.ListValue(types.StringType, valueElems)
-		res.Diagnostics.Append(diags...)
-		if res.Diagnostics.HasError() {
-			return
-		}
-
-		obj, diags := types.ObjectValue(tagRuleTagAttrTypes(), map[string]attr.Value{
-			keyKey:         types.StringValue(pair.Key),
-			keyValues:      valueList,
-			keyTagMatchAll: types.BoolValue(pair.MatchAllTagValues),
+		tags = append(tags, tagRuleDataSourceTagModel{
+			Key:      pair.Key,
+			Values:   values,
+			MatchAll: pair.MatchAllTagValues,
 		})
-		res.Diagnostics.Append(diags...)
-		if res.Diagnostics.HasError() {
-			return
-		}
-		tagElems = append(tagElems, obj)
-	}
-	tagList, diags := types.ListValue(types.ObjectType{AttrTypes: tagRuleTagAttrTypes()}, tagElems)
-	res.Diagnostics.Append(diags...)
-	if res.Diagnostics.HasError() {
-		return
 	}
 
 	// For backward compatibility, the deprecated attributes are populated if
 	// the deprecated Tag is set, which is a single tag pair with at most one
 	// value. Otherwise they are null.
 	state := tagRuleDataSourceModel{
-		ID:              types.StringValue(tagRule.ID.String()),
-		Name:            types.StringValue(tagRule.Name),
-		ObjectType:      types.StringValue(string(tagObjectType)),
-		TagKey:          types.StringNull(),
-		TagValue:        types.StringNull(),
-		TagAllValues:    types.BoolNull(),
-		Tag:             tagList,
-		CloudAccountIDs: types.SetNull(types.StringType),
+		ID:           types.StringValue(tagRule.ID.String()),
+		Name:         types.StringValue(tagRule.Name),
+		ObjectType:   types.StringValue(string(tagObjectType)),
+		TagKey:       types.StringNull(),
+		TagValue:     types.StringNull(),
+		TagAllValues: types.BoolNull(),
+		Tag:          tags,
+
+		// An empty set when the tag rule applies to all cloud accounts, as in the
+		// SDKv2 data source (seen in TestAccTagRuleDataSource_FrameworkMigration).
+		CloudAccountIDs: []string{},
 	}
 	//lint:ignore SA1019 using deprecated field for backward compatibility
 	if tagRule.Tag.Key != "" {
@@ -273,16 +265,9 @@ func (d *tagRuleDataSource) Read(ctx context.Context, req datasource.ReadRequest
 	// The data source holds the native cloud account IDs from RSC, as the
 	// SDKv2 data source did, and no ID lookup is made.
 	if !tagRule.AllACloudAccounts {
-		cloudAccountIDs := make([]attr.Value, 0, len(tagRule.CloudAccounts))
 		for _, cloudAccount := range tagRule.CloudAccounts {
-			cloudAccountIDs = append(cloudAccountIDs, types.StringValue(cloudAccount.ID.String()))
+			state.CloudAccountIDs = append(state.CloudAccountIDs, cloudAccount.ID.String())
 		}
-		cloudAccountSet, diags := types.SetValue(types.StringType, cloudAccountIDs)
-		res.Diagnostics.Append(diags...)
-		if res.Diagnostics.HasError() {
-			return
-		}
-		state.CloudAccountIDs = cloudAccountSet
 	}
 
 	res.Diagnostics.Append(res.State.Set(ctx, &state)...)
