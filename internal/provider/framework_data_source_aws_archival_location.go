@@ -22,6 +22,8 @@ package provider
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"strings"
 
 	"github.com/google/uuid"
@@ -33,12 +35,17 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-log/tflog"
 	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/archival"
+	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/graphql"
 	gqlarchival "github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/graphql/archival"
 )
 
 const dataSourceAWSArchivalLocationDescription = `
 The ´rubrik_aws_archival_location´ data source is used to access information about an
 AWS archival location. An archival location is looked up using either the ID or the name.
+
+-> **Note:** Only customer hosted archival locations are found. Use the
+   ´rubrik_aws_rcv_archival_location´ data source to look up a Rubrik Cloud Vault
+   (RCV) archival location.
 `
 
 var _ datasource.DataSource = &awsArchivalLocationDataSource{}
@@ -199,13 +206,32 @@ func (d *awsArchivalLocationDataSource) Read(ctx context.Context, req datasource
 		}
 		targetMapping, err = archival.Wrap(polarisClient).AWSTargetMappingByID(ctx, id)
 		if err != nil {
-			res.Diagnostics.AddError("failed to read AWS archival location by ID", err.Error())
+			// RCV archival locations are only found by the RCV data
+			// source, point to it when the ID belongs to one.
+			detail := err.Error()
+			if errors.Is(err, graphql.ErrNotFound) {
+				if _, err := archival.Wrap(polarisClient).RCVAWSTargetMappingByID(ctx, id); err == nil {
+					detail += fmt.Sprintf(". %q is an RCV archival location, use the "+
+						"rubrik_aws_rcv_archival_location data source to look it up.", id)
+				}
+			}
+			res.Diagnostics.AddError("failed to read AWS archival location by ID", detail)
 			return
 		}
 	} else {
-		targetMapping, err = archival.Wrap(polarisClient).AWSTargetMappingByName(ctx, config.Name.ValueString())
+		name := config.Name.ValueString()
+		targetMapping, err = archival.Wrap(polarisClient).AWSTargetMappingByName(ctx, name)
 		if err != nil {
-			res.Diagnostics.AddError("failed to read AWS archival location by name", err.Error())
+			// RCV archival locations are only found by the RCV data
+			// source, point to it when the name belongs to one.
+			detail := err.Error()
+			if errors.Is(err, graphql.ErrNotFound) {
+				if _, err := archival.Wrap(polarisClient).RCVAWSTargetMappingByName(ctx, name); err == nil {
+					detail += fmt.Sprintf(". %q is an RCV archival location, use the "+
+						"rubrik_aws_rcv_archival_location data source to look it up.", name)
+				}
+			}
+			res.Diagnostics.AddError("failed to read AWS archival location by name", detail)
 			return
 		}
 	}

@@ -4,6 +4,19 @@ page_title: "Changelog"
 
 # Changelog
 
+## v1.13.1
+* New data source added for `rubrik_aws_rcv_archival_location` which looks up an RCV AWS archival location by ID or
+  name. Also available as `polaris_aws_rcv_archival_location`. [[docs](../data-sources/aws_rcv_archival_location.md)]
+* New data source added for `rubrik_azure_rcv_archival_location` which looks up an RCV Azure archival location by ID or
+  name. Also available as `polaris_azure_rcv_archival_location`.
+  [[docs](../data-sources/azure_rcv_archival_location.md)]
+* New data source added for `rubrik_gcp_rcv_archival_location` which looks up an RCV GCP archival location by ID or
+  name. Also available as `polaris_gcp_rcv_archival_location`. [[docs](../data-sources/gcp_rcv_archival_location.md)]
+* Improve the error reported by the `rubrik_aws_archival_location`, `rubrik_azure_archival_location` and
+  `rubrik_gcp_archival_location` data sources when they are used to look up an RCV archival location. Since v1.12.0
+  they only find customer hosted archival locations, and the error now names the RCV data source to use instead.
+  [See the upgrade guide](upgrade_guide_v1.13.1.md#the-archival-location-data-sources-only-find-customer-hosted-archival-locations).
+
 ## v1.13.0
 * **Breaking Change:** The `manifest` field of `rubrik_azure_exocompute_cluster_attachment` is now sensitive. Mark any output that exposes it with `sensitive = true`. [See the upgrade guide](upgrade_guide_v1.13.0.md#the-manifest-field-of-the-rubrik_azure_exocompute_cluster_attachment-resource-is-sensitive).
 * **Breaking Change:** Some previously empty strings and maps are now null in the Azure archival location, Azure and GCP Exocompute, data center Azure subscription, GCP archival location, and GCP project resources. Update expressions that assume these values are never null. [See the affected fields in the upgrade guide](upgrade_guide_v1.13.0.md#significant-changes).
