@@ -15,6 +15,7 @@ page_title: "Changelog"
 * Improve the error reported by the `rubrik_aws_archival_location`, `rubrik_azure_archival_location` and
   `rubrik_gcp_archival_location` data sources when they are used to look up an RCV archival location. Since v1.12.0
   they only find customer hosted archival locations, and the error now names the RCV data source to use instead.
+  [See the upgrade guide](upgrade_guide_v1.13.1.md#the-archival-location-data-sources-only-find-customer-hosted-archival-locations).
 
 ## v1.13.0
 * **Breaking Change:** The `manifest` field of `rubrik_azure_exocompute_cluster_attachment` is now sensitive. Mark any output that exposes it with `sensitive = true`. [See the upgrade guide](upgrade_guide_v1.13.0.md#the-manifest-field-of-the-rubrik_azure_exocompute_cluster_attachment-resource-is-sensitive).
