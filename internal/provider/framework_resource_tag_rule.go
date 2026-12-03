@@ -29,6 +29,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/hashicorp/terraform-plugin-framework-validators/boolvalidator"
+	"github.com/hashicorp/terraform-plugin-framework-validators/setvalidator"
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
@@ -148,11 +149,9 @@ func (r *tagRuleResource) Schema(ctx context.Context, _ resource.SchemaRequest, 
 			},
 			keyObjectType: schema.StringAttribute{
 				Required: true,
-				Description: "Object type to which the tag rule will be applied. Possible values are " +
-					"`AWS_EBS_VOLUME`, `AWS_EC2_INSTANCE`, `AWS_RDS_INSTANCE`, `AWS_S3_BUCKET`, " +
-					"`AWS_DYNAMODB_TABLE`, `AZURE_MANAGED_DISK`, `AZURE_SQL_DATABASE_DB`, `AZURE_SQL_DATABASE_SERVER`, " +
-					"`AZURE_SQL_MANAGED_INSTANCE_SERVER`, `AZURE_STORAGE_ACCOUNT` and `AZURE_VIRTUAL_MACHINE`. " +
+				Description: fmt.Sprintf("Object type to which the tag rule will be applied. %s. "+
 					"Changing this forces a new resource to be created.",
+					possibleValues(gqlsla.AllCloudNativeTagObjectTypes())),
 				PlanModifiers: []planmodifier.String{
 					stringplanmodifier.RequiresReplace(),
 				},
@@ -175,10 +174,18 @@ func (r *tagRuleResource) Schema(ctx context.Context, _ resource.SchemaRequest, 
 			},
 			keyTagValue: schema.StringAttribute{
 				Optional: true,
+				// Computed, so the prior value is kept when the configuration leaves the
+				// attribute out. The SDKv2 resource stored an empty string then, and a
+				// null in the plan would force replacement of an existing tag rule.
+				Computed: true,
 				Description: "Tag value to match. If the tag value is empty, it matches empty values. " +
 					"Changing this forces a new resource to be created. **Deprecated:** Use `tag` instead.",
 				DeprecationMessage: "Use tag instead.",
+				// The attribute is computed, so it is unknown in the plan when another
+				// attribute changes. UseStateForUnknown keeps the state value then, and
+				// RequiresReplace doesn't replace the tag rule for a name change.
 				PlanModifiers: []planmodifier.String{
+					stringplanmodifier.UseStateForUnknown(),
 					stringplanmodifier.RequiresReplace(),
 				},
 				Validators: []validator.String{
@@ -187,10 +194,15 @@ func (r *tagRuleResource) Schema(ctx context.Context, _ resource.SchemaRequest, 
 			},
 			keyTagAllValues: schema.BoolAttribute{
 				Optional: true,
+				// Computed, so the prior value is kept when the configuration leaves the
+				// attribute out. The SDKv2 resource stored false then, and a null in the
+				// plan would force replacement of an existing tag rule.
+				Computed: true,
 				Description: "If true, all tag values are matched. Changing this forces a new resource to be created. " +
 					"**Deprecated:** Use `tag` instead.",
 				DeprecationMessage: "Use tag instead.",
 				PlanModifiers: []planmodifier.Bool{
+					boolplanmodifier.UseStateForUnknown(),
 					boolplanmodifier.RequiresReplace(),
 				},
 				Validators: []validator.Bool{
@@ -202,6 +214,9 @@ func (r *tagRuleResource) Schema(ctx context.Context, _ resource.SchemaRequest, 
 				Optional:    true,
 				Description: "The RSC cloud account IDs (UUID) to which the tag rule should be applied. If empty, " +
 					"the tag rule will be applied to all RSC cloud accounts.",
+				Validators: []validator.Set{
+					setvalidator.ValueStringsAre(isUUID()),
+				},
 			},
 		},
 		Blocks: map[string]schema.Block{
@@ -391,24 +406,19 @@ func (r *tagRuleResource) Create(ctx context.Context, req resource.CreateRequest
 		return
 	}
 
-	// Set the ID in the state and the identity before reading the tag rule back,
-	// so a failed read does not orphan the resource. The plan holds no unknown
-	// values besides the ID, since match_all has a default.
+	// The plan holds no unknown values besides the ID, and tag_value and
+	// tag_all_values when the configuration leaves them out, since match_all has
+	// a default. They are null in the state then, so there is nothing to read
+	// back and the plan is the state.
 	plan.ID = types.StringValue(tagRuleID.String())
+	if plan.TagValue.IsUnknown() {
+		plan.TagValue = types.StringNull()
+	}
+	if plan.TagAllValues.IsUnknown() {
+		plan.TagAllValues = types.BoolNull()
+	}
 	res.Diagnostics.Append(res.State.Set(ctx, &plan)...)
 	res.Diagnostics.Append(res.Identity.Set(ctx, tagRuleIdentityModel{ID: plan.ID})...)
-	if res.Diagnostics.HasError() {
-		return
-	}
-
-	// Read back the created tag rule to populate computed fields. A failed read
-	// back is a warning: the resource was created and the state above is kept.
-	state, err := r.readTagRule(ctx, polarisClient, plan)
-	if err != nil {
-		res.Diagnostics.AddWarning("Failed to read back tag rule after create", err.Error())
-		return
-	}
-	res.Diagnostics.Append(res.State.Set(ctx, &state)...)
 }
 
 func (r *tagRuleResource) Read(ctx context.Context, req resource.ReadRequest, res *resource.ReadResponse) {
@@ -487,20 +497,15 @@ func (r *tagRuleResource) Update(ctx context.Context, req resource.UpdateRequest
 		return
 	}
 
-	// Read back the updated tag rule to populate computed fields. A failed read
-	// back is a warning, the resource was updated.
+	// The plan holds no unknown values besides the ID, so there is nothing to
+	// read back and the plan is the state.
 	plan.ID = state.ID
-	newState, err := r.readTagRule(ctx, polarisClient, plan)
-	if err != nil {
-		res.Diagnostics.AddWarning("Failed to read back tag rule after update", err.Error())
-		newState = plan
-	}
-	res.Diagnostics.Append(res.State.Set(ctx, &newState)...)
+	res.Diagnostics.Append(res.State.Set(ctx, &plan)...)
 	if res.Diagnostics.HasError() {
 		return
 	}
 
-	res.Diagnostics.Append(res.Identity.Set(ctx, tagRuleIdentityModel{ID: newState.ID})...)
+	res.Diagnostics.Append(res.Identity.Set(ctx, tagRuleIdentityModel{ID: plan.ID})...)
 }
 
 func (r *tagRuleResource) Delete(ctx context.Context, req resource.DeleteRequest, res *resource.DeleteResponse) {
@@ -563,50 +568,10 @@ func (r *tagRuleResource) readTagRule(ctx context.Context, polarisClient *polari
 		//lint:ignore SA1019 using deprecated field for backward compatibility
 		if tagRule.Tag.Key != "" {
 			//lint:ignore SA1019 using deprecated field for backward compatibility
-			state.TagKey = types.StringValue(tagRule.Tag.Key)
-			//lint:ignore SA1019 using deprecated field for backward compatibility
-			state.TagValue = types.StringValue(tagRule.Tag.Value)
-			//lint:ignore SA1019 using deprecated field for backward compatibility
-			state.TagAllValues = types.BoolValue(tagRule.Tag.AllValues)
+			state.TagKey, state.TagValue, state.TagAllValues = tagRuleLegacyFields(state, tagRule.Tag.Key, tagRule.Tag.Value, tagRule.Tag.AllValues)
 		}
 	} else {
-		// Sort by key and by values within each tag for deterministic state
-		// output regardless of the order RSC returns them in.
-		pairs := slices.Clone(tagRule.TagConditions.TagPairs)
-		elems := make([]attr.Value, 0, len(pairs))
-		slices.SortFunc(pairs, func(a, b gqlsla.TagPair) int {
-			return cmp.Compare(a.Key, b.Key)
-		})
-
-		// The values of a tag in the state are needed to tell a null values
-		// list from an empty one, see tagRuleTagValues.
-		priorValues := map[string]types.List{}
-		if !state.Tag.IsNull() && !state.Tag.IsUnknown() {
-			var priorTags []tagRuleTagModel
-			if diags := state.Tag.ElementsAs(ctx, &priorTags, false); !diags.HasError() {
-				for _, priorTag := range priorTags {
-					priorValues[priorTag.Key.ValueString()] = priorTag.Values
-				}
-			}
-		}
-
-		for _, pair := range pairs {
-			valueList, diags := tagRuleTagValues(pair.Values, priorValues[pair.Key])
-			if diags.HasError() {
-				return state, diagsToError(diags)
-			}
-
-			obj, diags := types.ObjectValue(tagRuleTagAttrTypes(), map[string]attr.Value{
-				keyKey:         types.StringValue(pair.Key),
-				keyValues:      valueList,
-				keyTagMatchAll: types.BoolValue(pair.MatchAllTagValues),
-			})
-			if diags.HasError() {
-				return state, diagsToError(diags)
-			}
-			elems = append(elems, obj)
-		}
-		tagList, diags := types.ListValue(types.ObjectType{AttrTypes: tagRuleTagAttrTypes()}, elems)
+		tagList, diags := tagRuleTagList(ctx, tagRule.TagConditions.TagPairs, state.Tag)
 		if diags.HasError() {
 			return state, diagsToError(diags)
 		}
@@ -640,22 +605,113 @@ func (r *tagRuleResource) readTagRule(ctx context.Context, polarisClient *polari
 	return state, nil
 }
 
-// tagRuleTagValues returns the values of a tag as a list, sorted so the state
-// is the same regardless of the order RSC returns them in. The values attribute
-// is optional, and SDKv2 treated a null list and an empty list as equal, which
-// the Framework does not. When RSC returns no values, the result is therefore
-// an empty list only if the prior list was an empty list, and null otherwise,
-// so the state matches whichever of the two the configuration used.
+// tagRuleLegacyFields returns the deprecated tag_key, tag_value and
+// tag_all_values attributes for the tag condition RSC returned. RSC doesn't
+// tell an unset tag_value or tag_all_values from one set to its zero value, and
+// a null in the plan which becomes a zero value in the state fails the apply
+// ("was null, but now cty.False", seen in TestAccTagRuleResource_Deprecated).
+// A zero value is therefore returned as null when the prior state is null.
+func tagRuleLegacyFields(prior tagRuleModel, key, value string, allValues bool) (types.String, types.String, types.Bool) {
+	tagValue := types.StringValue(value)
+	if value == "" && prior.TagValue.IsNull() {
+		tagValue = types.StringNull()
+	}
+	tagAllValues := types.BoolValue(allValues)
+	if !allValues && prior.TagAllValues.IsNull() {
+		tagAllValues = types.BoolNull()
+	}
+
+	return types.StringValue(key), tagValue, tagAllValues
+}
+
+// tagRuleTagList returns the tag block for the tag pairs RSC returned. The list
+// is ordered, so the tags and the values of a tag keep the order of the prior
+// state when it holds the same elements, since a different order is a diff and
+// the tag block forces replacement. Without a prior state, as on import, they
+// are sorted.
+func tagRuleTagList(ctx context.Context, pairs []gqlsla.TagPair, prior types.List) (types.List, diag.Diagnostics) {
+	objType := types.ObjectType{AttrTypes: tagRuleTagAttrTypes()}
+
+	var priorTags []tagRuleTagModel
+	if !prior.IsNull() && !prior.IsUnknown() {
+		if diags := prior.ElementsAs(ctx, &priorTags, false); diags.HasError() {
+			return types.ListNull(objType), diags
+		}
+	}
+	priorKeys := make([]string, 0, len(priorTags))
+	priorValues := make(map[string]types.List, len(priorTags))
+	for _, priorTag := range priorTags {
+		priorKeys = append(priorKeys, priorTag.Key.ValueString())
+		priorValues[priorTag.Key.ValueString()] = priorTag.Values
+	}
+
+	keys := make([]string, 0, len(pairs))
+	for _, pair := range pairs {
+		keys = append(keys, pair.Key)
+	}
+	rank := map[string]int{}
+	for i, key := range tagRuleOrderLike(priorKeys, keys) {
+		if _, ok := rank[key]; !ok {
+			rank[key] = i
+		}
+	}
+	pairs = slices.Clone(pairs)
+	slices.SortStableFunc(pairs, func(a, b gqlsla.TagPair) int {
+		return cmp.Compare(rank[a.Key], rank[b.Key])
+	})
+
+	elems := make([]attr.Value, 0, len(pairs))
+	for _, pair := range pairs {
+		valueList, diags := tagRuleTagValues(pair.Values, priorValues[pair.Key])
+		if diags.HasError() {
+			return types.ListNull(objType), diags
+		}
+
+		obj, diags := types.ObjectValue(tagRuleTagAttrTypes(), map[string]attr.Value{
+			keyKey:         types.StringValue(pair.Key),
+			keyValues:      valueList,
+			keyTagMatchAll: types.BoolValue(pair.MatchAllTagValues),
+		})
+		if diags.HasError() {
+			return types.ListNull(objType), diags
+		}
+		elems = append(elems, obj)
+	}
+
+	return types.ListValue(objType, elems)
+}
+
+// tagRuleOrderLike returns current in the order of prior when both hold the same
+// elements, and sorted otherwise.
+func tagRuleOrderLike(prior, current []string) []string {
+	sorted := slices.Sorted(slices.Values(current))
+	if len(prior) != len(current) || !slices.Equal(slices.Sorted(slices.Values(prior)), sorted) {
+		return sorted
+	}
+
+	return slices.Clone(prior)
+}
+
+// tagRuleTagValues returns the values of a tag as a list, in the order of the
+// prior list when it holds the same values, see tagRuleOrderLike. The values
+// attribute is optional, and SDKv2 treated a null list and an empty list as
+// equal, which the Framework does not. When RSC returns no values, the result
+// is therefore an empty list only if the prior list was an empty list, and null
+// otherwise, so the state matches whichever of the two the configuration used.
 func tagRuleTagValues(values []string, prior types.List) (types.List, diag.Diagnostics) {
 	if len(values) == 0 && (prior.IsNull() || prior.IsUnknown()) {
 		return types.ListNull(types.StringType), nil
 	}
 
-	values = slices.Clone(values)
-	slices.Sort(values)
+	var priorValues []string
+	for _, elem := range prior.Elements() {
+		if value, ok := elem.(types.String); ok {
+			priorValues = append(priorValues, value.ValueString())
+		}
+	}
 
 	elems := make([]attr.Value, 0, len(values))
-	for _, value := range values {
+	for _, value := range tagRuleOrderLike(priorValues, values) {
 		elems = append(elems, types.StringValue(value))
 	}
 	return types.ListValue(types.StringType, elems)

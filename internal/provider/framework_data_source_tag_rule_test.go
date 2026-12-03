@@ -171,8 +171,84 @@ func TestAccTagRuleDataSource(t *testing.T) {
 					"rubrik_tag_rule.rule", tfjsonpath.New(keyID), compare.ValuesSame()),
 				statecheck.ExpectKnownValue("data.rubrik_tag_rule.by_id", tfjsonpath.New(keyTagKey),
 					knownvalue.StringExact("Environment")),
+				statecheck.ExpectKnownValue("data.rubrik_tag_rule.by_id", tfjsonpath.New(keyTagValue),
+					knownvalue.StringExact("Production")),
+				statecheck.ExpectKnownValue("data.rubrik_tag_rule.by_id", tfjsonpath.New(keyTagAllValues),
+					knownvalue.Bool(false)),
 				statecheck.ExpectKnownValue("data.rubrik_tag_rule.by_id", tfjsonpath.New(keyTag),
-					knownvalue.ListSizeExact(1)),
+					knownvalue.ListExact([]knownvalue.Check{
+						knownvalue.ObjectExact(map[string]knownvalue.Check{
+							keyKey:         knownvalue.StringExact("Environment"),
+							keyValues:      knownvalue.ListExact([]knownvalue.Check{knownvalue.StringExact("Production")}),
+							keyTagMatchAll: knownvalue.Bool(false),
+						}),
+					})),
+				statecheck.CompareValuePairs("data.rubrik_tag_rule.by_id", tfjsonpath.New(keyTag),
+					"data.rubrik_tag_rule.by_name", tfjsonpath.New(keyTag), compare.ValuesSame()),
+				statecheck.ExpectKnownValue("data.rubrik_tag_rule.by_id", tfjsonpath.New(keyCloudAccountIDs),
+					knownvalue.SetSizeExact(0)),
+			},
+		}},
+	})
+}
+
+// TestAccTagRuleDataSource_FrameworkMigration verifies that the migrated tag_rule
+// data source is backwards compatible with the SDKv2 data source of the last
+// release. The tag rule is created with the Framework resource, and the SDKv2
+// and Framework data sources must return identical values for every attribute.
+func TestAccTagRuleDataSource_FrameworkMigration(t *testing.T) {
+	resource.Test(t, resource.TestCase{
+		ExternalProviders: map[string]resource.ExternalProvider{
+			"rubrik-sdkv2": {
+				Source:            "rubrikinc/rubrik",
+				VersionConstraint: "1.12.0",
+			},
+		},
+		ProtoV6ProviderFactories: protoV6ProviderFactories,
+		CheckDestroy:             tagRuleCheckDestroy(t),
+		Steps: []resource.TestStep{{
+			// Verify that the SDKv2 and Framework data sources return
+			// identical values for every attribute.
+			Config: `
+				provider "rubrik-sdkv2" {}
+
+				resource "rubrik_tag_rule" "rule" {
+					name        = "Terraform Test Tag Rule DS Migration"
+					object_type = "AWS_EC2_INSTANCE"
+
+					tag {
+						key    = "Environment"
+						values = ["Production"]
+					}
+				}
+
+				data "rubrik_tag_rule" "old" {
+					provider = rubrik-sdkv2
+
+					id = rubrik_tag_rule.rule.id
+				}
+
+				data "rubrik_tag_rule" "new" {
+					id = rubrik_tag_rule.rule.id
+				}
+			`,
+			ConfigStateChecks: []statecheck.StateCheck{
+				statecheck.CompareValuePairs("data.rubrik_tag_rule.old", tfjsonpath.New(keyID),
+					"data.rubrik_tag_rule.new", tfjsonpath.New(keyID), compare.ValuesSame()),
+				statecheck.CompareValuePairs("data.rubrik_tag_rule.old", tfjsonpath.New(keyName),
+					"data.rubrik_tag_rule.new", tfjsonpath.New(keyName), compare.ValuesSame()),
+				statecheck.CompareValuePairs("data.rubrik_tag_rule.old", tfjsonpath.New(keyObjectType),
+					"data.rubrik_tag_rule.new", tfjsonpath.New(keyObjectType), compare.ValuesSame()),
+				statecheck.CompareValuePairs("data.rubrik_tag_rule.old", tfjsonpath.New(keyTag),
+					"data.rubrik_tag_rule.new", tfjsonpath.New(keyTag), compare.ValuesSame()),
+				statecheck.CompareValuePairs("data.rubrik_tag_rule.old", tfjsonpath.New(keyTagKey),
+					"data.rubrik_tag_rule.new", tfjsonpath.New(keyTagKey), compare.ValuesSame()),
+				statecheck.CompareValuePairs("data.rubrik_tag_rule.old", tfjsonpath.New(keyTagValue),
+					"data.rubrik_tag_rule.new", tfjsonpath.New(keyTagValue), compare.ValuesSame()),
+				statecheck.CompareValuePairs("data.rubrik_tag_rule.old", tfjsonpath.New(keyTagAllValues),
+					"data.rubrik_tag_rule.new", tfjsonpath.New(keyTagAllValues), compare.ValuesSame()),
+				statecheck.CompareValuePairs("data.rubrik_tag_rule.old", tfjsonpath.New(keyCloudAccountIDs),
+					"data.rubrik_tag_rule.new", tfjsonpath.New(keyCloudAccountIDs), compare.ValuesSame()),
 			},
 		}},
 	})
