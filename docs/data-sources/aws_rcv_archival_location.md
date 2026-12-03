@@ -11,6 +11,9 @@ description: |-
   -> Note: Only RCV archival locations are found. Use the
   rubrik_aws_archival_location data source to look up a customer hosted AWS
   archival location.
+  -> Note: Reading an archival location encrypted with a key from a key
+  manager requires the VIEW_KMS_KEY_VAULT permission, in addition to
+  VIEW_STORAGE_SETTINGS.
 ---
 
 # rubrik_aws_rcv_archival_location (Data Source)
@@ -25,6 +28,10 @@ and the storage container are owned by Rubrik.
 -> **Note:** Only RCV archival locations are found. Use the
    `rubrik_aws_archival_location` data source to look up a customer hosted AWS
    archival location.
+
+-> **Note:** Reading an archival location encrypted with a key from a key
+   manager requires the `VIEW_KMS_KEY_VAULT` permission, in addition to
+   `VIEW_STORAGE_SETTINGS`.
 
 ## Example Usage
 

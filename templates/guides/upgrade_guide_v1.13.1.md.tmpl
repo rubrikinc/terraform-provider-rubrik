@@ -203,3 +203,12 @@ data "rubrik_aws_rcv_archival_location" "location" {
 The `id` and `name` attributes are the same in both data sources. The other attributes differ, the RCV data sources
 return attributes such as `region`, `tier` and `encryption_type` instead of the customer hosted attributes such as
 `bucket_prefix` and `storage_class`.
+
+The RCV data sources don't support the deprecated `archival_location_id` field of the `rubrik_aws_archival_location`
+and `rubrik_azure_archival_location` data sources. If your configuration looks up the archival location with
+`archival_location_id`, use `id` instead, and replace any references to the `archival_location_id` attribute with
+`id`.
+
+Reading an RCV archival location encrypted with a key from a key manager requires the `VIEW_KMS_KEY_VAULT` permission,
+in addition to `VIEW_STORAGE_SETTINGS`. If the RCV data source reports a missing `VIEW_KMS_KEY_VAULT` permission, add
+that permission to the RSC role of the service account used by the provider.

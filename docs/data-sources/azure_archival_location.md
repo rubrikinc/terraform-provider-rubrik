@@ -9,6 +9,9 @@ description: |-
   -> Note: Only customer hosted archival locations are found. Use the
   rubrik_azure_rcv_archival_location data source to look up a Rubrik Cloud
   Vault (RCV) archival location.
+  -> Note: Reading an archival location encrypted with a key from a key
+  manager requires the VIEW_KMS_KEY_VAULT permission, in addition to
+  VIEW_STORAGE_SETTINGS.
 ---
 
 # rubrik_azure_archival_location (Data Source)
@@ -20,6 +23,10 @@ the ID or the name.
 -> **Note:** Only customer hosted archival locations are found. Use the
    `rubrik_azure_rcv_archival_location` data source to look up a Rubrik Cloud
    Vault (RCV) archival location.
+
+-> **Note:** Reading an archival location encrypted with a key from a key
+   manager requires the `VIEW_KMS_KEY_VAULT` permission, in addition to
+   `VIEW_STORAGE_SETTINGS`.
 
 ## Example Usage
 
