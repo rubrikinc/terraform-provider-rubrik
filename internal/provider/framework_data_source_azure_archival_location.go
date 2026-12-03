@@ -23,6 +23,7 @@ package provider
 import (
 	"context"
 	"errors"
+	"fmt"
 
 	"github.com/google/uuid"
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
@@ -41,6 +42,10 @@ const dataSourceAzureArchivalLocationDescription = `
 The ´rubrik_azure_archival_location´ data source is used to access information
 about an Azure archival location. An archival location is looked up using either
 the ID or the name.
+
+-> **Note:** Only customer hosted archival locations are found. Use the
+   ´rubrik_azure_rcv_archival_location´ data source to look up a Rubrik Cloud
+   Vault (RCV) archival location.
 `
 
 var _ datasource.DataSource = &azureArchivalLocationDataSource{}
@@ -252,13 +257,32 @@ func (d *azureArchivalLocationDataSource) Read(ctx context.Context, req datasour
 		}
 		targetMapping, err = archival.Wrap(polarisClient).AzureTargetMappingByID(ctx, id)
 		if err != nil {
-			res.Diagnostics.AddError("Failed to read Azure archival location", err.Error())
+			// RCV archival locations are only found by the RCV data
+			// source, point to it when the ID belongs to one.
+			detail := err.Error()
+			if errors.Is(err, graphql.ErrNotFound) {
+				if _, err := archival.Wrap(polarisClient).RCVAzureTargetMappingByID(ctx, id); err == nil {
+					detail += fmt.Sprintf(". %q is an RCV archival location, use the "+
+						"rubrik_azure_rcv_archival_location data source to look it up.", id)
+				}
+			}
+			res.Diagnostics.AddError("Failed to read Azure archival location", detail)
 			return
 		}
 	} else {
-		targetMapping, err = archival.Wrap(polarisClient).AzureTargetMappingByName(ctx, config.Name.ValueString())
+		name := config.Name.ValueString()
+		targetMapping, err = archival.Wrap(polarisClient).AzureTargetMappingByName(ctx, name)
 		if err != nil {
-			res.Diagnostics.AddError("Failed to read Azure archival location", err.Error())
+			// RCV archival locations are only found by the RCV data
+			// source, point to it when the name belongs to one.
+			detail := err.Error()
+			if errors.Is(err, graphql.ErrNotFound) {
+				if _, err := archival.Wrap(polarisClient).RCVAzureTargetMappingByName(ctx, name); err == nil {
+					detail += fmt.Sprintf(". %q is an RCV archival location, use the "+
+						"rubrik_azure_rcv_archival_location data source to look it up.", name)
+				}
+			}
+			res.Diagnostics.AddError("Failed to read Azure archival location", detail)
 			return
 		}
 	}
