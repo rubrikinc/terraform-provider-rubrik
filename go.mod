@@ -15,7 +15,7 @@ require (
 	github.com/hashicorp/terraform-plugin-mux v0.22.0
 	github.com/hashicorp/terraform-plugin-sdk/v2 v2.38.1
 	github.com/hashicorp/terraform-plugin-testing v1.14.0
-	github.com/rubrikinc/rubrik-polaris-sdk-for-go v1.13.1-0.20261203161415-dfbb1ad12573
+	github.com/rubrikinc/rubrik-polaris-sdk-for-go v1.13.1-0.20261204082557-7e5b77f2e1cb
 )
 
 require (
