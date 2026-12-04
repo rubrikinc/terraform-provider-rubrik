@@ -25,11 +25,21 @@ description: |-
   -> Note: Each operation must appear in exactly one permission block.
   Splitting the same operation across multiple permission blocks is not
   supported.
-  -> Note: Granting the VIEW_CLUSTER operation requires also granting
-  VIEW_CLUSTER_REFERENCE. RSC automatically grants VIEW_CLUSTER_REFERENCE
-  whenever VIEW_CLUSTER is granted, so specifying VIEW_CLUSTER alone results
-  in perpetual configuration drift. VIEW_CLUSTER_REFERENCE may be granted on
-  its own.
+  -> Note: RSC adds operations to a role when some operations are granted. A
+  configuration without the added operations results in perpetual
+  configuration drift, so add them to the configuration. VIEW_CLUSTER adds
+  VIEW_CLUSTER_REFERENCE. VIEW_ACCESS adds VIEW_USER, VIEW_ROLE,
+  VIEW_SERVICE_ACCOUNT and VIEW_SECURITY_POLICY. MANAGE_ACCESS adds
+  MANAGE_USER, MANAGE_ROLE, MANAGE_SERVICE_ACCOUNT,
+  MANAGE_SECURITY_POLICY, ASSIGN_ROLE, MANAGE_CREDENTIALS,
+  MANAGE_SERVICE_ACCOUNT_CREDENTIALS, MANAGE_AUTH_DOMAIN and
+  MANAGE_LOCKOUT.
+  -> Note: On RSC accounts with stricter permission validation enabled, RSC
+  also adds the operations an operation requires, for example
+  VIEW_DATA_CLASS_GLOBAL when EXPORT_DATA_CLASS_GLOBAL is granted. Which
+  operations are added depends on the operation and the objects it's granted
+  on. To see which operations RSC added, apply the role and read it back with
+  the rubrik_role data source.
   -> Note: The permission and hierarchy blocks are shown as Optional in
   the schema below for technical reasons, but at least one permission block
   must be specified, and each permission must contain at least one
@@ -72,11 +82,22 @@ permission {
    Splitting the same operation across multiple `permission` blocks is not
    supported.
 
--> **Note:** Granting the `VIEW_CLUSTER` operation requires also granting
-   `VIEW_CLUSTER_REFERENCE`. RSC automatically grants `VIEW_CLUSTER_REFERENCE`
-   whenever `VIEW_CLUSTER` is granted, so specifying `VIEW_CLUSTER` alone results
-   in perpetual configuration drift. `VIEW_CLUSTER_REFERENCE` may be granted on
-   its own.
+-> **Note:** RSC adds operations to a role when some operations are granted. A
+   configuration without the added operations results in perpetual
+   configuration drift, so add them to the configuration. `VIEW_CLUSTER` adds
+   `VIEW_CLUSTER_REFERENCE`. `VIEW_ACCESS` adds `VIEW_USER`, `VIEW_ROLE`,
+   `VIEW_SERVICE_ACCOUNT` and `VIEW_SECURITY_POLICY`. `MANAGE_ACCESS` adds
+   `MANAGE_USER`, `MANAGE_ROLE`, `MANAGE_SERVICE_ACCOUNT`,
+   `MANAGE_SECURITY_POLICY`, `ASSIGN_ROLE`, `MANAGE_CREDENTIALS`,
+   `MANAGE_SERVICE_ACCOUNT_CREDENTIALS`, `MANAGE_AUTH_DOMAIN` and
+   `MANAGE_LOCKOUT`.
+
+-> **Note:** On RSC accounts with stricter permission validation enabled, RSC
+   also adds the operations an operation requires, for example
+   `VIEW_DATA_CLASS_GLOBAL` when `EXPORT_DATA_CLASS_GLOBAL` is granted. Which
+   operations are added depends on the operation and the objects it's granted
+   on. To see which operations RSC added, apply the role and read it back with
+   the `rubrik_role` data source.
 
 -> **Note:** The `permission` and `hierarchy` blocks are shown as Optional in
    the schema below for technical reasons, but at least one `permission` block
