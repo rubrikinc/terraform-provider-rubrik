@@ -56,9 +56,9 @@ jobs:
         uses: actions/setup-go@v6.3.0
         with:
           go-version-file: "go.mod"
-      # TF_ACC is not set, so acceptance tests are skipped.
+      # TF_ACC is not set, so acceptance tests are skipped. Vet runs in lint.
       - name: Run tests
-        run: go test -count=1 -timeout=30m ./...
+        run: go test -vet=off -count=1 -timeout=30m ./...
 
   build:
     runs-on: ubuntu-latest
@@ -76,9 +76,12 @@ jobs:
         uses: goreleaser/goreleaser-action@v7.0.0
         with:
           version: v2.14.3
-          # --single-target is only supported by `goreleaser build`, which
-          # compiles for the runner's platform and skips archives/SBOM/signing.
-          args: ${{ (github.event_name == 'pull_request' || inputs.single_target) && 'build --clean --snapshot --single-target' || 'release --clean --snapshot --skip=sign,publish,sbom' }}
+          # `build --single-target` compiles only for the runner. Skip the
+          # global before hooks in both modes: lint already runs tidy and vet.
+          args: >-
+            ${{ (github.event_name == 'pull_request' || inputs.single_target)
+            && 'build --clean --snapshot --single-target --skip=before'
+            || 'release --clean --snapshot --skip=before,sign,publish,sbom' }}
       - name: Upload release artifacts
         uses: actions/upload-artifact@v7.0.0
         with:
