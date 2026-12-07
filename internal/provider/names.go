@@ -409,7 +409,6 @@ const (
 	keyPolarisCDMBootstrapCCESAzure                 = "polaris_cdm_bootstrap_cces_azure"
 	keyPolarisCDMRegistration                       = "polaris_cdm_registration"
 	keyPolarisDataCenterArchivalLocationAmazonS3    = "polaris_data_center_archival_location_amazon_s3"
-	keyPolarisDataCenterAWSAccount                  = "polaris_data_center_aws_account"
 	keyPolarisGCPArchivalLocation                   = "polaris_gcp_archival_location"
 	keyPolarisGCPProject                            = "polaris_gcp_project"
 	keyPolarisRefresh                               = "polaris_refresh"

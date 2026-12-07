@@ -18,6 +18,9 @@ page_title: "Changelog"
   [[AWS docs](../resources/aws_cloud_cluster.md)] [[Azure docs](../resources/azure_cloud_cluster.md)]
 * Add import by ID or resource identity for `rubrik_gcp_cloud_cluster`. The provider reads the original RSC create record.
   [[docs](../resources/gcp_cloud_cluster.md)]
+* Migrate `rubrik_data_center_aws_account` to the Terraform Plugin Framework. The resource supports import by
+  identity and moving state from `polaris_data_center_aws_account` with a `moved` block.
+  [[docs](../resources/data_center_aws_account.md)]
 * Add newer cloud cluster instance types: `M7I_2XLARGE`, `M7I_4XLARGE`, `R7I_4XLARGE`, `M7A_2XLARGE`,
   `M7A_4XLARGE`, and `R7A_4XLARGE` for AWS; `STANDARD_D8S_V6`, `STANDARD_D16S_V6`, `STANDARD_E16S_V6`,
   `STANDARD_D8AS_V6`, `STANDARD_D16AS_V6`, and `STANDARD_E16AS_V6` for Azure. Availability depends on the CDM version.
