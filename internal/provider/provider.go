@@ -86,7 +86,6 @@ func Provider() *schema.Provider {
 			keyPolarisCDMBootstrapCCESAWS:                resourceCDMBootstrapCCESAWS(),
 			keyPolarisCDMBootstrapCCESAzure:              resourceCDMBootstrapCCESAzure(),
 			keyPolarisCDMRegistration:                    resourceCDMRegistration(),
-			keyPolarisDataCenterAWSAccount:               resourceDataCenterAWSAccount(),
 			keyPolarisDataCenterArchivalLocationAmazonS3: resourceDataCenterArchivalLocationAmazonS3(),
 			keyPolarisRefresh:                            resourceRefresh(),
 			keyPolarisSLADomain:                          resourceSLADomain(),
