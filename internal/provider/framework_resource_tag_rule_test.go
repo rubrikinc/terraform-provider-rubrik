@@ -172,38 +172,63 @@ func TestAccTagRuleResource(t *testing.T) {
 func TestAccTagRuleResource_MultiTag(t *testing.T) {
 	skipUnlessFeatureEnabled(t, core.FeatureFlagMultipleKeyValuePairsInTagRules)
 
+	const conf = `
+		resource "rubrik_tag_rule" "rule" {
+			name        = "Terraform Test Tag Rule Multi"
+			object_type = "AWS_EC2_INSTANCE"
+
+			tag {
+				key       = "Owner"
+				match_all = true
+			}
+
+			tag {
+				key    = "Environment"
+				values = ["Production", "Staging"]
+			}
+		}
+	`
+
 	resource.Test(t, resource.TestCase{
 		ProtoV6ProviderFactories: protoV6ProviderFactories,
 		CheckDestroy:             tagRuleCheckDestroy(t),
 		Steps: []resource.TestStep{{
-			// Verify that a tag rule with multiple tag blocks is created, and
-			// that the state is sorted by key.
-			Config: `
-				resource "rubrik_tag_rule" "rule" {
-					name        = "Terraform Test Tag Rule Multi"
-					object_type = "AWS_EC2_INSTANCE"
-
-					tag {
-						key       = "Owner"
-						match_all = true
-					}
-
-					tag {
-						key    = "Environment"
-						values = ["Production", "Staging"]
-					}
-				}
-			`,
+			// Verify that a tag rule with several tag blocks is created, and that
+			// the tags keep the order of the configuration, which is not the
+			// sorted order. The test framework fails the step if the plan after
+			// the apply and the refresh is not empty.
+			Config: conf,
 			ConfigPlanChecks: resource.ConfigPlanChecks{
 				PreApply: []plancheck.PlanCheck{
 					plancheck.ExpectResourceAction("rubrik_tag_rule.rule", plancheck.ResourceActionCreate),
 				},
 			},
+			ConfigStateChecks: []statecheck.StateCheck{
+				statecheck.ExpectKnownValue("rubrik_tag_rule.rule", tfjsonpath.New(keyTag),
+					knownvalue.ListExact([]knownvalue.Check{
+						knownvalue.ObjectExact(map[string]knownvalue.Check{
+							keyKey:         knownvalue.StringExact("Owner"),
+							keyValues:      knownvalue.Null(),
+							keyTagMatchAll: knownvalue.Bool(true),
+						}),
+						knownvalue.ObjectExact(map[string]knownvalue.Check{
+							keyKey: knownvalue.StringExact("Environment"),
+							keyValues: knownvalue.ListExact([]knownvalue.Check{
+								knownvalue.StringExact("Production"),
+								knownvalue.StringExact("Staging"),
+							}),
+							keyTagMatchAll: knownvalue.Bool(false),
+						}),
+					})),
+			},
 		}, {
-			// The configuration lists the tags in a different order than the
-			// sorted state, so the re-plan being empty shows that the order is
-			// not a difference. This mirrors the SDKv2 behaviour, which sorted
-			// the tags on read.
+			// Verify that reading the tag rule again gives no diff.
+			Config:   conf,
+			PlanOnly: true,
+		}, {
+			// The tag block is a list, and a change to it forces replacement, so
+			// the same tags in another order replace the tag rule. A set block
+			// would make the order irrelevant, see the review of the pull request.
 			Config: `
 				resource "rubrik_tag_rule" "rule" {
 					name        = "Terraform Test Tag Rule Multi"
@@ -222,7 +247,7 @@ func TestAccTagRuleResource_MultiTag(t *testing.T) {
 			`,
 			ConfigPlanChecks: resource.ConfigPlanChecks{
 				PreApply: []plancheck.PlanCheck{
-					plancheck.ExpectEmptyPlan(),
+					plancheck.ExpectResourceAction("rubrik_tag_rule.rule", plancheck.ResourceActionDestroyBeforeCreate),
 				},
 			},
 		}},
