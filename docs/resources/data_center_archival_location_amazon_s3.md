@@ -3,18 +3,20 @@
 page_title: "rubrik_data_center_archival_location_amazon_s3 Resource - terraform-provider-rubrik"
 subcategory: ""
 description: |-
-  The rubrik_data_center_archival_location_amazon_s3 resource create a data
+  The rubrik_data_center_archival_location_amazon_s3 resource creates a data
   center archival location with the Amazon S3 storage type.
   ~> Before configuring the immutability settings, see
   KB article https://support.rubrik.com/s/article/000005468 or the Rubrik
   User Guide documentation to determine the proper immutability lock period.
   -> More information about AWS Immutable Storage and time-based retention locks
   can be found in the Amazon AWS documentation.
+  -> RSC does not return RSA keys, encryption passwords, or proxy passwords on
+  import. Supply those values separately if they are used by the location.
 ---
 
 # rubrik_data_center_archival_location_amazon_s3 (Resource)
 
-The `rubrik_data_center_archival_location_amazon_s3` resource create a data
+The `rubrik_data_center_archival_location_amazon_s3` resource creates a data
 center archival location with the Amazon S3 storage type.
 
 ~> Before configuring the immutability settings, see
@@ -23,6 +25,9 @@ center archival location with the Amazon S3 storage type.
 
 -> More information about AWS Immutable Storage and time-based retention locks
    can be found in the Amazon AWS documentation.
+
+-> RSC does not return RSA keys, encryption passwords, or proxy passwords on
+   import. Supply those values separately if they are used by the location.
 
 ## Example Usage
 
@@ -48,18 +53,18 @@ resource "rubrik_data_center_archival_location_amazon_s3" "archival_location" {
 
 - `bucket_name` (String) AWS bucket name.
 - `cloud_account_id` (String) RSC data center cloud account ID (UUID).
-- `cluster_id` (String) Rubrik cluster ID (UUID).
+- `cluster_id` (String) Rubrik cluster ID (UUID). Changing this forces a new resource to be created.
 - `name` (String) Data center archival location name.
 - `region` (String) AWS region.
 
 ### Optional
 
-- `archival_proxy_settings` (Block List, Max: 1) Archival proxy settings will be used to route the archival data and requests. (see [below for nested schema](#nestedblock--archival_proxy_settings))
-- `cloud_compute_settings` (Block List, Max: 1) Cloud compute settings will be used to launch a temporary instance in the AWS account. (see [below for nested schema](#nestedblock--cloud_compute_settings))
-- `compute_proxy_settings` (Block List, Max: 1) Compute proxy settings will be used to make API calls for instantiating virtual machines. (see [below for nested schema](#nestedblock--compute_proxy_settings))
+- `archival_proxy_settings` (Block List) Archival proxy settings will be used to route the archival data and requests. (see [below for nested schema](#nestedblock--archival_proxy_settings))
+- `cloud_compute_settings` (Block List) Cloud compute settings will be used to launch a temporary instance in the AWS account. (see [below for nested schema](#nestedblock--cloud_compute_settings))
+- `compute_proxy_settings` (Block List) Compute proxy settings will be used to make API calls for instantiating virtual machines. (see [below for nested schema](#nestedblock--compute_proxy_settings))
 - `encryption_password` (String, Sensitive) Encryption password. Password encryption is available only for immutable archival locations.
-- `endpoint_settings` (Block List, Max: 1) Endpoint settings will be used to specify dedicated VPC endpoints when archiving to AWS S3 to leverage the AWS PrivateLink feature. The default region-based endpoint will be used if no endpoint is specified. (see [below for nested schema](#nestedblock--endpoint_settings))
-- `immutability_settings` (Block List, Max: 1) Enables immutable storage with a time-based retention lock using the AWS immutability feature for your archival location. Once enabled, you cannot delete the snapshots in this archival location before the specified immutability lock period expires. Requires an encryption password policy. (see [below for nested schema](#nestedblock--immutability_settings))
+- `endpoint_settings` (Block List) Endpoint settings will be used to specify dedicated VPC endpoints when archiving to AWS S3 to leverage the AWS PrivateLink feature. The default region-based endpoint will be used if no endpoint is specified. (see [below for nested schema](#nestedblock--endpoint_settings))
+- `immutability_settings` (Block List) Enables immutable storage with a time-based retention lock using the AWS immutability feature for your archival location. Once enabled, you cannot delete the snapshots in this archival location before the specified immutability lock period expires. Requires an encryption password policy. (see [below for nested schema](#nestedblock--immutability_settings))
 - `kms_master_key` (String) AWS KMS master key ID. Cannot be used with immutable archival locations.
 - `retrieval_tier` (String) AWS bucket retrieval tier. Determines the speed and cost of retrieving data from the Glacier and Glacier Flexible Retrieval storage classes. Possible values are `BULK_TIER`, `EXPEDITED_TIER` and `STANDARD_TIER`. Default value is `STANDARD_TIER`.
 - `rsa_key` (String, Sensitive) PEM encoded private RSA key. Cannot be used with immutable archival locations.
@@ -128,3 +133,40 @@ Optional:
 Required:
 
 - `lock_period` (Number) Immutability lock period (days).
+
+## Import
+
+Import is supported using the following syntax:
+
+In Terraform v1.12.0 and later, the [`import` block](https://developer.hashicorp.com/terraform/language/import) can be used with the `identity` attribute, for example:
+
+```terraform
+import {
+  to = rubrik_data_center_archival_location_amazon_s3.archival_location
+  identity = {
+    id = "06bc7db1-93b0-4b43-ad54-c0189f4dd93d"
+  }
+}
+```
+
+<!-- schema generated by tfplugindocs -->
+### Identity Schema
+
+#### Required
+
+- `id` (String) Data center archival location ID (UUID).
+
+In Terraform v1.5.0 and later, the [`import` block](https://developer.hashicorp.com/terraform/language/import) can be used with the `id` attribute, for example:
+
+```terraform
+import {
+  to = rubrik_data_center_archival_location_amazon_s3.archival_location
+  id = "06bc7db1-93b0-4b43-ad54-c0189f4dd93d"
+}
+```
+
+The [`terraform import` command](https://developer.hashicorp.com/terraform/cli/commands/import) can be used, for example:
+
+```shell
+terraform import rubrik_data_center_archival_location_amazon_s3.archival_location 06bc7db1-93b0-4b43-ad54-c0189f4dd93d
+```

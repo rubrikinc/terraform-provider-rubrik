@@ -167,6 +167,8 @@ func (p *FrameworkProvider) Resources(ctx context.Context) []func() resource.Res
 		newClusterSettingsResource,
 		newCustomRoleResource,
 		newPolarisCustomRoleResource,
+		newDataCenterArchivalLocationAmazonS3Resource,
+		newPolarisDataCenterArchivalLocationAmazonS3Resource,
 		newDataCenterAzureSubscriptionResource,
 		newPolarisDataCenterAzureSubscriptionResource,
 		newDataSecurityPolicyResource,
