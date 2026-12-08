@@ -4,6 +4,11 @@ page_title: "Changelog"
 
 # Changelog
 
+## v1.14.0
+* Migrate the `rubrik_tag_rule` resource and data source to the Terraform Plugin Framework. The resource now
+  supports import by identity, and state can be moved from `polaris_tag_rule` with a moved block.
+  [[docs](../resources/tag_rule.md)]
+
 ## v1.13.1
 * New data source added for `rubrik_aws_rcv_archival_location` which looks up an RCV AWS archival location by ID or
   name. Also available as `polaris_aws_rcv_archival_location`. [[docs](../data-sources/aws_rcv_archival_location.md)]
