@@ -370,7 +370,7 @@ const testAWSCloudApplicationRegion = "us-east-2"
 var testAWSCloudApplicationExternalProviders = map[string]resource.ExternalProvider{
 	"aws": {
 		Source:            "hashicorp/aws",
-		VersionConstraint: ">=6.0.0",
+		VersionConstraint: "6.74.0",
 	},
 }
 

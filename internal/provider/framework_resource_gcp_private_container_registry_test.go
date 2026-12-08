@@ -151,7 +151,7 @@ func TestAccGcpPrivateContainerRegistryResource(t *testing.T) {
 		// The ownership token is created by an ephemeral resource of the Google
 		// provider, which is downloaded when the test runs.
 		ExternalProviders: map[string]resource.ExternalProvider{
-			"google": {Source: "hashicorp/google"},
+			"google": {Source: "hashicorp/google", VersionConstraint: "8.12.0"},
 		},
 		TerraformVersionChecks: []tfversion.TerraformVersionCheck{
 			// The service account ownership token is a write-only attribute,
