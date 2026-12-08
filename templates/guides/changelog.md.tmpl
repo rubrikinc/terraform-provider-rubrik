@@ -4,6 +4,13 @@ page_title: "Changelog"
 
 # Changelog
 
+## v1.14.0
+* Migrate the `rubrik_sla_domain_assignment` resource to the Terraform Plugin Framework. The `sla_domain_id`,
+  `existing_snapshot_retention` and `apply_changes_to_non_policy_snapshots` rules are now reported when the
+  configuration is planned, and not when it is applied. State can be moved from `polaris_sla_domain_assignment` with a
+  moved block. The resource has no resource identity, so it can only be imported using the import ID.
+  [[docs](../resources/sla_domain_assignment.md)]
+
 ## v1.13.1
 * New data source added for `rubrik_aws_rcv_archival_location` which looks up an RCV AWS archival location by ID or
   name. Also available as `polaris_aws_rcv_archival_location`. [[docs](../data-sources/aws_rcv_archival_location.md)]
