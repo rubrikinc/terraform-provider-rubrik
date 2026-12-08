@@ -4,6 +4,12 @@ page_title: "Changelog"
 
 # Changelog
 
+## v1.14.0
+* Migrate `rubrik_data_center_archival_location_amazon_s3` to the Terraform Plugin Framework. The resource now supports
+  import by UUID or identity and moving state from its Polaris alias. [[docs](../resources/data_center_archival_location_amazon_s3.md)]
+* Fix `rubrik_data_center_archival_location_amazon_s3` to use the configured compute proxy and endpoints.
+  [See the upgrade guide](upgrade_guide_v1.14.0.md#corrected-s3-compute-proxy-and-endpoint-settings).
+
 ## v1.13.1
 * New data source added for `rubrik_aws_rcv_archival_location` which looks up an RCV AWS archival location by ID or
   name. Also available as `polaris_aws_rcv_archival_location`. [[docs](../data-sources/aws_rcv_archival_location.md)]

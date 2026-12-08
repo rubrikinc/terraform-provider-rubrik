@@ -39,6 +39,7 @@ import (
 	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/exocompute"
 	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/gcp"
 	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/graphql"
+	gqlarchival "github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/graphql/archival"
 	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/graphql/core"
 	gqltags "github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/graphql/tags"
 	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/kms"
@@ -637,6 +638,36 @@ func azureSubscriptionCheckDestroy(t *testing.T) func(*terraform.State) error {
 			}
 		}
 
+		return nil
+	}
+}
+
+// dataCenterArchivalLocationAmazonS3CheckDestroy verifies that all test S3
+// archival locations have reached deletion or are no longer listed.
+func dataCenterArchivalLocationAmazonS3CheckDestroy(t *testing.T) func(*terraform.State) error {
+	t.Helper()
+	api := archival.Wrap(testClient(t))
+
+	return func(s *terraform.State) error {
+		for _, rs := range s.RootModule().Resources {
+			if rs.Type != "rubrik_data_center_archival_location_amazon_s3" && rs.Type != "polaris_data_center_archival_location_amazon_s3" {
+				continue
+			}
+			id, err := uuid.Parse(rs.Primary.ID)
+			if err != nil {
+				return err
+			}
+			target, err := api.AWSTargetByID(t.Context(), id)
+			if errors.Is(err, graphql.ErrNotFound) {
+				continue
+			}
+			if err != nil {
+				return err
+			}
+			if target.Status != gqlarchival.TargetDeleted {
+				return fmt.Errorf("data center S3 archival location %s still exists with status %q", id, target.Status)
+			}
+		}
 		return nil
 	}
 }
