@@ -641,6 +641,36 @@ func azureSubscriptionCheckDestroy(t *testing.T) func(*terraform.State) error {
 	}
 }
 
+// dataCenterAWSAccountCheckDestroy verifies that all data_center_aws_account
+// resources have been deleted.
+func dataCenterAWSAccountCheckDestroy(t *testing.T) func(*terraform.State) error {
+	t.Helper()
+	api := archival.Wrap(testClient(t))
+
+	return func(s *terraform.State) error {
+		for _, rs := range s.RootModule().Resources {
+			if rs.Type != "polaris_data_center_aws_account" && rs.Type != "rubrik_data_center_aws_account" {
+				continue
+			}
+
+			id, err := uuid.Parse(rs.Primary.ID)
+			if err != nil {
+				return err
+			}
+
+			_, err = api.AWSCloudAccountByID(t.Context(), id)
+			if err == nil {
+				return fmt.Errorf("data center AWS account %s still exists", id)
+			}
+			if !errors.Is(err, graphql.ErrNotFound) {
+				return err
+			}
+		}
+
+		return nil
+	}
+}
+
 // dataCenterAzureSubscriptionCheckDestroy verifies that all
 // data_center_azure_subscription resources have been deleted.
 func dataCenterAzureSubscriptionCheckDestroy(t *testing.T) func(*terraform.State) error {

@@ -4,6 +4,11 @@ page_title: "Changelog"
 
 # Changelog
 
+## v1.14.0
+* Migrate `rubrik_data_center_aws_account` to the Terraform Plugin Framework. The resource supports import by
+  identity and moving state from `polaris_data_center_aws_account` with a `moved` block.
+  [[docs](../resources/data_center_aws_account.md)]
+
 ## v1.13.1
 * New data source added for `rubrik_aws_rcv_archival_location` which looks up an RCV AWS archival location by ID or
   name. Also available as `polaris_aws_rcv_archival_location`. [[docs](../data-sources/aws_rcv_archival_location.md)]
