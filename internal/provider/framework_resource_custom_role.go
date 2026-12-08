@@ -39,6 +39,7 @@ import (
 	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/access"
 	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/graphql"
 	gqlaccess "github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/graphql/access"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/shared"
 )
 
 const resourceCustomRoleDescription = `
@@ -110,7 +111,7 @@ var (
 )
 
 type customRoleResource struct {
-	client *client
+	client *shared.Client
 	prefix string
 }
 
@@ -126,84 +127,84 @@ type customRoleIdentityModel struct {
 }
 
 func newCustomRoleResource() resource.Resource {
-	return &customRoleResource{prefix: keyRubrik}
+	return &customRoleResource{prefix: shared.KeyRubrik}
 }
 
 func newPolarisCustomRoleResource() resource.Resource {
-	return &customRoleResource{prefix: keyPolaris}
+	return &customRoleResource{prefix: shared.KeyPolaris}
 }
 
 func (r *customRoleResource) Metadata(ctx context.Context, req resource.MetadataRequest, res *resource.MetadataResponse) {
 	tflog.Trace(ctx, "customRoleResource.Metadata")
 
-	res.TypeName = r.prefix + "_" + keyCustomRole
+	res.TypeName = r.prefix + "_" + shared.KeyCustomRole
 }
 
 func (r *customRoleResource) Schema(ctx context.Context, _ resource.SchemaRequest, res *resource.SchemaResponse) {
 	tflog.Trace(ctx, "customRoleResource.Schema")
 
 	res.Schema = schema.Schema{
-		Description: description(resourceCustomRoleDescription),
+		Description: shared.Description(resourceCustomRoleDescription),
 		Attributes: map[string]schema.Attribute{
-			keyID: schema.StringAttribute{
+			shared.KeyID: schema.StringAttribute{
 				Computed:    true,
 				Description: "Role ID (UUID).",
 				PlanModifiers: []planmodifier.String{
 					stringplanmodifier.UseStateForUnknown(),
 				},
 			},
-			keyName: schema.StringAttribute{
+			shared.KeyName: schema.StringAttribute{
 				Required:    true,
 				Description: "Role name.",
 				Validators: []validator.String{
-					isNotWhiteSpace(),
+					shared.IsNotWhiteSpace(),
 				},
 			},
-			keyDescription: schema.StringAttribute{
+			shared.KeyDescription: schema.StringAttribute{
 				Optional:    true,
 				Description: "Role description.",
 				Validators: []validator.String{
-					isNotWhiteSpace(),
+					shared.IsNotWhiteSpace(),
 				},
 			},
 		},
 		Blocks: map[string]schema.Block{
-			keyPermission: schema.SetNestedBlock{
+			shared.KeyPermission: schema.SetNestedBlock{
 				Description: "Role permission. At least one `permission` block must be specified.",
 				Validators: []validator.Set{
 					setvalidator.SizeAtLeast(1),
 				},
 				NestedObject: schema.NestedBlockObject{
 					Attributes: map[string]schema.Attribute{
-						keyOperation: schema.StringAttribute{
+						shared.KeyOperation: schema.StringAttribute{
 							Required:    true,
 							Description: "Operation to allow on object IDs under the snappable hierarchy.",
 							Validators: []validator.String{
-								isNotWhiteSpace(),
+								shared.IsNotWhiteSpace(),
 							},
 						},
 					},
 					Blocks: map[string]schema.Block{
-						keyHierarchy: schema.SetNestedBlock{
+						shared.KeyHierarchy: schema.SetNestedBlock{
 							Description: "Snappable hierarchy. At least one `hierarchy` block must be specified per `permission`.",
 							Validators: []validator.Set{
 								setvalidator.SizeAtLeast(1),
 							},
 							NestedObject: schema.NestedBlockObject{
 								Attributes: map[string]schema.Attribute{
-									keySnappableType: schema.StringAttribute{
+									shared.KeySnappableType: schema.StringAttribute{
 										Required:    true,
 										Description: "Snappable/workload type.",
 										Validators: []validator.String{
-											isNotWhiteSpace(),
+											shared.IsNotWhiteSpace(),
 										},
 									},
-									keyObjectIDs: schema.SetAttribute{
+									shared.KeyObjectIDs: schema.SetAttribute{
 										ElementType: types.StringType,
 										Required:    true,
 										Description: "Object/workload identifiers.",
 										Validators: []validator.Set{
-											setvalidator.ValueStringsAre(isNotWhiteSpace()),
+											setvalidator.ValueStringsAre(shared.IsNotWhiteSpace()),
 										},
 									},
 								},
@@ -215,7 +216,7 @@ func (r *customRoleResource) Schema(ctx context.Context, _ resource.SchemaReques
 		},
 	}
 
-	if r.prefix == keyPolaris {
+	if r.prefix == shared.KeyPolaris {
 		res.Schema.DeprecationMessage = "use `rubrik_custom_role` instead."
 	}
 }
@@ -266,7 +267,7 @@ func validateCustomRoleConfig(ctx context.Context, config customRoleModel) diag.
 	// VIEW_CLUSTER_REFERENCE drifts. VIEW_CLUSTER_REFERENCE on its own is a valid,
 	// narrower permission and is allowed.
 	if hasViewCluster && !hasViewClusterReference {
-		diags.AddAttributeError(path.Root(keyPermission),
+		diags.AddAttributeError(path.Root(shared.KeyPermission),
 			"VIEW_CLUSTER requires VIEW_CLUSTER_REFERENCE",
 			"RSC automatically grants the VIEW_CLUSTER_REFERENCE permission whenever VIEW_CLUSTER is "+
 				"granted. Add a VIEW_CLUSTER_REFERENCE permission to keep Terraform state consistent "+
@@ -282,7 +283,7 @@ func (r *customRoleResource) IdentitySchema(ctx context.Context, _ resource.Iden
 
 	res.IdentitySchema = identityschema.Schema{
 		Attributes: map[string]identityschema.Attribute{
-			keyID: identityschema.StringAttribute{
+			shared.KeyID: identityschema.StringAttribute{
 				RequiredForImport: true,
 				Description:       "Role ID (UUID).",
 			},
@@ -296,7 +297,7 @@ func (r *customRoleResource) Configure(ctx context.Context, req resource.Configu
 	if req.ProviderData == nil {
 		return
 	}
-	r.client = req.ProviderData.(*client)
+	r.client = req.ProviderData.(*shared.Client)
 }
 
 func (r *customRoleResource) Create(ctx context.Context, req resource.CreateRequest, res *resource.CreateResponse) {
@@ -308,7 +309,7 @@ func (r *customRoleResource) Create(ctx context.Context, req resource.CreateRequ
 		return
 	}
 
-	polarisClient, err := r.client.polaris()
+	polarisClient, err := r.client.Polaris()
 	if err != nil {
 		res.Diagnostics.AddError("RSC client error", err.Error())
 		return
@@ -345,7 +346,7 @@ func (r *customRoleResource) Read(ctx context.Context, req resource.ReadRequest,
 		return
 	}
 
-	polarisClient, err := r.client.polaris()
+	polarisClient, err := r.client.Polaris()
 	if err != nil {
 		res.Diagnostics.AddError("RSC client error", err.Error())
 		return
@@ -401,7 +402,7 @@ func (r *customRoleResource) Update(ctx context.Context, req resource.UpdateRequ
 		return
 	}
 
-	polarisClient, err := r.client.polaris()
+	polarisClient, err := r.client.Polaris()
 	if err != nil {
 		res.Diagnostics.AddError("RSC client error", err.Error())
 		return
@@ -443,7 +444,7 @@ func (r *customRoleResource) Delete(ctx context.Context, req resource.DeleteRequ
 		return
 	}
 
-	polarisClient, err := r.client.polaris()
+	polarisClient, err := r.client.Polaris()
 	if err != nil {
 		res.Diagnostics.AddError("RSC client error", err.Error())
 		return
@@ -468,5 +469,5 @@ func (r *customRoleResource) Delete(ctx context.Context, req resource.DeleteRequ
 func (r *customRoleResource) ImportState(ctx context.Context, req resource.ImportStateRequest, res *resource.ImportStateResponse) {
 	tflog.Trace(ctx, "customRoleResource.ImportState")
 
-	resource.ImportStatePassthroughWithIdentity(ctx, path.Root(keyID), path.Root(keyID), req, res)
+	resource.ImportStatePassthroughWithIdentity(ctx, path.Root(shared.KeyID), path.Root(shared.KeyID), req, res)
 }

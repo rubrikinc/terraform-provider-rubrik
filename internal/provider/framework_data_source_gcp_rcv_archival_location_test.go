@@ -30,6 +30,8 @@ import (
 	"github.com/hashicorp/terraform-plugin-testing/knownvalue"
 	"github.com/hashicorp/terraform-plugin-testing/statecheck"
 	"github.com/hashicorp/terraform-plugin-testing/tfjsonpath"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/acctest"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/shared"
 )
 
 // TestAccGCPRCVArchivalLocationDataSource creates an RCV GCP archival location
@@ -37,9 +39,9 @@ import (
 // the customer hosted rubrik_gcp_archival_location data source doesn't find
 // the location, and that its error points to the RCV data source.
 func TestAccGCPRCVArchivalLocationDataSource(t *testing.T) {
-	skipUnlessGCPRCVDefined(t)
+	acctest.SkipUnlessGCPRCVDefined(t)
 
-	name := testUniqueName(t)
+	name := acctest.UniqueName(t)
 
 	const conf = `
 		variable "name" {
@@ -58,12 +60,12 @@ func TestAccGCPRCVArchivalLocationDataSource(t *testing.T) {
 
 	vars := config.Variables{
 		"name":   config.StringVariable(name),
-		"region": config.StringVariable(testGCPRCVRegion(t)),
+		"region": config.StringVariable(acctest.GCPRCVRegion(t)),
 	}
 
 	resource.Test(t, resource.TestCase{
 		ProtoV6ProviderFactories: protoV6ProviderFactories,
-		CheckDestroy:             gcpRCVArchivalLocationCheckDestroy(t),
+		CheckDestroy:             acctest.GCPRCVArchivalLocationCheckDestroy(t),
 		Steps: []resource.TestStep{{
 			// Verify that the data source can look up the archival location
 			// by ID and by name.
@@ -80,59 +82,59 @@ func TestAccGCPRCVArchivalLocationDataSource(t *testing.T) {
 			ConfigStateChecks: []statecheck.StateCheck{
 				// By ID.
 				statecheck.CompareValuePairs(
-					"rubrik_gcp_rcv_archival_location.location", tfjsonpath.New(keyID),
-					"data.rubrik_gcp_rcv_archival_location.by_id", tfjsonpath.New(keyID),
+					"rubrik_gcp_rcv_archival_location.location", tfjsonpath.New(shared.KeyID),
+					"data.rubrik_gcp_rcv_archival_location.by_id", tfjsonpath.New(shared.KeyID),
 					compare.ValuesSame()),
-				statecheck.ExpectKnownValue("data.rubrik_gcp_rcv_archival_location.by_id", tfjsonpath.New(keyName),
+				statecheck.ExpectKnownValue("data.rubrik_gcp_rcv_archival_location.by_id", tfjsonpath.New(shared.KeyName),
 					knownvalue.StringExact(name)),
-				statecheck.ExpectKnownValue("data.rubrik_gcp_rcv_archival_location.by_id", tfjsonpath.New(keyRegion),
-					knownvalue.StringExact(testGCPRCVRegion(t))),
-				statecheck.ExpectKnownValue("data.rubrik_gcp_rcv_archival_location.by_id", tfjsonpath.New(keyTier),
+				statecheck.ExpectKnownValue("data.rubrik_gcp_rcv_archival_location.by_id", tfjsonpath.New(shared.KeyRegion),
+					knownvalue.StringExact(acctest.GCPRCVRegion(t))),
+				statecheck.ExpectKnownValue("data.rubrik_gcp_rcv_archival_location.by_id", tfjsonpath.New(shared.KeyTier),
 					knownvalue.StringExact("BACKUP")),
 				statecheck.ExpectKnownValue("data.rubrik_gcp_rcv_archival_location.by_id",
-					tfjsonpath.New(keyLocationTemplate), knownvalue.StringExact("SPECIFIC_REGION")),
-				statecheck.ExpectKnownValue("data.rubrik_gcp_rcv_archival_location.by_id", tfjsonpath.New(keyKMSKey),
+					tfjsonpath.New(shared.KeyLocationTemplate), knownvalue.StringExact("SPECIFIC_REGION")),
+				statecheck.ExpectKnownValue("data.rubrik_gcp_rcv_archival_location.by_id", tfjsonpath.New(shared.KeyKMSKey),
 					knownvalue.ListSizeExact(0)),
 				statecheck.CompareValuePairs(
-					"rubrik_gcp_rcv_archival_location.location", tfjsonpath.New(keyConnectionStatus),
-					"data.rubrik_gcp_rcv_archival_location.by_id", tfjsonpath.New(keyConnectionStatus),
+					"rubrik_gcp_rcv_archival_location.location", tfjsonpath.New(shared.KeyConnectionStatus),
+					"data.rubrik_gcp_rcv_archival_location.by_id", tfjsonpath.New(shared.KeyConnectionStatus),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"rubrik_gcp_rcv_archival_location.location", tfjsonpath.New(keyEncryptionType),
-					"data.rubrik_gcp_rcv_archival_location.by_id", tfjsonpath.New(keyEncryptionType),
+					"rubrik_gcp_rcv_archival_location.location", tfjsonpath.New(shared.KeyEncryptionType),
+					"data.rubrik_gcp_rcv_archival_location.by_id", tfjsonpath.New(shared.KeyEncryptionType),
 					compare.ValuesSame()),
 				// By name.
 				statecheck.CompareValuePairs(
-					"data.rubrik_gcp_rcv_archival_location.by_id", tfjsonpath.New(keyID),
-					"data.rubrik_gcp_rcv_archival_location.by_name", tfjsonpath.New(keyID),
+					"data.rubrik_gcp_rcv_archival_location.by_id", tfjsonpath.New(shared.KeyID),
+					"data.rubrik_gcp_rcv_archival_location.by_name", tfjsonpath.New(shared.KeyID),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.rubrik_gcp_rcv_archival_location.by_id", tfjsonpath.New(keyName),
-					"data.rubrik_gcp_rcv_archival_location.by_name", tfjsonpath.New(keyName),
+					"data.rubrik_gcp_rcv_archival_location.by_id", tfjsonpath.New(shared.KeyName),
+					"data.rubrik_gcp_rcv_archival_location.by_name", tfjsonpath.New(shared.KeyName),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.rubrik_gcp_rcv_archival_location.by_id", tfjsonpath.New(keyRegion),
-					"data.rubrik_gcp_rcv_archival_location.by_name", tfjsonpath.New(keyRegion),
+					"data.rubrik_gcp_rcv_archival_location.by_id", tfjsonpath.New(shared.KeyRegion),
+					"data.rubrik_gcp_rcv_archival_location.by_name", tfjsonpath.New(shared.KeyRegion),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.rubrik_gcp_rcv_archival_location.by_id", tfjsonpath.New(keyTier),
-					"data.rubrik_gcp_rcv_archival_location.by_name", tfjsonpath.New(keyTier),
+					"data.rubrik_gcp_rcv_archival_location.by_id", tfjsonpath.New(shared.KeyTier),
+					"data.rubrik_gcp_rcv_archival_location.by_name", tfjsonpath.New(shared.KeyTier),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.rubrik_gcp_rcv_archival_location.by_id", tfjsonpath.New(keyConnectionStatus),
-					"data.rubrik_gcp_rcv_archival_location.by_name", tfjsonpath.New(keyConnectionStatus),
+					"data.rubrik_gcp_rcv_archival_location.by_id", tfjsonpath.New(shared.KeyConnectionStatus),
+					"data.rubrik_gcp_rcv_archival_location.by_name", tfjsonpath.New(shared.KeyConnectionStatus),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.rubrik_gcp_rcv_archival_location.by_id", tfjsonpath.New(keyLocationTemplate),
-					"data.rubrik_gcp_rcv_archival_location.by_name", tfjsonpath.New(keyLocationTemplate),
+					"data.rubrik_gcp_rcv_archival_location.by_id", tfjsonpath.New(shared.KeyLocationTemplate),
+					"data.rubrik_gcp_rcv_archival_location.by_name", tfjsonpath.New(shared.KeyLocationTemplate),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.rubrik_gcp_rcv_archival_location.by_id", tfjsonpath.New(keyEncryptionType),
-					"data.rubrik_gcp_rcv_archival_location.by_name", tfjsonpath.New(keyEncryptionType),
+					"data.rubrik_gcp_rcv_archival_location.by_id", tfjsonpath.New(shared.KeyEncryptionType),
+					"data.rubrik_gcp_rcv_archival_location.by_name", tfjsonpath.New(shared.KeyEncryptionType),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.rubrik_gcp_rcv_archival_location.by_id", tfjsonpath.New(keyKMSKey),
-					"data.rubrik_gcp_rcv_archival_location.by_name", tfjsonpath.New(keyKMSKey),
+					"data.rubrik_gcp_rcv_archival_location.by_id", tfjsonpath.New(shared.KeyKMSKey),
+					"data.rubrik_gcp_rcv_archival_location.by_name", tfjsonpath.New(shared.KeyKMSKey),
 					compare.ValuesSame()),
 			},
 		}, {
@@ -147,11 +149,11 @@ func TestAccGCPRCVArchivalLocationDataSource(t *testing.T) {
 			ConfigVariables: vars,
 			ConfigStateChecks: []statecheck.StateCheck{
 				statecheck.CompareValuePairs(
-					"rubrik_gcp_rcv_archival_location.location", tfjsonpath.New(keyID),
-					"data.rubrik_gcp_rcv_archival_location.by_upper_name", tfjsonpath.New(keyID),
+					"rubrik_gcp_rcv_archival_location.location", tfjsonpath.New(shared.KeyID),
+					"data.rubrik_gcp_rcv_archival_location.by_upper_name", tfjsonpath.New(shared.KeyID),
 					compare.ValuesSame()),
 				statecheck.ExpectKnownValue("data.rubrik_gcp_rcv_archival_location.by_upper_name",
-					tfjsonpath.New(keyName), knownvalue.StringExact(name)),
+					tfjsonpath.New(shared.KeyName), knownvalue.StringExact(name)),
 			},
 		}, {
 			// Verify that the customer hosted data source doesn't find the RCV

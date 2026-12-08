@@ -27,6 +27,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-testing/knownvalue"
 	"github.com/hashicorp/terraform-plugin-testing/statecheck"
 	"github.com/hashicorp/terraform-plugin-testing/tfjsonpath"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/shared"
 )
 
 func TestAccSelfServeRollingUpgradeResource(t *testing.T) {
@@ -41,9 +42,9 @@ func TestAccSelfServeRollingUpgradeResource(t *testing.T) {
 			`,
 			ConfigStateChecks: []statecheck.StateCheck{
 				statecheck.ExpectKnownValue("rubrik_self_serve_rolling_upgrade.account",
-					tfjsonpath.New(keyID), knownvalue.StringExact(selfServeRollingUpgradeID)),
+					tfjsonpath.New(shared.KeyID), knownvalue.StringExact(selfServeRollingUpgradeID)),
 				statecheck.ExpectKnownValue("rubrik_self_serve_rolling_upgrade.account",
-					tfjsonpath.New(keyEnabled), knownvalue.Bool(true)),
+					tfjsonpath.New(shared.KeyEnabled), knownvalue.Bool(true)),
 			},
 		}, {
 			// Toggle off via update.
@@ -54,7 +55,7 @@ func TestAccSelfServeRollingUpgradeResource(t *testing.T) {
 			`,
 			ConfigStateChecks: []statecheck.StateCheck{
 				statecheck.ExpectKnownValue("rubrik_self_serve_rolling_upgrade.account",
-					tfjsonpath.New(keyEnabled), knownvalue.Bool(false)),
+					tfjsonpath.New(shared.KeyEnabled), knownvalue.Bool(false)),
 			},
 		}, {
 			// Import: the import ID is discarded; the singleton ID is set

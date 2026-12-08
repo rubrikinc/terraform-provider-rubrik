@@ -30,6 +30,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-log/tflog"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/shared"
 )
 
 type azureServicePrincipalResourceModelV0 struct {
@@ -58,26 +59,26 @@ func (r *azureServicePrincipalResource) upgradeStateV0() resource.StateUpgrader 
 	return resource.StateUpgrader{
 		PriorSchema: &schema.Schema{
 			Attributes: map[string]schema.Attribute{
-				keyID: schema.StringAttribute{
+				shared.KeyID: schema.StringAttribute{
 					Computed: true,
 				},
-				keyAppID: schema.StringAttribute{
+				shared.KeyAppID: schema.StringAttribute{
 					Optional: true,
 				},
-				keyAppName: schema.StringAttribute{
+				shared.KeyAppName: schema.StringAttribute{
 					Optional: true,
 				},
-				keyAppSecret: schema.StringAttribute{
+				shared.KeyAppSecret: schema.StringAttribute{
 					Optional:  true,
 					Sensitive: true,
 				},
-				keyCredentials: schema.StringAttribute{
+				shared.KeyCredentials: schema.StringAttribute{
 					Optional: true,
 				},
-				keyTenantDomain: schema.StringAttribute{
+				shared.KeyTenantDomain: schema.StringAttribute{
 					Optional: true,
 				},
-				keyTenantID: schema.StringAttribute{
+				shared.KeyTenantID: schema.StringAttribute{
 					Optional: true,
 				},
 			},

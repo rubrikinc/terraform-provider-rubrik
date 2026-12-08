@@ -31,6 +31,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-log/tflog"
 	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/archival"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/shared"
 )
 
 const dataSourceDataCenterArchivalLocationDescription = `
@@ -42,7 +43,7 @@ up using the cluster ID and archival location name.
 var _ datasource.DataSource = &dataCenterArchivalLocationDataSource{}
 
 type dataCenterArchivalLocationDataSource struct {
-	client *client
+	client *shared.Client
 	prefix string
 }
 
@@ -61,71 +62,71 @@ type dataCenterArchivalLocationModel struct {
 }
 
 func newDataCenterArchivalLocationDataSource() datasource.DataSource {
-	return &dataCenterArchivalLocationDataSource{prefix: keyRubrik}
+	return &dataCenterArchivalLocationDataSource{prefix: shared.KeyRubrik}
 }
 
 func newPolarisDataCenterArchivalLocationDataSource() datasource.DataSource {
-	return &dataCenterArchivalLocationDataSource{prefix: keyPolaris}
+	return &dataCenterArchivalLocationDataSource{prefix: shared.KeyPolaris}
 }
 
 func (d *dataCenterArchivalLocationDataSource) Metadata(ctx context.Context, req datasource.MetadataRequest, res *datasource.MetadataResponse) {
 	tflog.Trace(ctx, "dataCenterArchivalLocationDataSource.Metadata")
 
-	res.TypeName = d.prefix + "_" + keyDataCenterArchivalLocation
+	res.TypeName = d.prefix + "_" + shared.KeyDataCenterArchivalLocation
 }
 
 func (d *dataCenterArchivalLocationDataSource) Schema(ctx context.Context, _ datasource.SchemaRequest, res *datasource.SchemaResponse) {
 	tflog.Trace(ctx, "dataCenterArchivalLocationDataSource.Schema")
 
 	res.Schema = schema.Schema{
-		Description: description(dataSourceDataCenterArchivalLocationDescription),
+		Description: shared.Description(dataSourceDataCenterArchivalLocationDescription),
 		Attributes: map[string]schema.Attribute{
-			keyID: schema.StringAttribute{
+			shared.KeyID: schema.StringAttribute{
 				Computed:    true,
 				Description: "Archival location ID (UUID).",
 			},
-			keyClusterID: schema.StringAttribute{
+			shared.KeyClusterID: schema.StringAttribute{
 				Required:    true,
 				Description: "Cluster ID (UUID).",
 				Validators: []validator.String{
-					isUUID(),
+					shared.IsUUID(),
 				},
 			},
-			keyName: schema.StringAttribute{
+			shared.KeyName: schema.StringAttribute{
 				Required:    true,
 				Description: "Name of the archival location.",
 				Validators: []validator.String{
-					isNotWhiteSpace(),
+					shared.IsNotWhiteSpace(),
 				},
 			},
-			keyStatus: schema.StringAttribute{
+			shared.KeyStatus: schema.StringAttribute{
 				Computed:    true,
 				Description: "Status of the archival location.",
 			},
-			keyTargetType: schema.StringAttribute{
+			shared.KeyTargetType: schema.StringAttribute{
 				Computed:    true,
 				Description: "Type of the archival target.",
 			},
-			keyActive: schema.BoolAttribute{
+			shared.KeyActive: schema.BoolAttribute{
 				Computed:    true,
 				Description: "Whether the archival location is active.",
 			},
-			keyClusterName: schema.StringAttribute{
+			shared.KeyClusterName: schema.StringAttribute{
 				Computed:    true,
 				Description: "Name of the cluster.",
 			},
-			keyClusterStatus: schema.StringAttribute{
+			shared.KeyClusterStatus: schema.StringAttribute{
 				Computed:    true,
 				Description: "Status of the cluster.",
 			},
-			keyClusterVersion: schema.StringAttribute{
+			shared.KeyClusterVersion: schema.StringAttribute{
 				Computed:    true,
 				Description: "Version of the cluster.",
 			},
 		},
 	}
 
-	if d.prefix == keyPolaris {
+	if d.prefix == shared.KeyPolaris {
 		res.Schema.DeprecationMessage = "use the `rubrik_data_center_archival_location` data source instead."
 	}
 }
@@ -136,7 +137,7 @@ func (d *dataCenterArchivalLocationDataSource) Configure(ctx context.Context, re
 	if req.ProviderData == nil {
 		return
 	}
-	d.client = req.ProviderData.(*client)
+	d.client = req.ProviderData.(*shared.Client)
 }
 
 func (d *dataCenterArchivalLocationDataSource) Read(ctx context.Context, req datasource.ReadRequest, res *datasource.ReadResponse) {
@@ -148,7 +149,7 @@ func (d *dataCenterArchivalLocationDataSource) Read(ctx context.Context, req dat
 		return
 	}
 
-	polarisClient, err := d.client.polaris()
+	polarisClient, err := d.client.Polaris()
 	if err != nil {
 		res.Diagnostics.AddError("RSC client error", err.Error())
 		return

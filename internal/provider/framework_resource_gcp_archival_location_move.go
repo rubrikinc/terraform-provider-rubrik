@@ -29,6 +29,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-log/tflog"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/shared"
 )
 
 func (r *gcpArchivalLocationResource) MoveState(ctx context.Context) []resource.StateMover {
@@ -48,36 +49,36 @@ func (r *gcpArchivalLocationResource) moveStateV0(ctx context.Context) resource.
 	return resource.StateMover{
 		SourceSchema: &schema.Schema{
 			Attributes: map[string]schema.Attribute{
-				keyID:               schema.StringAttribute{Computed: true},
-				keyCloudAccountID:   schema.StringAttribute{Required: true},
-				keyBucketLabels:     schema.MapAttribute{ElementType: types.StringType, Optional: true},
-				keyBucketPrefix:     schema.StringAttribute{Required: true},
-				keyConnectionStatus: schema.StringAttribute{Computed: true},
-				keyLocationTemplate: schema.StringAttribute{Computed: true},
-				keyName:             schema.StringAttribute{Required: true},
-				keyRegion:           schema.StringAttribute{Optional: true},
-				keyStorageClass:     schema.StringAttribute{Optional: true},
+				shared.KeyID:               schema.StringAttribute{Computed: true},
+				shared.KeyCloudAccountID:   schema.StringAttribute{Required: true},
+				shared.KeyBucketLabels:     schema.MapAttribute{ElementType: types.StringType, Optional: true},
+				shared.KeyBucketPrefix:     schema.StringAttribute{Required: true},
+				shared.KeyConnectionStatus: schema.StringAttribute{Computed: true},
+				shared.KeyLocationTemplate: schema.StringAttribute{Computed: true},
+				shared.KeyName:             schema.StringAttribute{Required: true},
+				shared.KeyRegion:           schema.StringAttribute{Optional: true},
+				shared.KeyStorageClass:     schema.StringAttribute{Optional: true},
 			},
 			Blocks: map[string]schema.Block{
-				keyCustomerManagedKey: schema.SetNestedBlock{
+				shared.KeyCustomerManagedKey: schema.SetNestedBlock{
 					NestedObject: schema.NestedBlockObject{
 						Attributes: map[string]schema.Attribute{
-							keyName:     schema.StringAttribute{Required: true},
-							keyRegion:   schema.StringAttribute{Required: true},
-							keyRingName: schema.StringAttribute{Required: true},
+							shared.KeyName:     schema.StringAttribute{Required: true},
+							shared.KeyRegion:   schema.StringAttribute{Required: true},
+							shared.KeyRingName: schema.StringAttribute{Required: true},
 						},
 					},
 				},
-				keyKMSKey: schema.ListNestedBlock{
+				shared.KeyKMSKey: schema.ListNestedBlock{
 					NestedObject: schema.NestedBlockObject{
 						Attributes: map[string]schema.Attribute{
-							keyKeyManagerID: schema.StringAttribute{Required: true},
-							keyKeyName:      schema.StringAttribute{Required: true},
-							keyKeyVersion:   schema.StringAttribute{Required: true},
+							shared.KeyKeyManagerID: schema.StringAttribute{Required: true},
+							shared.KeyKeyName:      schema.StringAttribute{Required: true},
+							shared.KeyKeyVersion:   schema.StringAttribute{Required: true},
 						},
 					},
 				},
-				keyTimeouts: timeouts.Block(ctx, timeouts.Opts{Update: true}),
+				shared.KeyTimeouts: timeouts.Block(ctx, timeouts.Opts{Update: true}),
 			},
 		},
 		StateMover: func(ctx context.Context, req resource.MoveStateRequest, res *resource.MoveStateResponse) {
@@ -87,7 +88,7 @@ func (r *gcpArchivalLocationResource) moveStateV0(ctx context.Context) resource.
 				!strings.HasSuffix(req.SourceProviderAddress, "rubrikinc/rubrik") {
 				return
 			}
-			if req.SourceTypeName != keyPolaris+"_"+keyGCPArchivalLocation {
+			if req.SourceTypeName != shared.KeyPolaris+"_"+shared.KeyGCPArchivalLocation {
 				return
 			}
 			if req.SourceSchemaVersion != 0 {

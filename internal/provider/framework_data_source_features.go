@@ -32,6 +32,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-log/tflog"
 	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/graphql/core"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/shared"
 )
 
 const dataSourceFeaturesDescription = `
@@ -45,7 +46,7 @@ for an RSC account.
 var _ datasource.DataSource = &featuresDataSource{}
 
 type featuresDataSource struct {
-	client *client
+	client *shared.Client
 	prefix string
 }
 
@@ -57,30 +58,30 @@ type featuresDataSourceModel struct {
 }
 
 func newFeaturesDataSource() datasource.DataSource {
-	return &featuresDataSource{prefix: keyRubrik}
+	return &featuresDataSource{prefix: shared.KeyRubrik}
 }
 
 func newPolarisFeaturesDataSource() datasource.DataSource {
-	return &featuresDataSource{prefix: keyPolaris}
+	return &featuresDataSource{prefix: shared.KeyPolaris}
 }
 
 func (d *featuresDataSource) Metadata(ctx context.Context, req datasource.MetadataRequest, res *datasource.MetadataResponse) {
 	tflog.Trace(ctx, "featuresDataSource.Metadata")
 
-	res.TypeName = d.prefix + "_" + keyFeatures
+	res.TypeName = d.prefix + "_" + shared.KeyFeatures
 }
 
 func (d *featuresDataSource) Schema(ctx context.Context, _ datasource.SchemaRequest, res *datasource.SchemaResponse) {
 	tflog.Trace(ctx, "featuresDataSource.Schema")
 
 	res.Schema = schema.Schema{
-		Description: description(dataSourceFeaturesDescription),
+		Description: shared.Description(dataSourceFeaturesDescription),
 		Attributes: map[string]schema.Attribute{
-			keyID: schema.StringAttribute{
+			shared.KeyID: schema.StringAttribute{
 				Computed:    true,
 				Description: "SHA-256 hash of the fields in order.",
 			},
-			keyFeatures: schema.ListAttribute{
+			shared.KeyFeatures: schema.ListAttribute{
 				ElementType: types.StringType,
 				Computed:    true,
 				Description: "Features enabled for the RSC account.",
@@ -100,13 +101,13 @@ func (d *featuresDataSource) Configure(ctx context.Context, req datasource.Confi
 	if req.ProviderData == nil {
 		return
 	}
-	d.client = req.ProviderData.(*client)
+	d.client = req.ProviderData.(*shared.Client)
 }
 
 func (d *featuresDataSource) Read(ctx context.Context, req datasource.ReadRequest, res *datasource.ReadResponse) {
 	tflog.Trace(ctx, "featuresDataSource.Read")
 
-	polarisClient, err := d.client.polaris()
+	polarisClient, err := d.client.Polaris()
 	if err != nil {
 		res.Diagnostics.AddError("RSC client error", err.Error())
 		return

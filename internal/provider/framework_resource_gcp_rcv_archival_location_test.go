@@ -30,18 +30,20 @@ import (
 	"github.com/hashicorp/terraform-plugin-testing/plancheck"
 	"github.com/hashicorp/terraform-plugin-testing/statecheck"
 	"github.com/hashicorp/terraform-plugin-testing/tfjsonpath"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/acctest"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/shared"
 )
 
 // TestAccGCPRCVArchivalLocationResource creates, updates and imports an RCV
 // GCP archival location encrypted with a key RCV creates and manages.
 func TestAccGCPRCVArchivalLocationResource(t *testing.T) {
-	skipUnlessGCPRCVDefined(t)
+	acctest.SkipUnlessGCPRCVDefined(t)
 
-	name := testUniqueName(t)
+	name := acctest.UniqueName(t)
 
 	resource.Test(t, resource.TestCase{
 		ProtoV6ProviderFactories: protoV6ProviderFactories,
-		CheckDestroy:             gcpRCVArchivalLocationCheckDestroy(t),
+		CheckDestroy:             acctest.GCPRCVArchivalLocationCheckDestroy(t),
 		Steps: []resource.TestStep{{
 			// Verify that the resource can be created.
 			Config: `
@@ -59,26 +61,26 @@ func TestAccGCPRCVArchivalLocationResource(t *testing.T) {
 			`,
 			ConfigVariables: config.Variables{
 				"name":   config.StringVariable(name),
-				"region": config.StringVariable(testGCPRCVRegion(t)),
+				"region": config.StringVariable(acctest.GCPRCVRegion(t)),
 			},
 			ConfigStateChecks: []statecheck.StateCheck{
-				statecheck.ExpectKnownValue("rubrik_gcp_rcv_archival_location.location", tfjsonpath.New(keyID),
-					NonNullUUID()),
-				statecheck.ExpectKnownValue("rubrik_gcp_rcv_archival_location.location", tfjsonpath.New(keyName),
+				statecheck.ExpectKnownValue("rubrik_gcp_rcv_archival_location.location", tfjsonpath.New(shared.KeyID),
+					acctest.NonNullUUID()),
+				statecheck.ExpectKnownValue("rubrik_gcp_rcv_archival_location.location", tfjsonpath.New(shared.KeyName),
 					knownvalue.StringExact(name)),
-				statecheck.ExpectKnownValue("rubrik_gcp_rcv_archival_location.location", tfjsonpath.New(keyRegion),
-					knownvalue.StringExact(testGCPRCVRegion(t))),
-				statecheck.ExpectKnownValue("rubrik_gcp_rcv_archival_location.location", tfjsonpath.New(keyTier),
+				statecheck.ExpectKnownValue("rubrik_gcp_rcv_archival_location.location", tfjsonpath.New(shared.KeyRegion),
+					knownvalue.StringExact(acctest.GCPRCVRegion(t))),
+				statecheck.ExpectKnownValue("rubrik_gcp_rcv_archival_location.location", tfjsonpath.New(shared.KeyTier),
 					knownvalue.StringExact("BACKUP")),
 				statecheck.ExpectKnownValue("rubrik_gcp_rcv_archival_location.location",
-					tfjsonpath.New(keyLocationTemplate), knownvalue.StringExact("SPECIFIC_REGION")),
-				statecheck.ExpectKnownValue("rubrik_gcp_rcv_archival_location.location", tfjsonpath.New(keyKMSKey),
+					tfjsonpath.New(shared.KeyLocationTemplate), knownvalue.StringExact("SPECIFIC_REGION")),
+				statecheck.ExpectKnownValue("rubrik_gcp_rcv_archival_location.location", tfjsonpath.New(shared.KeyKMSKey),
 					knownvalue.ListSizeExact(0)),
 				statecheck.ExpectIdentity("rubrik_gcp_rcv_archival_location.location", map[string]knownvalue.Check{
-					keyID: NonNullUUID(),
+					shared.KeyID: acctest.NonNullUUID(),
 				}),
 				statecheck.ExpectIdentityValueMatchesState("rubrik_gcp_rcv_archival_location.location",
-					tfjsonpath.New(keyID)),
+					tfjsonpath.New(shared.KeyID)),
 			},
 		}, {
 			// Verify that the name is updated in place. RSC only supports
@@ -98,7 +100,7 @@ func TestAccGCPRCVArchivalLocationResource(t *testing.T) {
 			`,
 			ConfigVariables: config.Variables{
 				"name":   config.StringVariable(name + " Update"),
-				"region": config.StringVariable(testGCPRCVRegion(t)),
+				"region": config.StringVariable(acctest.GCPRCVRegion(t)),
 			},
 			ConfigPlanChecks: resource.ConfigPlanChecks{
 				PreApply: []plancheck.PlanCheck{
@@ -107,17 +109,17 @@ func TestAccGCPRCVArchivalLocationResource(t *testing.T) {
 				},
 			},
 			ConfigStateChecks: []statecheck.StateCheck{
-				statecheck.ExpectKnownValue("rubrik_gcp_rcv_archival_location.location", tfjsonpath.New(keyName),
+				statecheck.ExpectKnownValue("rubrik_gcp_rcv_archival_location.location", tfjsonpath.New(shared.KeyName),
 					knownvalue.StringExact(name+" Update")),
 				statecheck.ExpectIdentityValueMatchesState("rubrik_gcp_rcv_archival_location.location",
-					tfjsonpath.New(keyID)),
+					tfjsonpath.New(shared.KeyID)),
 			},
 		}, {
 			// Terraform import.
 			ResourceName: "rubrik_gcp_rcv_archival_location.location",
 			ConfigVariables: config.Variables{
 				"name":   config.StringVariable(name + " Update"),
-				"region": config.StringVariable(testGCPRCVRegion(t)),
+				"region": config.StringVariable(acctest.GCPRCVRegion(t)),
 			},
 			ImportStateKind:   resource.ImportCommandWithID,
 			ImportState:       true,
@@ -127,7 +129,7 @@ func TestAccGCPRCVArchivalLocationResource(t *testing.T) {
 			ResourceName: "rubrik_gcp_rcv_archival_location.location",
 			ConfigVariables: config.Variables{
 				"name":   config.StringVariable(name + " Update"),
-				"region": config.StringVariable(testGCPRCVRegion(t)),
+				"region": config.StringVariable(acctest.GCPRCVRegion(t)),
 			},
 			ImportStateKind: resource.ImportBlockWithID,
 			ImportState:     true,
@@ -141,7 +143,7 @@ func TestAccGCPRCVArchivalLocationResource(t *testing.T) {
 			ResourceName: "rubrik_gcp_rcv_archival_location.location",
 			ConfigVariables: config.Variables{
 				"name":   config.StringVariable(name + " Update"),
-				"region": config.StringVariable(testGCPRCVRegion(t)),
+				"region": config.StringVariable(acctest.GCPRCVRegion(t)),
 			},
 			ImportStateKind: resource.ImportBlockWithResourceIdentity,
 			ImportState:     true,
@@ -159,11 +161,11 @@ func TestAccGCPRCVArchivalLocationResource(t *testing.T) {
 // archival location encrypted with the first key and rekeys it to the second
 // key.
 func TestAccGCPRCVArchivalLocationKMSKeyResource(t *testing.T) {
-	skipUnlessGCPRCVDefined(t)
-	skipUnlessGCPKMSDefined(t)
-	skipUnlessFeatureEnabled(t, FeatureFlagUnifiedEncryptionManagement)
+	acctest.SkipUnlessGCPRCVDefined(t)
+	acctest.SkipUnlessGCPKMSDefined(t)
+	acctest.SkipUnlessFeatureEnabled(t, shared.FeatureFlagUnifiedEncryptionManagement)
 
-	name := testUniqueName(t)
+	name := acctest.UniqueName(t)
 
 	const conf = `
 		variable "credentials" {
@@ -239,9 +241,9 @@ func TestAccGCPRCVArchivalLocationKMSKeyResource(t *testing.T) {
 	resource.Test(t, resource.TestCase{
 		ProtoV6ProviderFactories: protoV6ProviderFactories,
 		CheckDestroy: resource.ComposeAggregateTestCheckFunc(
-			gcpRCVArchivalLocationCheckDestroy(t),
-			gcpKeyManagerCheckDestroy(t),
-			gcpProjectCheckDestroy(t),
+			acctest.GCPRCVArchivalLocationCheckDestroy(t),
+			acctest.GCPKeyManagerCheckDestroy(t),
+			acctest.GCPProjectCheckDestroy(t),
 		),
 		Steps: []resource.TestStep{{
 			// Verify that the project can be onboarded with the UEM key
@@ -249,34 +251,34 @@ func TestAccGCPRCVArchivalLocationKMSKeyResource(t *testing.T) {
 			// that an archival location can be created with the first key.
 			Config: conf,
 			ConfigVariables: config.Variables{
-				"credentials":    config.StringVariable(testGCPCredentials(t)),
-				"project_id":     config.StringVariable(testGCPProjectID(t)),
-				"project_name":   config.StringVariable(testGCPProjectName(t)),
-				"project_number": config.StringVariable(testGCPProjectNumber(t)),
+				"credentials":    config.StringVariable(acctest.GCPCredentials(t)),
+				"project_id":     config.StringVariable(acctest.GCPProjectID(t)),
+				"project_name":   config.StringVariable(acctest.GCPProjectName(t)),
+				"project_number": config.StringVariable(acctest.GCPProjectNumber(t)),
 				"name":           config.StringVariable(name),
-				"kms_region":     config.StringVariable(testGCPKMSRegion(t)),
-				"key_ring":       config.StringVariable(testGCPKMSKeyRing(t)),
-				"rcv_region":     config.StringVariable(testGCPRCVRegion(t)),
-				"key_name":       config.StringVariable(testGCPKMSKeys(t)[0].Name),
-				"key_version":    config.StringVariable(testGCPKMSKeys(t)[0].Version),
+				"kms_region":     config.StringVariable(acctest.GCPKMSRegion(t)),
+				"key_ring":       config.StringVariable(acctest.GCPKMSKeyRing(t)),
+				"rcv_region":     config.StringVariable(acctest.GCPRCVRegion(t)),
+				"key_name":       config.StringVariable(acctest.GCPKMSKeys(t)[0].Name),
+				"key_version":    config.StringVariable(acctest.GCPKMSKeys(t)[0].Version),
 			},
 			ConfigStateChecks: []statecheck.StateCheck{
-				statecheck.ExpectKnownValue("rubrik_gcp_project.project", tfjsonpath.New(keyFeature),
+				statecheck.ExpectKnownValue("rubrik_gcp_project.project", tfjsonpath.New(shared.KeyFeature),
 					knownvalue.SetExact([]knownvalue.Check{
 						knownvalue.ObjectPartial(map[string]knownvalue.Check{
-							keyName:   knownvalue.StringExact("CLOUD_NATIVE_UEM_KEY_MANAGEMENT"),
-							keyStatus: knownvalue.StringExact("CONNECTED"),
+							shared.KeyName:   knownvalue.StringExact("CLOUD_NATIVE_UEM_KEY_MANAGEMENT"),
+							shared.KeyStatus: knownvalue.StringExact("CONNECTED"),
 						}),
 					})),
-				statecheck.ExpectKnownValue("rubrik_gcp_rcv_archival_location.location", tfjsonpath.New(keyID),
-					NonNullUUID()),
+				statecheck.ExpectKnownValue("rubrik_gcp_rcv_archival_location.location", tfjsonpath.New(shared.KeyID),
+					acctest.NonNullUUID()),
 				statecheck.ExpectKnownValue("rubrik_gcp_rcv_archival_location.location",
-					tfjsonpath.New(keyKMSKey).AtSliceIndex(0).AtMapKey(keyKeyName),
-					knownvalue.StringExact(testGCPKMSKeys(t)[0].Name)),
+					tfjsonpath.New(shared.KeyKMSKey).AtSliceIndex(0).AtMapKey(shared.KeyKeyName),
+					knownvalue.StringExact(acctest.GCPKMSKeys(t)[0].Name)),
 				statecheck.CompareValuePairs(
-					"rubrik_gcp_key_manager.key_manager", tfjsonpath.New(keyID),
+					"rubrik_gcp_key_manager.key_manager", tfjsonpath.New(shared.KeyID),
 					"rubrik_gcp_rcv_archival_location.location",
-					tfjsonpath.New(keyKMSKey).AtSliceIndex(0).AtMapKey(keyKeyManagerID),
+					tfjsonpath.New(shared.KeyKMSKey).AtSliceIndex(0).AtMapKey(shared.KeyKeyManagerID),
 					compare.ValuesSame()),
 			},
 		}, {
@@ -284,16 +286,16 @@ func TestAccGCPRCVArchivalLocationKMSKeyResource(t *testing.T) {
 			// place, keeping its ID.
 			Config: conf,
 			ConfigVariables: config.Variables{
-				"credentials":    config.StringVariable(testGCPCredentials(t)),
-				"project_id":     config.StringVariable(testGCPProjectID(t)),
-				"project_name":   config.StringVariable(testGCPProjectName(t)),
-				"project_number": config.StringVariable(testGCPProjectNumber(t)),
+				"credentials":    config.StringVariable(acctest.GCPCredentials(t)),
+				"project_id":     config.StringVariable(acctest.GCPProjectID(t)),
+				"project_name":   config.StringVariable(acctest.GCPProjectName(t)),
+				"project_number": config.StringVariable(acctest.GCPProjectNumber(t)),
 				"name":           config.StringVariable(name),
-				"kms_region":     config.StringVariable(testGCPKMSRegion(t)),
-				"key_ring":       config.StringVariable(testGCPKMSKeyRing(t)),
-				"rcv_region":     config.StringVariable(testGCPRCVRegion(t)),
-				"key_name":       config.StringVariable(testGCPKMSKeys(t)[1].Name),
-				"key_version":    config.StringVariable(testGCPKMSKeys(t)[1].Version),
+				"kms_region":     config.StringVariable(acctest.GCPKMSRegion(t)),
+				"key_ring":       config.StringVariable(acctest.GCPKMSKeyRing(t)),
+				"rcv_region":     config.StringVariable(acctest.GCPRCVRegion(t)),
+				"key_name":       config.StringVariable(acctest.GCPKMSKeys(t)[1].Name),
+				"key_version":    config.StringVariable(acctest.GCPKMSKeys(t)[1].Version),
 			},
 			ConfigPlanChecks: resource.ConfigPlanChecks{
 				PreApply: []plancheck.PlanCheck{
@@ -303,26 +305,26 @@ func TestAccGCPRCVArchivalLocationKMSKeyResource(t *testing.T) {
 			},
 			ConfigStateChecks: []statecheck.StateCheck{
 				statecheck.ExpectKnownValue("rubrik_gcp_rcv_archival_location.location",
-					tfjsonpath.New(keyKMSKey).AtSliceIndex(0).AtMapKey(keyKeyName),
-					knownvalue.StringExact(testGCPKMSKeys(t)[1].Name)),
+					tfjsonpath.New(shared.KeyKMSKey).AtSliceIndex(0).AtMapKey(shared.KeyKeyName),
+					knownvalue.StringExact(acctest.GCPKMSKeys(t)[1].Name)),
 				statecheck.ExpectKnownValue("rubrik_gcp_rcv_archival_location.location",
-					tfjsonpath.New(keyKMSKey).AtSliceIndex(0).AtMapKey(keyKeyVersion),
-					knownvalue.StringExact(testGCPKMSKeys(t)[1].Version)),
+					tfjsonpath.New(shared.KeyKMSKey).AtSliceIndex(0).AtMapKey(shared.KeyKeyVersion),
+					knownvalue.StringExact(acctest.GCPKMSKeys(t)[1].Version)),
 			},
 		}, {
 			// Terraform import, verifying that the KMS key is read back.
 			ResourceName: "rubrik_gcp_rcv_archival_location.location",
 			ConfigVariables: config.Variables{
-				"credentials":    config.StringVariable(testGCPCredentials(t)),
-				"project_id":     config.StringVariable(testGCPProjectID(t)),
-				"project_name":   config.StringVariable(testGCPProjectName(t)),
-				"project_number": config.StringVariable(testGCPProjectNumber(t)),
+				"credentials":    config.StringVariable(acctest.GCPCredentials(t)),
+				"project_id":     config.StringVariable(acctest.GCPProjectID(t)),
+				"project_name":   config.StringVariable(acctest.GCPProjectName(t)),
+				"project_number": config.StringVariable(acctest.GCPProjectNumber(t)),
 				"name":           config.StringVariable(name),
-				"kms_region":     config.StringVariable(testGCPKMSRegion(t)),
-				"key_ring":       config.StringVariable(testGCPKMSKeyRing(t)),
-				"rcv_region":     config.StringVariable(testGCPRCVRegion(t)),
-				"key_name":       config.StringVariable(testGCPKMSKeys(t)[1].Name),
-				"key_version":    config.StringVariable(testGCPKMSKeys(t)[1].Version),
+				"kms_region":     config.StringVariable(acctest.GCPKMSRegion(t)),
+				"key_ring":       config.StringVariable(acctest.GCPKMSKeyRing(t)),
+				"rcv_region":     config.StringVariable(acctest.GCPRCVRegion(t)),
+				"key_name":       config.StringVariable(acctest.GCPKMSKeys(t)[1].Name),
+				"key_version":    config.StringVariable(acctest.GCPKMSKeys(t)[1].Version),
 			},
 			ImportStateKind:   resource.ImportCommandWithID,
 			ImportState:       true,
@@ -331,16 +333,16 @@ func TestAccGCPRCVArchivalLocationKMSKeyResource(t *testing.T) {
 			// import {} block with id attribute.
 			ResourceName: "rubrik_gcp_rcv_archival_location.location",
 			ConfigVariables: config.Variables{
-				"credentials":    config.StringVariable(testGCPCredentials(t)),
-				"project_id":     config.StringVariable(testGCPProjectID(t)),
-				"project_name":   config.StringVariable(testGCPProjectName(t)),
-				"project_number": config.StringVariable(testGCPProjectNumber(t)),
+				"credentials":    config.StringVariable(acctest.GCPCredentials(t)),
+				"project_id":     config.StringVariable(acctest.GCPProjectID(t)),
+				"project_name":   config.StringVariable(acctest.GCPProjectName(t)),
+				"project_number": config.StringVariable(acctest.GCPProjectNumber(t)),
 				"name":           config.StringVariable(name),
-				"kms_region":     config.StringVariable(testGCPKMSRegion(t)),
-				"key_ring":       config.StringVariable(testGCPKMSKeyRing(t)),
-				"rcv_region":     config.StringVariable(testGCPRCVRegion(t)),
-				"key_name":       config.StringVariable(testGCPKMSKeys(t)[1].Name),
-				"key_version":    config.StringVariable(testGCPKMSKeys(t)[1].Version),
+				"kms_region":     config.StringVariable(acctest.GCPKMSRegion(t)),
+				"key_ring":       config.StringVariable(acctest.GCPKMSKeyRing(t)),
+				"rcv_region":     config.StringVariable(acctest.GCPRCVRegion(t)),
+				"key_name":       config.StringVariable(acctest.GCPKMSKeys(t)[1].Name),
+				"key_version":    config.StringVariable(acctest.GCPKMSKeys(t)[1].Version),
 			},
 			ImportStateKind: resource.ImportBlockWithID,
 			ImportState:     true,
@@ -353,16 +355,16 @@ func TestAccGCPRCVArchivalLocationKMSKeyResource(t *testing.T) {
 			// import {} block with identity attribute.
 			ResourceName: "rubrik_gcp_rcv_archival_location.location",
 			ConfigVariables: config.Variables{
-				"credentials":    config.StringVariable(testGCPCredentials(t)),
-				"project_id":     config.StringVariable(testGCPProjectID(t)),
-				"project_name":   config.StringVariable(testGCPProjectName(t)),
-				"project_number": config.StringVariable(testGCPProjectNumber(t)),
+				"credentials":    config.StringVariable(acctest.GCPCredentials(t)),
+				"project_id":     config.StringVariable(acctest.GCPProjectID(t)),
+				"project_name":   config.StringVariable(acctest.GCPProjectName(t)),
+				"project_number": config.StringVariable(acctest.GCPProjectNumber(t)),
 				"name":           config.StringVariable(name),
-				"kms_region":     config.StringVariable(testGCPKMSRegion(t)),
-				"key_ring":       config.StringVariable(testGCPKMSKeyRing(t)),
-				"rcv_region":     config.StringVariable(testGCPRCVRegion(t)),
-				"key_name":       config.StringVariable(testGCPKMSKeys(t)[1].Name),
-				"key_version":    config.StringVariable(testGCPKMSKeys(t)[1].Version),
+				"kms_region":     config.StringVariable(acctest.GCPKMSRegion(t)),
+				"key_ring":       config.StringVariable(acctest.GCPKMSKeyRing(t)),
+				"rcv_region":     config.StringVariable(acctest.GCPRCVRegion(t)),
+				"key_name":       config.StringVariable(acctest.GCPKMSKeys(t)[1].Name),
+				"key_version":    config.StringVariable(acctest.GCPKMSKeys(t)[1].Version),
 			},
 			ImportStateKind: resource.ImportBlockWithResourceIdentity,
 			ImportState:     true,

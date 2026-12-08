@@ -35,6 +35,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-log/tflog"
 	gqlcloudcluster "github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/graphql/cloudcluster"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/shared"
 )
 
 const dataSourceGCPRegionsDescription = `
@@ -48,7 +49,7 @@ region's zones.
 var _ datasource.DataSource = &gcpRegionsDataSource{}
 
 type gcpRegionsDataSource struct {
-	client *client
+	client *shared.Client
 	prefix string
 }
 
@@ -59,11 +60,11 @@ type gcpRegionsModel struct {
 }
 
 func newGcpRegionsDataSource() datasource.DataSource {
-	return &gcpRegionsDataSource{prefix: keyRubrik}
+	return &gcpRegionsDataSource{prefix: shared.KeyRubrik}
 }
 
 func newPolarisGcpRegionsDataSource() datasource.DataSource {
-	return &gcpRegionsDataSource{prefix: keyPolaris}
+	return &gcpRegionsDataSource{prefix: shared.KeyPolaris}
 }
 
 func (d *gcpRegionsDataSource) Metadata(ctx context.Context, req datasource.MetadataRequest, res *datasource.MetadataResponse) {
@@ -76,29 +77,29 @@ func (d *gcpRegionsDataSource) Schema(ctx context.Context, _ datasource.SchemaRe
 	tflog.Trace(ctx, "gcpRegionsDataSource.Schema")
 
 	res.Schema = schema.Schema{
-		Description: description(dataSourceGCPRegionsDescription),
+		Description: shared.Description(dataSourceGCPRegionsDescription),
 		Attributes: map[string]schema.Attribute{
-			keyID: schema.StringAttribute{
+			shared.KeyID: schema.StringAttribute{
 				Computed:    true,
 				Description: "SHA-256 hash of the regions returned.",
 			},
-			keyCloudAccountID: schema.StringAttribute{
+			shared.KeyCloudAccountID: schema.StringAttribute{
 				Required:    true,
 				Description: "RSC cloud account ID (UUID).",
 				Validators: []validator.String{
-					isUUID(),
+					shared.IsUUID(),
 				},
 			},
-			keyRegions: schema.SetNestedAttribute{
+			shared.KeyRegions: schema.SetNestedAttribute{
 				Computed:    true,
 				Description: "GCP regions available for the cloud account.",
 				NestedObject: schema.NestedAttributeObject{
 					Attributes: map[string]schema.Attribute{
-						keyName: schema.StringAttribute{
+						shared.KeyName: schema.StringAttribute{
 							Computed:    true,
 							Description: "Region name, e.g. `us-west1`.",
 						},
-						keyZones: schema.SetAttribute{
+						shared.KeyZones: schema.SetAttribute{
 							ElementType: types.StringType,
 							Computed:    true,
 							Description: "Availability zones in the region, e.g. `us-west1-a`.",
@@ -109,7 +110,7 @@ func (d *gcpRegionsDataSource) Schema(ctx context.Context, _ datasource.SchemaRe
 		},
 	}
 
-	if d.prefix == keyPolaris {
+	if d.prefix == shared.KeyPolaris {
 		res.Schema.DeprecationMessage = "use the `rubrik_gcp_regions` data source instead."
 	}
 }
@@ -120,7 +121,7 @@ func (d *gcpRegionsDataSource) Configure(ctx context.Context, req datasource.Con
 	if req.ProviderData == nil {
 		return
 	}
-	d.client = req.ProviderData.(*client)
+	d.client = req.ProviderData.(*shared.Client)
 }
 
 func (d *gcpRegionsDataSource) Read(ctx context.Context, req datasource.ReadRequest, res *datasource.ReadResponse) {
@@ -138,7 +139,7 @@ func (d *gcpRegionsDataSource) Read(ctx context.Context, req datasource.ReadRequ
 		return
 	}
 
-	polarisClient, err := d.client.polaris()
+	polarisClient, err := d.client.Polaris()
 	if err != nil {
 		res.Diagnostics.AddError("RSC client error", err.Error())
 		return
@@ -172,8 +173,8 @@ func (d *gcpRegionsDataSource) Read(ctx context.Context, req datasource.ReadRequ
 		}
 
 		regionValue, diags := types.ObjectValue(gcpRegionAttrTypes(), map[string]attr.Value{
-			keyName:  types.StringValue(region.Name),
-			keyZones: zoneSet,
+			shared.KeyName:  types.StringValue(region.Name),
+			shared.KeyZones: zoneSet,
 		})
 		res.Diagnostics.Append(diags...)
 		if res.Diagnostics.HasError() {
@@ -199,7 +200,7 @@ func (d *gcpRegionsDataSource) Read(ctx context.Context, req datasource.ReadRequ
 
 func gcpRegionAttrTypes() map[string]attr.Type {
 	return map[string]attr.Type{
-		keyName:  types.StringType,
-		keyZones: types.SetType{ElemType: types.StringType},
+		shared.KeyName:  types.StringType,
+		shared.KeyZones: types.SetType{ElemType: types.StringType},
 	}
 }

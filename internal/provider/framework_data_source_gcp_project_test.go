@@ -29,6 +29,8 @@ import (
 	"github.com/hashicorp/terraform-plugin-testing/knownvalue"
 	"github.com/hashicorp/terraform-plugin-testing/statecheck"
 	"github.com/hashicorp/terraform-plugin-testing/tfjsonpath"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/acctest"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/shared"
 )
 
 const gcpProjectDataSourceTmpl = `
@@ -70,8 +72,8 @@ data "rubrik_gcp_project" "by_project_number" {
 `
 
 func TestAccGCPProjectDataSource(t *testing.T) {
-	testConfig, _ := loadGCPTestConfig(t)
-	tfConfig, err := makeTerraformConfig(testConfig, gcpProjectDataSourceTmpl)
+	conf, _ := acctest.LoadGCPConfig(t)
+	tfConfig, err := acctest.MakeTerraformConfig(conf, gcpProjectDataSourceTmpl)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -80,21 +82,21 @@ func TestAccGCPProjectDataSource(t *testing.T) {
 	for _, name := range []string{"by_id", "by_upper_case_id", "by_name", "by_project_id", "by_project_number"} {
 		ds := "data.rubrik_gcp_project." + name
 		checks = append(checks,
-			statecheck.CompareValuePairs("rubrik_gcp_project.default", tfjsonpath.New(keyID),
-				ds, tfjsonpath.New(keyID), compare.ValuesSame()),
-			statecheck.ExpectKnownValue(ds, tfjsonpath.New(keyName),
-				knownvalue.StringExact(testGCPProjectName(t))),
-			statecheck.ExpectKnownValue(ds, tfjsonpath.New(keyProjectID),
-				knownvalue.StringExact(testGCPProjectID(t))),
-			statecheck.ExpectKnownValue(ds, tfjsonpath.New(keyProjectNumber),
-				knownvalue.StringExact(testGCPProjectNumber(t))),
-			statecheck.ExpectKnownValue(ds, tfjsonpath.New(keyOrganizationName),
-				knownvalue.StringExact(testGCPOrganizationName(t))),
-			statecheck.ExpectKnownValue(ds, tfjsonpath.New(keyFeature), knownvalue.SetPartial([]knownvalue.Check{
+			statecheck.CompareValuePairs("rubrik_gcp_project.default", tfjsonpath.New(shared.KeyID),
+				ds, tfjsonpath.New(shared.KeyID), compare.ValuesSame()),
+			statecheck.ExpectKnownValue(ds, tfjsonpath.New(shared.KeyName),
+				knownvalue.StringExact(acctest.GCPProjectName(t))),
+			statecheck.ExpectKnownValue(ds, tfjsonpath.New(shared.KeyProjectID),
+				knownvalue.StringExact(acctest.GCPProjectID(t))),
+			statecheck.ExpectKnownValue(ds, tfjsonpath.New(shared.KeyProjectNumber),
+				knownvalue.StringExact(acctest.GCPProjectNumber(t))),
+			statecheck.ExpectKnownValue(ds, tfjsonpath.New(shared.KeyOrganizationName),
+				knownvalue.StringExact(acctest.GCPOrganizationName(t))),
+			statecheck.ExpectKnownValue(ds, tfjsonpath.New(shared.KeyFeature), knownvalue.SetPartial([]knownvalue.Check{
 				knownvalue.ObjectExact(map[string]knownvalue.Check{
-					keyName:             knownvalue.StringExact("CLOUD_NATIVE_PROTECTION"),
-					keyPermissionGroups: knownvalue.SetExact([]knownvalue.Check{knownvalue.StringExact("BASIC")}),
-					keyStatus:           knownvalue.StringExact("CONNECTED"),
+					shared.KeyName:             knownvalue.StringExact("CLOUD_NATIVE_PROTECTION"),
+					shared.KeyPermissionGroups: knownvalue.SetExact([]knownvalue.Check{knownvalue.StringExact("BASIC")}),
+					shared.KeyStatus:           knownvalue.StringExact("CONNECTED"),
 				}),
 			})),
 		)
@@ -102,7 +104,7 @@ func TestAccGCPProjectDataSource(t *testing.T) {
 
 	resource.Test(t, resource.TestCase{
 		ProtoV6ProviderFactories: protoV6ProviderFactories,
-		CheckDestroy:             gcpProjectCheckDestroy(t),
+		CheckDestroy:             acctest.GCPProjectCheckDestroy(t),
 		Steps: []resource.TestStep{{
 			// Verify that the project is found by the RSC cloud account ID,
 			// the name, the GCP project ID and the GCP project number, and
@@ -121,10 +123,10 @@ func TestAccGCPProjectDataSource(t *testing.T) {
 // status of the features changed from lower case to the RSC value in v1.12.0
 // of the rubrik provider.
 func TestAccGCPProjectDataSourceFrameworkMigration(t *testing.T) {
-	skipUnlessAcceptanceTest(t)
+	acctest.SkipUnlessAcceptanceTest(t)
 
 	var checks []statecheck.StateCheck
-	for _, attr := range []string{keyID, keyName, keyOrganizationName, keyProjectID, keyProjectNumber} {
+	for _, attr := range []string{shared.KeyID, shared.KeyName, shared.KeyOrganizationName, shared.KeyProjectID, shared.KeyProjectNumber} {
 		checks = append(checks, statecheck.CompareValuePairs(
 			"data.polaris_gcp_project.old", tfjsonpath.New(attr),
 			"data.polaris_gcp_project.new", tfjsonpath.New(attr),
@@ -139,7 +141,7 @@ func TestAccGCPProjectDataSourceFrameworkMigration(t *testing.T) {
 			},
 		},
 		ProtoV6ProviderFactories: protoV6ProviderFactories,
-		CheckDestroy:             gcpProjectCheckDestroy(t),
+		CheckDestroy:             acctest.GCPProjectCheckDestroy(t),
 		Steps: []resource.TestStep{{
 			// Onboard the project.
 			Config: `
@@ -185,11 +187,11 @@ func TestAccGCPProjectDataSourceFrameworkMigration(t *testing.T) {
 				}
 			`,
 			ConfigVariables: config.Variables{
-				"credentials":         config.StringVariable(testCredentials(t)),
-				"project_credentials": config.StringVariable(testGCPCredentials(t)),
-				"project_id":          config.StringVariable(testGCPProjectID(t)),
-				"project_name":        config.StringVariable(testGCPProjectName(t)),
-				"project_number":      config.StringVariable(testGCPProjectNumber(t)),
+				"credentials":         config.StringVariable(acctest.Credentials(t)),
+				"project_credentials": config.StringVariable(acctest.GCPCredentials(t)),
+				"project_id":          config.StringVariable(acctest.GCPProjectID(t)),
+				"project_name":        config.StringVariable(acctest.GCPProjectName(t)),
+				"project_number":      config.StringVariable(acctest.GCPProjectNumber(t)),
 			},
 			// Verify that every attribute matches the SDKv2 implementation.
 			ConfigStateChecks: checks,

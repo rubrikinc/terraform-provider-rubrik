@@ -31,6 +31,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-testing/knownvalue"
 	"github.com/hashicorp/terraform-plugin-testing/statecheck"
 	"github.com/hashicorp/terraform-plugin-testing/tfjsonpath"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/shared"
 )
 
 func TestAccCDMSLASourceClusterDataSource(t *testing.T) {
@@ -55,9 +56,9 @@ func TestAccCDMSLASourceClusterDataSource(t *testing.T) {
 				"name": config.StringVariable(clusterName),
 			},
 			ConfigStateChecks: []statecheck.StateCheck{
-				statecheck.ExpectKnownValue(ds, tfjsonpath.New(keyID), knownvalue.StringExact(clusterID)),
-				statecheck.ExpectKnownValue(ds, tfjsonpath.New(keyName), knownvalue.StringExact(clusterName)),
-				statecheck.ExpectKnownValue(ds, tfjsonpath.New(keyVersion), knownvalue.StringExact(clusterVersion)),
+				statecheck.ExpectKnownValue(ds, tfjsonpath.New(shared.KeyID), knownvalue.StringExact(clusterID)),
+				statecheck.ExpectKnownValue(ds, tfjsonpath.New(shared.KeyName), knownvalue.StringExact(clusterName)),
+				statecheck.ExpectKnownValue(ds, tfjsonpath.New(shared.KeyVersion), knownvalue.StringExact(clusterVersion)),
 			},
 		}},
 	})
@@ -102,16 +103,16 @@ func TestAccCDMSLASourceClusterDataSource_FrameworkMigration(t *testing.T) {
 			},
 			ConfigStateChecks: []statecheck.StateCheck{
 				statecheck.CompareValuePairs(
-					"data.rubrik_sla_source_cluster.old", tfjsonpath.New(keyID),
-					"data.rubrik_sla_source_cluster.new", tfjsonpath.New(keyID),
+					"data.rubrik_sla_source_cluster.old", tfjsonpath.New(shared.KeyID),
+					"data.rubrik_sla_source_cluster.new", tfjsonpath.New(shared.KeyID),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.rubrik_sla_source_cluster.old", tfjsonpath.New(keyName),
-					"data.rubrik_sla_source_cluster.new", tfjsonpath.New(keyName),
+					"data.rubrik_sla_source_cluster.old", tfjsonpath.New(shared.KeyName),
+					"data.rubrik_sla_source_cluster.new", tfjsonpath.New(shared.KeyName),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.rubrik_sla_source_cluster.old", tfjsonpath.New(keyVersion),
-					"data.rubrik_sla_source_cluster.new", tfjsonpath.New(keyVersion),
+					"data.rubrik_sla_source_cluster.old", tfjsonpath.New(shared.KeyVersion),
+					"data.rubrik_sla_source_cluster.new", tfjsonpath.New(shared.KeyVersion),
 					compare.ValuesSame()),
 			},
 		}},

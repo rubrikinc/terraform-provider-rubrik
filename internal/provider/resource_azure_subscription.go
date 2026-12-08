@@ -39,6 +39,7 @@ import (
 	gqlazure "github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/graphql/azure"
 	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/graphql/core"
 	gqlregion "github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/graphql/regions/azure"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/shared"
 )
 
 const resourceAzureSubscriptionDescription = `
@@ -85,28 +86,28 @@ func resourceAzureSubscription() *schema.Resource {
 		UpdateContext: azureUpdateSubscription,
 		DeleteContext: azureDeleteSubscription,
 		CustomizeDiff: azureCustomizeDiffSubscription,
-		Description:   description(resourceAzureSubscriptionDescription),
+		Description:   shared.Description(resourceAzureSubscriptionDescription),
 		Schema: map[string]*schema.Schema{
-			keyID: {
+			shared.KeyID: {
 				Type:        schema.TypeString,
 				Computed:    true,
 				Description: "RSC cloud account ID (UUID).",
 			},
-			keyCloudDiscovery: {
+			shared.KeyCloudDiscovery: {
 				Type: schema.TypeList,
 				Elem: &schema.Resource{
 					Schema: map[string]*schema.Schema{
-						keyPermissionGroups: {
+						shared.KeyPermissionGroups: {
 							Type: schema.TypeSet,
 							Elem: &schema.Schema{
 								Type:         schema.TypeString,
-								ValidateFunc: validatePermissionGroup(core.AzureSubscriptionFeatures(), core.CloudDiscovery),
+								ValidateFunc: shared.ValidatePermissionGroup(core.AzureSubscriptionFeatures(), core.CloudDiscovery),
 							},
 							Optional: true,
 							Description: fmt.Sprintf("Permission groups to assign to the Cloud Discovery feature. %s.",
-								possiblePermissionGroups(core.AzureSubscriptionFeatures(), core.CloudDiscovery)),
+								shared.PossiblePermissionGroups(core.AzureSubscriptionFeatures(), core.CloudDiscovery)),
 						},
-						keyPermissions: {
+						shared.KeyPermissions: {
 							Type:     schema.TypeString,
 							Optional: true,
 							Description: "Permissions updated signal. When this field changes, the provider will notify " +
@@ -114,7 +115,7 @@ func resourceAzureSubscription() *schema.Resource {
 								"`rubrik_azure_permissions` data source.",
 							ValidateFunc: validation.StringIsNotWhiteSpace,
 						},
-						keyRegions: {
+						shared.KeyRegions: {
 							Type: schema.TypeSet,
 							Elem: &schema.Schema{
 								Type: schema.TypeString,
@@ -124,7 +125,7 @@ func resourceAzureSubscription() *schema.Resource {
 							Description: "Azure regions to enable the Cloud Discovery feature in. Should be " +
 								"specified in the standard Azure style, e.g. `eastus`.",
 						},
-						keyStatus: {
+						shared.KeyStatus: {
 							Type:        schema.TypeString,
 							Computed:    true,
 							Description: "Status of the Cloud Discovery feature.",
@@ -136,21 +137,21 @@ func resourceAzureSubscription() *schema.Resource {
 				Description: "Enable the RSC Cloud Discovery feature for the Azure subscription. Cloud Discovery " +
 					"provides visibility into cloud resources across the subscription.",
 			},
-			keyCloudNativeArchival: {
+			shared.KeyCloudNativeArchival: {
 				Type: schema.TypeList,
 				Elem: &schema.Resource{
 					Schema: map[string]*schema.Schema{
-						keyPermissionGroups: {
+						shared.KeyPermissionGroups: {
 							Type: schema.TypeSet,
 							Elem: &schema.Schema{
 								Type:         schema.TypeString,
-								ValidateFunc: validatePermissionGroup(core.AzureSubscriptionFeatures(), core.CloudNativeArchival),
+								ValidateFunc: shared.ValidatePermissionGroup(core.AzureSubscriptionFeatures(), core.CloudNativeArchival),
 							},
 							Optional: true,
 							Description: fmt.Sprintf("Permission groups to assign to the Cloud Native Archival feature. %s.",
-								possiblePermissionGroups(core.AzureSubscriptionFeatures(), core.CloudNativeArchival)),
+								shared.PossiblePermissionGroups(core.AzureSubscriptionFeatures(), core.CloudNativeArchival)),
 						},
-						keyPermissions: {
+						shared.KeyPermissions: {
 							Type:     schema.TypeString,
 							Optional: true,
 							Description: "Permissions updated signal. When this field changes, the provider will notify " +
@@ -158,7 +159,7 @@ func resourceAzureSubscription() *schema.Resource {
 								"`rubrik_azure_permissions` data source.",
 							ValidateFunc: validation.StringIsNotWhiteSpace,
 						},
-						keyRegions: {
+						shared.KeyRegions: {
 							Type: schema.TypeSet,
 							Elem: &schema.Schema{
 								Type: schema.TypeString,
@@ -168,41 +169,41 @@ func resourceAzureSubscription() *schema.Resource {
 							Description: "Azure regions to enable the Cloud Native Archival feature in. Should be " +
 								"specified in the standard Azure style, e.g. `eastus`.",
 						},
-						keyResourceGroupName: {
+						shared.KeyResourceGroupName: {
 							Type:     schema.TypeString,
 							Optional: true,
 							RequiredWith: []string{
-								keyCloudNativeArchival + ".0." + keyResourceGroupRegion,
+								shared.KeyCloudNativeArchival + ".0." + shared.KeyResourceGroupRegion,
 							},
 							Description: "Name of the Azure resource group where RSC places all resources created by " +
 								"the feature. RSC assumes the resource group already exists. Changing this forces the " +
 								"RSC feature to be re-onboarded.",
 							ValidateFunc: validation.StringIsNotWhiteSpace,
 						},
-						keyResourceGroupRegion: {
+						shared.KeyResourceGroupRegion: {
 							Type:     schema.TypeString,
 							Optional: true,
 							RequiredWith: []string{
-								keyCloudNativeArchival + ".0." + keyResourceGroupName,
+								shared.KeyCloudNativeArchival + ".0." + shared.KeyResourceGroupName,
 							},
 							Description: "Region of the Azure resource group. Should be specified in the standard " +
 								"Azure style, e.g. `eastus`. Changing this forces the RSC feature to be re-onboarded.",
 							ValidateFunc: validation.StringInSlice(gqlregion.AllRegionNames(), false),
 						},
-						keyResourceGroupTags: {
+						shared.KeyResourceGroupTags: {
 							Type: schema.TypeMap,
 							Elem: &schema.Schema{
 								Type: schema.TypeString,
 							},
 							Optional: true,
 							RequiredWith: []string{
-								keyCloudNativeArchival + ".0." + keyResourceGroupName,
-								keyCloudNativeArchival + ".0." + keyResourceGroupRegion,
+								shared.KeyCloudNativeArchival + ".0." + shared.KeyResourceGroupName,
+								shared.KeyCloudNativeArchival + ".0." + shared.KeyResourceGroupRegion,
 							},
 							Description: "Tags to add to the Azure resource group. Changing this forces the RSC feature " +
 								"to be re-onboarded.",
 						},
-						keyStatus: {
+						shared.KeyStatus: {
 							Type:        schema.TypeString,
 							Computed:    true,
 							Description: "Status of the Cloud Native Archival feature.",
@@ -212,33 +213,33 @@ func resourceAzureSubscription() *schema.Resource {
 				MaxItems: 1,
 				Optional: true,
 				AtLeastOneOf: []string{
-					keyCloudNativeBlobProtection,
-					keyCloudNativeProtection,
-					keyCloudNativeUEMKeyManagement,
-					keyExocompute,
-					keyPostgresFlexibleServerProtection,
-					keySQLDBProtection,
-					keySQLMIProtection,
-					keyServersAndApps,
+					shared.KeyCloudNativeBlobProtection,
+					shared.KeyCloudNativeProtection,
+					shared.KeyCloudNativeUEMKeyManagement,
+					shared.KeyExocompute,
+					shared.KeyPostgresFlexibleServerProtection,
+					shared.KeySQLDBProtection,
+					shared.KeySQLMIProtection,
+					shared.KeyServersAndApps,
 				},
 				Description: "Enable the RSC Cloud Native Archival feature for the Azure subscription. Provides " +
 					"archival of data from workloads for disaster recovery and long-term retention.",
 			},
-			keyCloudNativeArchivalEncryption: {
+			shared.KeyCloudNativeArchivalEncryption: {
 				Type: schema.TypeList,
 				Elem: &schema.Resource{
 					Schema: map[string]*schema.Schema{
-						keyPermissionGroups: {
+						shared.KeyPermissionGroups: {
 							Type: schema.TypeSet,
 							Elem: &schema.Schema{
 								Type:         schema.TypeString,
-								ValidateFunc: validatePermissionGroup(core.AzureSubscriptionFeatures(), core.CloudNativeArchivalEncryption),
+								ValidateFunc: shared.ValidatePermissionGroup(core.AzureSubscriptionFeatures(), core.CloudNativeArchivalEncryption),
 							},
 							Optional: true,
 							Description: fmt.Sprintf("Permission groups to assign to the Cloud Native Archival Encryption feature. %s.",
-								possiblePermissionGroups(core.AzureSubscriptionFeatures(), core.CloudNativeArchivalEncryption)),
+								shared.PossiblePermissionGroups(core.AzureSubscriptionFeatures(), core.CloudNativeArchivalEncryption)),
 						},
-						keyPermissions: {
+						shared.KeyPermissions: {
 							Type:     schema.TypeString,
 							Optional: true,
 							Description: "Permissions updated signal. When this field changes, the provider will notify " +
@@ -246,7 +247,7 @@ func resourceAzureSubscription() *schema.Resource {
 								"`rubrik_azure_permissions` data source.",
 							ValidateFunc: validation.StringIsNotWhiteSpace,
 						},
-						keyRegions: {
+						shared.KeyRegions: {
 							Type: schema.TypeSet,
 							Elem: &schema.Schema{
 								Type: schema.TypeString,
@@ -256,66 +257,66 @@ func resourceAzureSubscription() *schema.Resource {
 							Description: "Azure regions to enable the Cloud Native Archival Encryption feature in. " +
 								"Should be specified in the standard Azure style, e.g. `eastus`.",
 						},
-						keyResourceGroupName: {
+						shared.KeyResourceGroupName: {
 							Type:     schema.TypeString,
 							Optional: true,
 							RequiredWith: []string{
-								keyCloudNativeArchivalEncryption + ".0." + keyResourceGroupRegion,
+								shared.KeyCloudNativeArchivalEncryption + ".0." + shared.KeyResourceGroupRegion,
 							},
 							Description: "Name of the Azure resource group where RSC places all resources created by " +
 								"the feature. RSC assumes the resource group already exists. Changing this forces the " +
 								"RSC feature to be re-onboarded.",
 							ValidateFunc: validation.StringIsNotWhiteSpace,
 						},
-						keyResourceGroupRegion: {
+						shared.KeyResourceGroupRegion: {
 							Type:     schema.TypeString,
 							Optional: true,
 							RequiredWith: []string{
-								keyCloudNativeArchivalEncryption + ".0." + keyResourceGroupName,
+								shared.KeyCloudNativeArchivalEncryption + ".0." + shared.KeyResourceGroupName,
 							},
 							Description: "Region of the Azure resource group. Should be specified in the standard " +
 								"Azure style, e.g. `eastus`. Changing this forces the RSC feature to be re-onboarded.",
 							ValidateFunc: validation.StringInSlice(gqlregion.AllRegionNames(), false),
 						},
-						keyResourceGroupTags: {
+						shared.KeyResourceGroupTags: {
 							Type: schema.TypeMap,
 							Elem: &schema.Schema{
 								Type: schema.TypeString,
 							},
 							Optional: true,
 							RequiredWith: []string{
-								keyCloudNativeArchivalEncryption + ".0." + keyResourceGroupName,
-								keyCloudNativeArchivalEncryption + ".0." + keyResourceGroupRegion,
+								shared.KeyCloudNativeArchivalEncryption + ".0." + shared.KeyResourceGroupName,
+								shared.KeyCloudNativeArchivalEncryption + ".0." + shared.KeyResourceGroupRegion,
 							},
 							Description: "Tags to add to the Azure resource group. Changing this forces the RSC feature " +
 								"to be re-onboarded.",
 						},
-						keyStatus: {
+						shared.KeyStatus: {
 							Type:        schema.TypeString,
 							Computed:    true,
 							Description: "Status of the Cloud Native Archival Encryption feature.",
 						},
-						keyUserAssignedManagedIdentityName: {
+						shared.KeyUserAssignedManagedIdentityName: {
 							Type:         schema.TypeString,
 							Required:     true,
 							Description:  "User-assigned managed identity name.",
 							ValidateFunc: validation.StringIsNotWhiteSpace,
 						},
-						keyUserAssignedManagedIdentityPrincipalID: {
+						shared.KeyUserAssignedManagedIdentityPrincipalID: {
 							Type:     schema.TypeString,
 							Required: true,
 							Description: "ID of the service principal object associated with the user-assigned managed " +
 								"identity.",
 							ValidateFunc: validation.StringIsNotWhiteSpace,
 						},
-						keyUserAssignedManagedIdentityRegion: {
+						shared.KeyUserAssignedManagedIdentityRegion: {
 							Type:     schema.TypeString,
 							Required: true,
 							Description: "User-assigned managed identity region. Should be specified in the " +
 								"standard Azure style, e.g. `eastus`.",
 							ValidateFunc: validation.StringInSlice(gqlregion.AllRegionNames(), false),
 						},
-						keyUserAssignedManagedIdentityResourceGroupName: {
+						shared.KeyUserAssignedManagedIdentityResourceGroupName: {
 							Type:         schema.TypeString,
 							Required:     true,
 							Description:  "User-assigned managed identity resource group name.",
@@ -326,26 +327,26 @@ func resourceAzureSubscription() *schema.Resource {
 				MaxItems: 1,
 				Optional: true,
 				RequiredWith: []string{
-					keyCloudNativeArchival,
+					shared.KeyCloudNativeArchival,
 				},
 				Description: "Enable the RSC Cloud Native Archival Encryption feature for the Azure subscription. " +
 					"Allows cloud archival locations to be encrypted with customer managed keys.",
 			},
-			keyCloudNativeBlobProtection: {
+			shared.KeyCloudNativeBlobProtection: {
 				Type: schema.TypeList,
 				Elem: &schema.Resource{
 					Schema: map[string]*schema.Schema{
-						keyPermissionGroups: {
+						shared.KeyPermissionGroups: {
 							Type: schema.TypeSet,
 							Elem: &schema.Schema{
 								Type:         schema.TypeString,
-								ValidateFunc: validatePermissionGroup(core.AzureSubscriptionFeatures(), core.CloudNativeBlobProtection),
+								ValidateFunc: shared.ValidatePermissionGroup(core.AzureSubscriptionFeatures(), core.CloudNativeBlobProtection),
 							},
 							Optional: true,
 							Description: fmt.Sprintf("Permission groups to assign to the Cloud Native Blob Protection feature. %s.",
-								possiblePermissionGroups(core.AzureSubscriptionFeatures(), core.CloudNativeBlobProtection)),
+								shared.PossiblePermissionGroups(core.AzureSubscriptionFeatures(), core.CloudNativeBlobProtection)),
 						},
-						keyPermissions: {
+						shared.KeyPermissions: {
 							Type:     schema.TypeString,
 							Optional: true,
 							Description: "Permissions updated signal. When this field changes, the provider will notify " +
@@ -353,7 +354,7 @@ func resourceAzureSubscription() *schema.Resource {
 								"`rubrik_azure_permissions` data source.",
 							ValidateFunc: validation.StringIsNotWhiteSpace,
 						},
-						keyRegions: {
+						shared.KeyRegions: {
 							Type: schema.TypeSet,
 							Elem: &schema.Schema{
 								Type: schema.TypeString,
@@ -363,7 +364,7 @@ func resourceAzureSubscription() *schema.Resource {
 							Description: "Azure regions that RSC will monitor for resources to protect according to " +
 								"SLA Domains. Should be specified in the standard Azure style, e.g. `eastus`.",
 						},
-						keyStatus: {
+						shared.KeyStatus: {
 							Type:        schema.TypeString,
 							Computed:    true,
 							Description: "Status of the Cloud Native Blob Protection feature.",
@@ -373,33 +374,33 @@ func resourceAzureSubscription() *schema.Resource {
 				MaxItems: 1,
 				Optional: true,
 				AtLeastOneOf: []string{
-					keyCloudNativeArchival,
-					keyCloudNativeProtection,
-					keyCloudNativeUEMKeyManagement,
-					keyExocompute,
-					keyPostgresFlexibleServerProtection,
-					keySQLDBProtection,
-					keySQLMIProtection,
-					keyServersAndApps,
+					shared.KeyCloudNativeArchival,
+					shared.KeyCloudNativeProtection,
+					shared.KeyCloudNativeUEMKeyManagement,
+					shared.KeyExocompute,
+					shared.KeyPostgresFlexibleServerProtection,
+					shared.KeySQLDBProtection,
+					shared.KeySQLMIProtection,
+					shared.KeyServersAndApps,
 				},
 				Description: "Enable the RSC Cloud Native Protection feature for Azure Blob Storage. Provides " +
 					"protection for Azure Blob Storage through the rules and policies of SLA Domains.",
 			},
-			keyCloudNativeProtection: {
+			shared.KeyCloudNativeProtection: {
 				Type: schema.TypeList,
 				Elem: &schema.Resource{
 					Schema: map[string]*schema.Schema{
-						keyPermissionGroups: {
+						shared.KeyPermissionGroups: {
 							Type: schema.TypeSet,
 							Elem: &schema.Schema{
 								Type:         schema.TypeString,
-								ValidateFunc: validatePermissionGroup(core.AzureSubscriptionFeatures(), core.CloudNativeProtection),
+								ValidateFunc: shared.ValidatePermissionGroup(core.AzureSubscriptionFeatures(), core.CloudNativeProtection),
 							},
 							Optional: true,
 							Description: fmt.Sprintf("Permission groups to assign to the Cloud Native Protection feature. %s.",
-								possiblePermissionGroups(core.AzureSubscriptionFeatures(), core.CloudNativeProtection)),
+								shared.PossiblePermissionGroups(core.AzureSubscriptionFeatures(), core.CloudNativeProtection)),
 						},
-						keyPermissions: {
+						shared.KeyPermissions: {
 							Type:     schema.TypeString,
 							Optional: true,
 							Description: "Permissions updated signal. When this field changes, the provider will notify " +
@@ -407,7 +408,7 @@ func resourceAzureSubscription() *schema.Resource {
 								"`rubrik_azure_permissions` data source.",
 							ValidateFunc: validation.StringIsNotWhiteSpace,
 						},
-						keyRegions: {
+						shared.KeyRegions: {
 							Type: schema.TypeSet,
 							Elem: &schema.Schema{
 								Type: schema.TypeString,
@@ -417,41 +418,41 @@ func resourceAzureSubscription() *schema.Resource {
 							Description: "Azure regions that RSC will monitor for resources to protect according to " +
 								"SLA Domains. Should be specified in the standard Azure style, e.g. `eastus`.",
 						},
-						keyResourceGroupName: {
+						shared.KeyResourceGroupName: {
 							Type:     schema.TypeString,
 							Optional: true,
 							RequiredWith: []string{
-								keyCloudNativeProtection + ".0." + keyResourceGroupRegion,
+								shared.KeyCloudNativeProtection + ".0." + shared.KeyResourceGroupRegion,
 							},
 							Description: "Name of the Azure resource group where RSC places all resources created by " +
 								"the feature. RSC assumes the resource group already exists. Changing this forces the " +
 								"RSC feature to be re-onboarded.",
 							ValidateFunc: validation.StringIsNotWhiteSpace,
 						},
-						keyResourceGroupRegion: {
+						shared.KeyResourceGroupRegion: {
 							Type:     schema.TypeString,
 							Optional: true,
 							RequiredWith: []string{
-								keyCloudNativeProtection + ".0." + keyResourceGroupName,
+								shared.KeyCloudNativeProtection + ".0." + shared.KeyResourceGroupName,
 							},
 							Description: "Region of the Azure resource group. Should be specified in the standard " +
 								"Azure style, e.g. `eastus`. Changing this forces the RSC feature to be re-onboarded.",
 							ValidateFunc: validation.StringInSlice(gqlregion.AllRegionNames(), false),
 						},
-						keyResourceGroupTags: {
+						shared.KeyResourceGroupTags: {
 							Type: schema.TypeMap,
 							Elem: &schema.Schema{
 								Type: schema.TypeString,
 							},
 							Optional: true,
 							RequiredWith: []string{
-								keyCloudNativeProtection + ".0." + keyResourceGroupName,
-								keyCloudNativeProtection + ".0." + keyResourceGroupRegion,
+								shared.KeyCloudNativeProtection + ".0." + shared.KeyResourceGroupName,
+								shared.KeyCloudNativeProtection + ".0." + shared.KeyResourceGroupRegion,
 							},
 							Description: "Tags to add to the Azure resource group. Changing this forces the RSC feature " +
 								"to be re-onboarded.",
 						},
-						keyStatus: {
+						shared.KeyStatus: {
 							Type:        schema.TypeString,
 							Computed:    true,
 							Description: "Status of the Cloud Native Protection feature.",
@@ -461,34 +462,34 @@ func resourceAzureSubscription() *schema.Resource {
 				MaxItems: 1,
 				Optional: true,
 				AtLeastOneOf: []string{
-					keyCloudNativeArchival,
-					keyCloudNativeBlobProtection,
-					keyCloudNativeUEMKeyManagement,
-					keyExocompute,
-					keyPostgresFlexibleServerProtection,
-					keySQLDBProtection,
-					keySQLMIProtection,
-					keyServersAndApps,
+					shared.KeyCloudNativeArchival,
+					shared.KeyCloudNativeBlobProtection,
+					shared.KeyCloudNativeUEMKeyManagement,
+					shared.KeyExocompute,
+					shared.KeyPostgresFlexibleServerProtection,
+					shared.KeySQLDBProtection,
+					shared.KeySQLMIProtection,
+					shared.KeyServersAndApps,
 				},
 				Description: "Enable the RSC Cloud Native Protection feature for the Azure subscription. Provides " +
 					"protection for Azure virtual machines and managed disks through the rules and policies of SLA " +
 					"Domains.",
 			},
-			keyCloudNativeUEMKeyManagement: {
+			shared.KeyCloudNativeUEMKeyManagement: {
 				Type: schema.TypeList,
 				Elem: &schema.Resource{
 					Schema: map[string]*schema.Schema{
-						keyPermissionGroups: {
+						shared.KeyPermissionGroups: {
 							Type: schema.TypeSet,
 							Elem: &schema.Schema{
 								Type:         schema.TypeString,
-								ValidateFunc: validatePermissionGroup(core.AzureSubscriptionFeatures(), core.CloudNativeUEMKeyManagement),
+								ValidateFunc: shared.ValidatePermissionGroup(core.AzureSubscriptionFeatures(), core.CloudNativeUEMKeyManagement),
 							},
 							Required: true,
 							Description: fmt.Sprintf("Permission groups to assign to the Cloud Native UEM Key Management feature. %s.",
-								possiblePermissionGroups(core.AzureSubscriptionFeatures(), core.CloudNativeUEMKeyManagement)),
+								shared.PossiblePermissionGroups(core.AzureSubscriptionFeatures(), core.CloudNativeUEMKeyManagement)),
 						},
-						keyPermissions: {
+						shared.KeyPermissions: {
 							Type:     schema.TypeString,
 							Optional: true,
 							Description: "Permissions updated signal. When this field changes, the provider will notify " +
@@ -496,7 +497,7 @@ func resourceAzureSubscription() *schema.Resource {
 								"`rubrik_azure_permissions` data source.",
 							ValidateFunc: validation.StringIsNotWhiteSpace,
 						},
-						keyStatus: {
+						shared.KeyStatus: {
 							Type:        schema.TypeString,
 							Computed:    true,
 							Description: "Status of the Cloud Native UEM Key Management feature.",
@@ -506,14 +507,14 @@ func resourceAzureSubscription() *schema.Resource {
 				MaxItems: 1,
 				Optional: true,
 				AtLeastOneOf: []string{
-					keyCloudNativeArchival,
-					keyCloudNativeBlobProtection,
-					keyCloudNativeProtection,
-					keyExocompute,
-					keyPostgresFlexibleServerProtection,
-					keySQLDBProtection,
-					keySQLMIProtection,
-					keyServersAndApps,
+					shared.KeyCloudNativeArchival,
+					shared.KeyCloudNativeBlobProtection,
+					shared.KeyCloudNativeProtection,
+					shared.KeyExocompute,
+					shared.KeyPostgresFlexibleServerProtection,
+					shared.KeySQLDBProtection,
+					shared.KeySQLMIProtection,
+					shared.KeyServersAndApps,
 				},
 				Description: "Enable the RSC Cloud Native UEM Key Management feature for the Azure subscription. " +
 					"Required to register the subscription's key vaults as key managers in RSC. The feature only " +
@@ -521,27 +522,27 @@ func resourceAzureSubscription() *schema.Resource {
 					"Key Vault Crypto User role on the key vault. RSC doesn't allow the feature to be removed while a " +
 					"key manager references the subscription.",
 			},
-			keyDeleteSnapshotsOnDestroy: {
+			shared.KeyDeleteSnapshotsOnDestroy: {
 				Type:        schema.TypeBool,
 				Optional:    true,
 				Default:     false,
 				Description: "Should snapshots be deleted when the resource is destroyed. Default value is `false`.",
 			},
-			keyExocompute: {
+			shared.KeyExocompute: {
 				Type: schema.TypeList,
 				Elem: &schema.Resource{
 					Schema: map[string]*schema.Schema{
-						keyPermissionGroups: {
+						shared.KeyPermissionGroups: {
 							Type: schema.TypeSet,
 							Elem: &schema.Schema{
 								Type:         schema.TypeString,
-								ValidateFunc: validatePermissionGroup(core.AzureSubscriptionFeatures(), core.Exocompute),
+								ValidateFunc: shared.ValidatePermissionGroup(core.AzureSubscriptionFeatures(), core.Exocompute),
 							},
 							Optional: true,
 							Description: fmt.Sprintf("Permission groups to assign to the Exocompute feature. %s.",
-								possiblePermissionGroups(core.AzureSubscriptionFeatures(), core.Exocompute)),
+								shared.PossiblePermissionGroups(core.AzureSubscriptionFeatures(), core.Exocompute)),
 						},
-						keyPermissions: {
+						shared.KeyPermissions: {
 							Type:     schema.TypeString,
 							Optional: true,
 							Description: "Permissions updated signal. When this field changes, the provider will notify " +
@@ -549,7 +550,7 @@ func resourceAzureSubscription() *schema.Resource {
 								"`rubrik_azure_permissions` data source.",
 							ValidateFunc: validation.StringIsNotWhiteSpace,
 						},
-						keyRegions: {
+						shared.KeyRegions: {
 							Type: schema.TypeSet,
 							Elem: &schema.Schema{
 								Type: schema.TypeString,
@@ -559,41 +560,41 @@ func resourceAzureSubscription() *schema.Resource {
 							Description: "Azure regions to enable the Exocompute feature in. Should be specified in " +
 								"the standard Azure style, e.g. `eastus`.",
 						},
-						keyResourceGroupName: {
+						shared.KeyResourceGroupName: {
 							Type:     schema.TypeString,
 							Optional: true,
 							RequiredWith: []string{
-								keyExocompute + ".0." + keyResourceGroupRegion,
+								shared.KeyExocompute + ".0." + shared.KeyResourceGroupRegion,
 							},
 							Description: "Name of the Azure resource group where RSC places all resources created by " +
 								"the feature. RSC assumes the resource group already exists. Changing this forces the " +
 								"RSC feature to be re-onboarded.",
 							ValidateFunc: validation.StringIsNotWhiteSpace,
 						},
-						keyResourceGroupRegion: {
+						shared.KeyResourceGroupRegion: {
 							Type:     schema.TypeString,
 							Optional: true,
 							RequiredWith: []string{
-								keyExocompute + ".0." + keyResourceGroupName,
+								shared.KeyExocompute + ".0." + shared.KeyResourceGroupName,
 							},
 							Description: "Region of the Azure resource group. Should be specified in the standard " +
 								"Azure style, e.g. `eastus`. Changing this forces the RSC feature to be re-onboarded.",
 							ValidateFunc: validation.StringInSlice(gqlregion.AllRegionNames(), false),
 						},
-						keyResourceGroupTags: {
+						shared.KeyResourceGroupTags: {
 							Type: schema.TypeMap,
 							Elem: &schema.Schema{
 								Type: schema.TypeString,
 							},
 							Optional: true,
 							RequiredWith: []string{
-								keyExocompute + ".0." + keyResourceGroupName,
-								keyExocompute + ".0." + keyResourceGroupRegion,
+								shared.KeyExocompute + ".0." + shared.KeyResourceGroupName,
+								shared.KeyExocompute + ".0." + shared.KeyResourceGroupRegion,
 							},
 							Description: "Tags to add to the Azure resource group. Changing this forces the RSC feature " +
 								"to be re-onboarded.",
 						},
-						keyStatus: {
+						shared.KeyStatus: {
 							Type:        schema.TypeString,
 							Computed:    true,
 							Description: "Status of the Exocompute feature.",
@@ -603,33 +604,33 @@ func resourceAzureSubscription() *schema.Resource {
 				MaxItems: 1,
 				Optional: true,
 				AtLeastOneOf: []string{
-					keyCloudNativeArchival,
-					keyCloudNativeBlobProtection,
-					keyCloudNativeProtection,
-					keyCloudNativeUEMKeyManagement,
-					keyPostgresFlexibleServerProtection,
-					keySQLDBProtection,
-					keySQLMIProtection,
-					keyServersAndApps,
+					shared.KeyCloudNativeArchival,
+					shared.KeyCloudNativeBlobProtection,
+					shared.KeyCloudNativeProtection,
+					shared.KeyCloudNativeUEMKeyManagement,
+					shared.KeyPostgresFlexibleServerProtection,
+					shared.KeySQLDBProtection,
+					shared.KeySQLMIProtection,
+					shared.KeyServersAndApps,
 				},
 				Description: "Enable the RSC Exocompute feature for the Azure subscription. Provides snapshot " +
 					"indexing, file recovery, storage tiering, and application-consistent protection of Azure objects.",
 			},
-			keyPostgresFlexibleServerProtection: {
+			shared.KeyPostgresFlexibleServerProtection: {
 				Type: schema.TypeList,
 				Elem: &schema.Resource{
 					Schema: map[string]*schema.Schema{
-						keyPermissionGroups: {
+						shared.KeyPermissionGroups: {
 							Type: schema.TypeSet,
 							Elem: &schema.Schema{
 								Type:         schema.TypeString,
-								ValidateFunc: validatePermissionGroup(core.AzureSubscriptionFeatures(), core.AzurePostgresFlexibleServerProtection),
+								ValidateFunc: shared.ValidatePermissionGroup(core.AzureSubscriptionFeatures(), core.AzurePostgresFlexibleServerProtection),
 							},
 							Optional: true,
 							Description: fmt.Sprintf("Permission groups to assign to the Postgres Flexible Server Protection feature. %s.",
-								possiblePermissionGroups(core.AzureSubscriptionFeatures(), core.AzurePostgresFlexibleServerProtection)),
+								shared.PossiblePermissionGroups(core.AzureSubscriptionFeatures(), core.AzurePostgresFlexibleServerProtection)),
 						},
-						keyPermissions: {
+						shared.KeyPermissions: {
 							Type:     schema.TypeString,
 							Optional: true,
 							Description: "Permissions updated signal. When this field changes, the provider will notify " +
@@ -637,7 +638,7 @@ func resourceAzureSubscription() *schema.Resource {
 								"`rubrik_azure_permissions` data source.",
 							ValidateFunc: validation.StringIsNotWhiteSpace,
 						},
-						keyRegions: {
+						shared.KeyRegions: {
 							Type: schema.TypeSet,
 							Elem: &schema.Schema{
 								Type: schema.TypeString,
@@ -647,7 +648,7 @@ func resourceAzureSubscription() *schema.Resource {
 							Description: "Azure regions to enable the Postgres Flexible Server Protection feature in. " +
 								"Should be specified in the standard Azure style, e.g. `eastus`.",
 						},
-						keyResourceGroupName: {
+						shared.KeyResourceGroupName: {
 							Type:     schema.TypeString,
 							Required: true,
 							Description: "Name of the Azure resource group where RSC places all resources created by " +
@@ -655,14 +656,14 @@ func resourceAzureSubscription() *schema.Resource {
 								"RSC feature to be re-onboarded.",
 							ValidateFunc: validation.StringIsNotWhiteSpace,
 						},
-						keyResourceGroupRegion: {
+						shared.KeyResourceGroupRegion: {
 							Type:     schema.TypeString,
 							Required: true,
 							Description: "Region of the Azure resource group. Should be specified in the standard " +
 								"Azure style, e.g. `eastus`. Changing this forces the RSC feature to be re-onboarded.",
 							ValidateFunc: validation.StringInSlice(gqlregion.AllRegionNames(), false),
 						},
-						keyResourceGroupTags: {
+						shared.KeyResourceGroupTags: {
 							Type: schema.TypeMap,
 							Elem: &schema.Schema{
 								Type: schema.TypeString,
@@ -671,12 +672,12 @@ func resourceAzureSubscription() *schema.Resource {
 							Description: "Tags to add to the Azure resource group. Changing this forces the RSC feature " +
 								"to be re-onboarded.",
 						},
-						keyStatus: {
+						shared.KeyStatus: {
 							Type:        schema.TypeString,
 							Computed:    true,
 							Description: "Status of the Postgres Flexible Server Protection feature.",
 						},
-						keyUserAssignedManagedIdentityName: {
+						shared.KeyUserAssignedManagedIdentityName: {
 							Type:     schema.TypeString,
 							Required: true,
 							Description: "User-assigned managed identity name. RSC assigns this identity to the " +
@@ -684,21 +685,21 @@ func resourceAzureSubscription() *schema.Resource {
 								"Key Vault. Changing this forces the RSC feature to be re-onboarded.",
 							ValidateFunc: validation.StringIsNotWhiteSpace,
 						},
-						keyUserAssignedManagedIdentityPrincipalID: {
+						shared.KeyUserAssignedManagedIdentityPrincipalID: {
 							Type:     schema.TypeString,
 							Required: true,
 							Description: "ID of the service principal object associated with the user-assigned managed " +
 								"identity. Changing this forces the RSC feature to be re-onboarded.",
 							ValidateFunc: validation.StringIsNotWhiteSpace,
 						},
-						keyUserAssignedManagedIdentityRegion: {
+						shared.KeyUserAssignedManagedIdentityRegion: {
 							Type:     schema.TypeString,
 							Required: true,
 							Description: "User-assigned managed identity region. Should be specified in the standard " +
 								"Azure style, e.g. `eastus`. Changing this forces the RSC feature to be re-onboarded.",
 							ValidateFunc: validation.StringInSlice(gqlregion.AllRegionNames(), false),
 						},
-						keyUserAssignedManagedIdentityResourceGroupName: {
+						shared.KeyUserAssignedManagedIdentityResourceGroupName: {
 							Type:     schema.TypeString,
 							Required: true,
 							Description: "User-assigned managed identity resource group name. RSC requires the identity " +
@@ -711,34 +712,34 @@ func resourceAzureSubscription() *schema.Resource {
 				MaxItems: 1,
 				Optional: true,
 				AtLeastOneOf: []string{
-					keyCloudNativeArchival,
-					keyCloudNativeBlobProtection,
-					keyCloudNativeProtection,
-					keyCloudNativeUEMKeyManagement,
-					keyExocompute,
-					keySQLDBProtection,
-					keySQLMIProtection,
-					keyServersAndApps,
+					shared.KeyCloudNativeArchival,
+					shared.KeyCloudNativeBlobProtection,
+					shared.KeyCloudNativeProtection,
+					shared.KeyCloudNativeUEMKeyManagement,
+					shared.KeyExocompute,
+					shared.KeySQLDBProtection,
+					shared.KeySQLMIProtection,
+					shared.KeyServersAndApps,
 				},
 				Description: "Enable the RSC Postgres Flexible Server Protection feature for the Azure subscription. " +
 					"Provides centralized database backup management and recovery for an Azure Database for " +
 					"PostgreSQL flexible server deployment.",
 			},
-			keyServersAndApps: {
+			shared.KeyServersAndApps: {
 				Type: schema.TypeList,
 				Elem: &schema.Resource{
 					Schema: map[string]*schema.Schema{
-						keyPermissionGroups: {
+						shared.KeyPermissionGroups: {
 							Type: schema.TypeSet,
 							Elem: &schema.Schema{
 								Type:         schema.TypeString,
-								ValidateFunc: validatePermissionGroup(core.AzureSubscriptionFeatures(), core.ServerAndApps),
+								ValidateFunc: shared.ValidatePermissionGroup(core.AzureSubscriptionFeatures(), core.ServerAndApps),
 							},
 							Optional: true,
 							Description: fmt.Sprintf("Permission groups to assign to the Servers and Apps feature. %s.",
-								possiblePermissionGroups(core.AzureSubscriptionFeatures(), core.ServerAndApps)),
+								shared.PossiblePermissionGroups(core.AzureSubscriptionFeatures(), core.ServerAndApps)),
 						},
-						keyPermissions: {
+						shared.KeyPermissions: {
 							Type:     schema.TypeString,
 							Optional: true,
 							Description: "Permissions updated signal. When this field changes, the provider will notify " +
@@ -746,7 +747,7 @@ func resourceAzureSubscription() *schema.Resource {
 								"`rubrik_azure_permissions` data source.",
 							ValidateFunc: validation.StringIsNotWhiteSpace,
 						},
-						keyRegions: {
+						shared.KeyRegions: {
 							Type: schema.TypeSet,
 							Elem: &schema.Schema{
 								Type: schema.TypeString,
@@ -756,41 +757,41 @@ func resourceAzureSubscription() *schema.Resource {
 							Description: "Azure regions to enable the Cloud Cluster feature in. Should be specified " +
 								"in the standard Azure style, e.g. `eastus`.",
 						},
-						keyResourceGroupName: {
+						shared.KeyResourceGroupName: {
 							Type:     schema.TypeString,
 							Optional: true,
 							RequiredWith: []string{
-								keyServersAndApps + ".0." + keyResourceGroupRegion,
+								shared.KeyServersAndApps + ".0." + shared.KeyResourceGroupRegion,
 							},
 							Description: "Name of the Azure resource group where RSC places all resources created by " +
 								"the feature. RSC assumes the resource group already exists. Changing this forces the " +
 								"RSC feature to be re-onboarded.",
 							ValidateFunc: validation.StringIsNotWhiteSpace,
 						},
-						keyResourceGroupRegion: {
+						shared.KeyResourceGroupRegion: {
 							Type:     schema.TypeString,
 							Optional: true,
 							RequiredWith: []string{
-								keyServersAndApps + ".0." + keyResourceGroupName,
+								shared.KeyServersAndApps + ".0." + shared.KeyResourceGroupName,
 							},
 							Description: "Region of the Azure resource group. Should be specified in the standard " +
 								"Azure style, e.g. `eastus`. Changing this forces the RSC feature to be re-onboarded.",
 							ValidateFunc: validation.StringInSlice(gqlregion.AllRegionNames(), false),
 						},
-						keyResourceGroupTags: {
+						shared.KeyResourceGroupTags: {
 							Type: schema.TypeMap,
 							Elem: &schema.Schema{
 								Type: schema.TypeString,
 							},
 							Optional: true,
 							RequiredWith: []string{
-								keyServersAndApps + ".0." + keyResourceGroupName,
-								keyServersAndApps + ".0." + keyResourceGroupRegion,
+								shared.KeyServersAndApps + ".0." + shared.KeyResourceGroupName,
+								shared.KeyServersAndApps + ".0." + shared.KeyResourceGroupRegion,
 							},
 							Description: "Tags to add to the Azure resource group. Changing this forces the RSC feature " +
 								"to be re-onboarded.",
 						},
-						keyStatus: {
+						shared.KeyStatus: {
 							Type:        schema.TypeString,
 							Computed:    true,
 							Description: "Status of the Cloud Cluster feature.",
@@ -800,33 +801,33 @@ func resourceAzureSubscription() *schema.Resource {
 				MaxItems: 1,
 				Optional: true,
 				AtLeastOneOf: []string{
-					keyCloudNativeArchival,
-					keyCloudNativeBlobProtection,
-					keyCloudNativeProtection,
-					keyCloudNativeUEMKeyManagement,
-					keyExocompute,
-					keyPostgresFlexibleServerProtection,
-					keySQLDBProtection,
-					keySQLMIProtection,
+					shared.KeyCloudNativeArchival,
+					shared.KeyCloudNativeBlobProtection,
+					shared.KeyCloudNativeProtection,
+					shared.KeyCloudNativeUEMKeyManagement,
+					shared.KeyExocompute,
+					shared.KeyPostgresFlexibleServerProtection,
+					shared.KeySQLDBProtection,
+					shared.KeySQLMIProtection,
 				},
 				Description: "Enable the RSC Cloud Cluster feature for the Azure subscription. Provides " +
 					"ability to deploy Rubrik Cloud Data Management (CDM) clusters in Azure.",
 			},
-			keySQLDBProtection: {
+			shared.KeySQLDBProtection: {
 				Type: schema.TypeList,
 				Elem: &schema.Resource{
 					Schema: map[string]*schema.Schema{
-						keyPermissionGroups: {
+						shared.KeyPermissionGroups: {
 							Type: schema.TypeSet,
 							Elem: &schema.Schema{
 								Type:         schema.TypeString,
-								ValidateFunc: validatePermissionGroup(core.AzureSubscriptionFeatures(), core.AzureSQLDBProtection),
+								ValidateFunc: shared.ValidatePermissionGroup(core.AzureSubscriptionFeatures(), core.AzureSQLDBProtection),
 							},
 							Optional: true,
 							Description: fmt.Sprintf("Permission groups to assign to the SQL DB Protection feature. %s.",
-								possiblePermissionGroups(core.AzureSubscriptionFeatures(), core.AzureSQLDBProtection)),
+								shared.PossiblePermissionGroups(core.AzureSubscriptionFeatures(), core.AzureSQLDBProtection)),
 						},
-						keyPermissions: {
+						shared.KeyPermissions: {
 							Type:     schema.TypeString,
 							Optional: true,
 							Description: "Permissions updated signal. When this field changes, the provider will notify " +
@@ -834,7 +835,7 @@ func resourceAzureSubscription() *schema.Resource {
 								"`rubrik_azure_permissions` data source.",
 							ValidateFunc: validation.StringIsNotWhiteSpace,
 						},
-						keyRegions: {
+						shared.KeyRegions: {
 							Type: schema.TypeSet,
 							Elem: &schema.Schema{
 								Type: schema.TypeString,
@@ -844,46 +845,46 @@ func resourceAzureSubscription() *schema.Resource {
 							Description: "Azure regions to enable the SQL DB Protection feature in. Should be " +
 								"specified in the standard Azure style, e.g. `eastus`.",
 						},
-						keyResourceGroupName: {
+						shared.KeyResourceGroupName: {
 							Type:     schema.TypeString,
 							Optional: true,
 							RequiredWith: []string{
-								keySQLDBProtection + ".0." + keyResourceGroupRegion,
+								shared.KeySQLDBProtection + ".0." + shared.KeyResourceGroupRegion,
 							},
 							Description: "Name of the Azure resource group where RSC places all resources created by " +
 								"the feature. RSC assumes the resource group already exists. Changing this forces the " +
 								"RSC feature to be re-onboarded.",
 							ValidateFunc: validation.StringIsNotWhiteSpace,
 						},
-						keyResourceGroupRegion: {
+						shared.KeyResourceGroupRegion: {
 							Type:     schema.TypeString,
 							Optional: true,
 							RequiredWith: []string{
-								keySQLDBProtection + ".0." + keyResourceGroupName,
+								shared.KeySQLDBProtection + ".0." + shared.KeyResourceGroupName,
 							},
 							Description: "Region of the Azure resource group. Should be specified in the standard " +
 								"Azure style, e.g. `eastus`. Changing this forces the RSC feature to be re-onboarded.",
 							ValidateFunc: validation.StringInSlice(gqlregion.AllRegionNames(), false),
 						},
-						keyResourceGroupTags: {
+						shared.KeyResourceGroupTags: {
 							Type: schema.TypeMap,
 							Elem: &schema.Schema{
 								Type: schema.TypeString,
 							},
 							Optional: true,
 							RequiredWith: []string{
-								keySQLDBProtection + ".0." + keyResourceGroupName,
-								keySQLDBProtection + ".0." + keyResourceGroupRegion,
+								shared.KeySQLDBProtection + ".0." + shared.KeyResourceGroupName,
+								shared.KeySQLDBProtection + ".0." + shared.KeyResourceGroupRegion,
 							},
 							Description: "Tags to add to the Azure resource group. Changing this forces the RSC feature " +
 								"to be re-onboarded.",
 						},
-						keyStatus: {
+						shared.KeyStatus: {
 							Type:        schema.TypeString,
 							Computed:    true,
 							Description: "Status of the SQL DB Protection feature.",
 						},
-						keyUserAssignedManagedIdentityName: {
+						shared.KeyUserAssignedManagedIdentityName: {
 							Type:     schema.TypeString,
 							Optional: true,
 							Description: "User-assigned managed identity name. Required once the RSC account has the " +
@@ -894,12 +895,12 @@ func resourceAzureSubscription() *schema.Resource {
 								"Changing this forces the RSC feature to be re-onboarded.",
 							ValidateFunc: validation.StringIsNotWhiteSpace,
 							RequiredWith: []string{
-								keySQLDBProtection + ".0." + keyUserAssignedManagedIdentityPrincipalID,
-								keySQLDBProtection + ".0." + keyUserAssignedManagedIdentityRegion,
-								keySQLDBProtection + ".0." + keyUserAssignedManagedIdentityResourceGroupName,
+								shared.KeySQLDBProtection + ".0." + shared.KeyUserAssignedManagedIdentityPrincipalID,
+								shared.KeySQLDBProtection + ".0." + shared.KeyUserAssignedManagedIdentityRegion,
+								shared.KeySQLDBProtection + ".0." + shared.KeyUserAssignedManagedIdentityResourceGroupName,
 							},
 						},
-						keyUserAssignedManagedIdentityPrincipalID: {
+						shared.KeyUserAssignedManagedIdentityPrincipalID: {
 							Type:     schema.TypeString,
 							Optional: true,
 							Description: "ID of the service principal object associated with the user-assigned managed " +
@@ -911,12 +912,12 @@ func resourceAzureSubscription() *schema.Resource {
 								"feature to be re-onboarded.",
 							ValidateFunc: validation.StringIsNotWhiteSpace,
 							RequiredWith: []string{
-								keySQLDBProtection + ".0." + keyUserAssignedManagedIdentityName,
-								keySQLDBProtection + ".0." + keyUserAssignedManagedIdentityRegion,
-								keySQLDBProtection + ".0." + keyUserAssignedManagedIdentityResourceGroupName,
+								shared.KeySQLDBProtection + ".0." + shared.KeyUserAssignedManagedIdentityName,
+								shared.KeySQLDBProtection + ".0." + shared.KeyUserAssignedManagedIdentityRegion,
+								shared.KeySQLDBProtection + ".0." + shared.KeyUserAssignedManagedIdentityResourceGroupName,
 							},
 						},
-						keyUserAssignedManagedIdentityRegion: {
+						shared.KeyUserAssignedManagedIdentityRegion: {
 							Type:     schema.TypeString,
 							Optional: true,
 							Description: "User-assigned managed identity region. Should be specified in the standard Azure " +
@@ -928,12 +929,12 @@ func resourceAzureSubscription() *schema.Resource {
 								"feature to be re-onboarded.",
 							ValidateFunc: validation.StringInSlice(gqlregion.AllRegionNames(), false),
 							RequiredWith: []string{
-								keySQLDBProtection + ".0." + keyUserAssignedManagedIdentityName,
-								keySQLDBProtection + ".0." + keyUserAssignedManagedIdentityPrincipalID,
-								keySQLDBProtection + ".0." + keyUserAssignedManagedIdentityResourceGroupName,
+								shared.KeySQLDBProtection + ".0." + shared.KeyUserAssignedManagedIdentityName,
+								shared.KeySQLDBProtection + ".0." + shared.KeyUserAssignedManagedIdentityPrincipalID,
+								shared.KeySQLDBProtection + ".0." + shared.KeyUserAssignedManagedIdentityResourceGroupName,
 							},
 						},
-						keyUserAssignedManagedIdentityResourceGroupName: {
+						shared.KeyUserAssignedManagedIdentityResourceGroupName: {
 							Type:     schema.TypeString,
 							Optional: true,
 							Description: "User-assigned managed identity resource group name. Required once the RSC account " +
@@ -944,9 +945,9 @@ func resourceAzureSubscription() *schema.Resource {
 								"existing configurations. Changing this forces the RSC feature to be re-onboarded.",
 							ValidateFunc: validation.StringIsNotWhiteSpace,
 							RequiredWith: []string{
-								keySQLDBProtection + ".0." + keyUserAssignedManagedIdentityName,
-								keySQLDBProtection + ".0." + keyUserAssignedManagedIdentityPrincipalID,
-								keySQLDBProtection + ".0." + keyUserAssignedManagedIdentityRegion,
+								shared.KeySQLDBProtection + ".0." + shared.KeyUserAssignedManagedIdentityName,
+								shared.KeySQLDBProtection + ".0." + shared.KeyUserAssignedManagedIdentityPrincipalID,
+								shared.KeySQLDBProtection + ".0." + shared.KeyUserAssignedManagedIdentityRegion,
 							},
 						},
 					},
@@ -954,33 +955,33 @@ func resourceAzureSubscription() *schema.Resource {
 				MaxItems: 1,
 				Optional: true,
 				AtLeastOneOf: []string{
-					keyCloudNativeArchival,
-					keyCloudNativeBlobProtection,
-					keyCloudNativeProtection,
-					keyCloudNativeUEMKeyManagement,
-					keyExocompute,
-					keyPostgresFlexibleServerProtection,
-					keySQLMIProtection,
-					keyServersAndApps,
+					shared.KeyCloudNativeArchival,
+					shared.KeyCloudNativeBlobProtection,
+					shared.KeyCloudNativeProtection,
+					shared.KeyCloudNativeUEMKeyManagement,
+					shared.KeyExocompute,
+					shared.KeyPostgresFlexibleServerProtection,
+					shared.KeySQLMIProtection,
+					shared.KeyServersAndApps,
 				},
 				Description: "Enable the RSC SQL DB Protection feature for the Azure subscription. Provides " +
 					"centralized database backup management and recovery in an Azure SQL Database deployment.",
 			},
-			keySQLMIProtection: {
+			shared.KeySQLMIProtection: {
 				Type: schema.TypeList,
 				Elem: &schema.Resource{
 					Schema: map[string]*schema.Schema{
-						keyPermissionGroups: {
+						shared.KeyPermissionGroups: {
 							Type: schema.TypeSet,
 							Elem: &schema.Schema{
 								Type:         schema.TypeString,
-								ValidateFunc: validatePermissionGroup(core.AzureSubscriptionFeatures(), core.AzureSQLMIProtection),
+								ValidateFunc: shared.ValidatePermissionGroup(core.AzureSubscriptionFeatures(), core.AzureSQLMIProtection),
 							},
 							Optional: true,
 							Description: fmt.Sprintf("Permission groups to assign to the SQL MI Protection feature. %s.",
-								possiblePermissionGroups(core.AzureSubscriptionFeatures(), core.AzureSQLMIProtection)),
+								shared.PossiblePermissionGroups(core.AzureSubscriptionFeatures(), core.AzureSQLMIProtection)),
 						},
-						keyPermissions: {
+						shared.KeyPermissions: {
 							Type:     schema.TypeString,
 							Optional: true,
 							Description: "Permissions updated signal. When this field changes, the provider will notify " +
@@ -988,7 +989,7 @@ func resourceAzureSubscription() *schema.Resource {
 								"`rubrik_azure_permissions` data source.",
 							ValidateFunc: validation.StringIsNotWhiteSpace,
 						},
-						keyRegions: {
+						shared.KeyRegions: {
 							Type: schema.TypeSet,
 							Elem: &schema.Schema{
 								Type: schema.TypeString,
@@ -998,7 +999,7 @@ func resourceAzureSubscription() *schema.Resource {
 							Description: "Azure regions to enable the SQL MI Protection feature in. Should be " +
 								"specified in the standard Azure style, e.g. `eastus`.",
 						},
-						keyStatus: {
+						shared.KeyStatus: {
 							Type:        schema.TypeString,
 							Computed:    true,
 							Description: "Status of the SQL MI Protection feature.",
@@ -1008,19 +1009,19 @@ func resourceAzureSubscription() *schema.Resource {
 				MaxItems: 1,
 				Optional: true,
 				AtLeastOneOf: []string{
-					keyCloudNativeArchival,
-					keyCloudNativeBlobProtection,
-					keyCloudNativeProtection,
-					keyCloudNativeUEMKeyManagement,
-					keyExocompute,
-					keyPostgresFlexibleServerProtection,
-					keySQLDBProtection,
-					keyServersAndApps,
+					shared.KeyCloudNativeArchival,
+					shared.KeyCloudNativeBlobProtection,
+					shared.KeyCloudNativeProtection,
+					shared.KeyCloudNativeUEMKeyManagement,
+					shared.KeyExocompute,
+					shared.KeyPostgresFlexibleServerProtection,
+					shared.KeySQLDBProtection,
+					shared.KeyServersAndApps,
 				},
 				Description: "Enable the RSC SQL MI Protection feature for the Azure subscription. Provides " +
 					"centralized database backup management and recovery for an Azure SQL Managed Instance deployment.",
 			},
-			keyEntraGroupID: {
+			shared.KeyEntraGroupID: {
 				Type:     schema.TypeString,
 				Optional: true,
 				Computed: true,
@@ -1029,20 +1030,20 @@ func resourceAzureSubscription() *schema.Resource {
 					"subscriptions in the same tenant.",
 				ValidateFunc: validation.IsUUID,
 			},
-			keySubscriptionID: {
+			shared.KeySubscriptionID: {
 				Type:         schema.TypeString,
 				Required:     true,
 				ForceNew:     true,
 				Description:  "Azure subscription ID. Changing this forces a new resource to be created.",
 				ValidateFunc: validation.IsUUID,
 			},
-			keySubscriptionName: {
+			shared.KeySubscriptionName: {
 				Type:         schema.TypeString,
 				Optional:     true,
 				Description:  "Azure subscription name.",
 				ValidateFunc: validation.StringIsNotWhiteSpace,
 			},
-			keyTenantDomain: {
+			shared.KeyTenantDomain: {
 				Type:         schema.TypeString,
 				Required:     true,
 				ForceNew:     true,
@@ -1075,10 +1076,10 @@ func azureCustomizeDiffSubscription(ctx context.Context, diff *schema.ResourceDi
 	// Force a diff when the user's configured entra_group_id differs from
 	// the state value. Without this, the Optional+Computed combination
 	// causes Terraform SDK v2 to suppress user-initiated changes.
-	if diff.Id() != "" && diff.HasChange(keyEntraGroupID) {
-		oldVal, newVal := diff.GetChange(keyEntraGroupID)
+	if diff.Id() != "" && diff.HasChange(shared.KeyEntraGroupID) {
+		oldVal, newVal := diff.GetChange(shared.KeyEntraGroupID)
 		if newVal.(string) != "" && oldVal.(string) != newVal.(string) {
-			if err := diff.SetNew(keyEntraGroupID, newVal); err != nil {
+			if err := diff.SetNew(shared.KeyEntraGroupID, newVal); err != nil {
 				return err
 			}
 		}
@@ -1087,14 +1088,14 @@ func azureCustomizeDiffSubscription(ctx context.Context, diff *schema.ResourceDi
 	// Prevent removal of cloud_discovery when protection features are
 	// enabled. The Cloud Discovery feature is currently not required when
 	// onboarding protection features for a new account.
-	if diff.Id() != "" && diff.HasChange(keyCloudDiscovery) {
-		if block := diff.Get(keyCloudDiscovery).([]any); len(block) == 0 {
+	if diff.Id() != "" && diff.HasChange(shared.KeyCloudDiscovery) {
+		if block := diff.Get(shared.KeyCloudDiscovery).([]any); len(block) == 0 {
 			protectionKeys := []string{
-				keyCloudNativeProtection,
-				keyCloudNativeBlobProtection,
-				keyPostgresFlexibleServerProtection,
-				keySQLDBProtection,
-				keySQLMIProtection,
+				shared.KeyCloudNativeProtection,
+				shared.KeyCloudNativeBlobProtection,
+				shared.KeyPostgresFlexibleServerProtection,
+				shared.KeySQLDBProtection,
+				shared.KeySQLMIProtection,
 			}
 			for _, key := range protectionKeys {
 				if block := diff.Get(key).([]any); len(block) > 0 {
@@ -1108,15 +1109,15 @@ func azureCustomizeDiffSubscription(ctx context.Context, diff *schema.ResourceDi
 	// Server Protection feature to live in the same resource group as the
 	// feature itself. Catch a mismatch here, where the field names are visible,
 	// rather than letting RSC reject the apply.
-	if blocks := diff.Get(keyPostgresFlexibleServerProtection).([]any); len(blocks) > 0 && blocks[0] != nil {
+	if blocks := diff.Get(shared.KeyPostgresFlexibleServerProtection).([]any); len(blocks) > 0 && blocks[0] != nil {
 		block := blocks[0].(map[string]any)
-		featureRG, _ := block[keyResourceGroupName].(string)
-		identityRG, _ := block[keyUserAssignedManagedIdentityResourceGroupName].(string)
+		featureRG, _ := block[shared.KeyResourceGroupName].(string)
+		identityRG, _ := block[shared.KeyUserAssignedManagedIdentityResourceGroupName].(string)
 		if identityRG != "" && featureRG != "" && identityRG != featureRG {
 			return fmt.Errorf("%s: %s must match %s (%q != %q), RSC requires the user-assigned "+
 				"managed identity to be in the feature's resource group",
-				keyPostgresFlexibleServerProtection, keyUserAssignedManagedIdentityResourceGroupName,
-				keyResourceGroupName, identityRG, featureRG)
+				shared.KeyPostgresFlexibleServerProtection, shared.KeyUserAssignedManagedIdentityResourceGroupName,
+				shared.KeyResourceGroupName, identityRG, featureRG)
 		}
 	}
 
@@ -1128,7 +1129,7 @@ func azureCustomizeDiffSubscription(ctx context.Context, diff *schema.ResourceDi
 func azureCreateSubscription(ctx context.Context, d *schema.ResourceData, m any) diag.Diagnostics {
 	tflog.Trace(ctx, "azureCreateSubscription")
 
-	client, err := m.(*client).polaris()
+	client, err := m.(*shared.Client).Polaris()
 	if err != nil {
 		return diag.FromErr(err)
 	}
@@ -1172,7 +1173,7 @@ func azureCreateSubscription(ctx context.Context, d *schema.ResourceData, m any)
 func azureReadSubscription(ctx context.Context, d *schema.ResourceData, m any) diag.Diagnostics {
 	tflog.Trace(ctx, "azureReadSubscription")
 
-	client, err := m.(*client).polaris()
+	client, err := m.(*shared.Client).Polaris()
 	if err != nil {
 		return diag.FromErr(err)
 	}
@@ -1202,16 +1203,16 @@ func azureReadSubscription(ctx context.Context, d *schema.ResourceData, m any) d
 		}
 	}
 
-	if err := d.Set(keyEntraGroupID, account.EntraGroupID); err != nil {
+	if err := d.Set(shared.KeyEntraGroupID, account.EntraGroupID); err != nil {
 		return diag.FromErr(err)
 	}
-	if err := d.Set(keySubscriptionID, account.NativeID.String()); err != nil {
+	if err := d.Set(shared.KeySubscriptionID, account.NativeID.String()); err != nil {
 		return diag.FromErr(err)
 	}
-	if err := d.Set(keySubscriptionName, account.Name); err != nil {
+	if err := d.Set(shared.KeySubscriptionName, account.Name); err != nil {
 		return diag.FromErr(err)
 	}
-	if err := d.Set(keyTenantDomain, account.TenantDomain); err != nil {
+	if err := d.Set(shared.KeyTenantDomain, account.TenantDomain); err != nil {
 		return diag.FromErr(err)
 	}
 
@@ -1223,8 +1224,8 @@ func azureReadSubscription(ctx context.Context, d *schema.ResourceData, m any) d
 func azureUpdateSubscription(ctx context.Context, d *schema.ResourceData, m any) diag.Diagnostics {
 	tflog.Trace(ctx, "azureUpdateSubscription")
 
-	client := m.(*client)
-	polarisClient, err := client.polaris()
+	client := m.(*shared.Client)
+	polarisClient, err := client.Polaris()
 	if err != nil {
 		return diag.FromErr(err)
 	}
@@ -1368,22 +1369,22 @@ func azureUpdateSubscription(ctx context.Context, d *schema.ResourceData, m any)
 		case opRemoveFeature, opTemporaryRemoveFeature:
 			deleteSnapshots := false
 			if update.op == opRemoveFeature {
-				deleteSnapshots = d.Get(keyDeleteSnapshotsOnDestroy).(bool)
+				deleteSnapshots = d.Get(shared.KeyDeleteSnapshotsOnDestroy).(bool)
 			}
 			if err := azure.Wrap(polarisClient).RemoveSubscription(ctx, accountID, feature, deleteSnapshots); err != nil {
 				return diag.FromErr(err)
 			}
 		case opUpdateSubscription:
-			for _, permGroup := range update.block[keyPermissionGroups].(*schema.Set).List() {
+			for _, permGroup := range update.block[shared.KeyPermissionGroups].(*schema.Set).List() {
 				feature = feature.WithPermissionGroups(core.PermissionGroup(permGroup.(string)))
 			}
 			var opts []azure.OptionFunc
-			if regions, ok := update.block[keyRegions]; ok {
+			if regions, ok := update.block[shared.KeyRegions]; ok {
 				for _, region := range regions.(*schema.Set).List() {
 					opts = append(opts, azure.Region(region.(string)))
 				}
 			}
-			if groupID, ok := d.GetOk(keyEntraGroupID); ok {
+			if groupID, ok := d.GetOk(shared.KeyEntraGroupID); ok {
 				opts = append(opts, azure.EntraGroupID(groupID.(string)))
 			}
 			if err := azure.Wrap(polarisClient).UpdateSubscription(ctx, accountID, feature, opts...); err != nil {
@@ -1396,8 +1397,8 @@ func azureUpdateSubscription(ctx context.Context, d *schema.ResourceData, m any)
 		}
 	}
 
-	if d.HasChange(keySubscriptionName) {
-		opts := []azure.OptionFunc{azure.Name(d.Get(keySubscriptionName).(string))}
+	if d.HasChange(shared.KeySubscriptionName) {
+		opts := []azure.OptionFunc{azure.Name(d.Get(shared.KeySubscriptionName).(string))}
 		if err = azure.Wrap(polarisClient).UpdateSubscription(ctx, accountID, core.FeatureAll, opts...); err != nil {
 			return diag.FromErr(err)
 		}
@@ -1407,8 +1408,8 @@ func azureUpdateSubscription(ctx context.Context, d *schema.ResourceData, m any)
 	// the opUpdateSubscription case above already carried the Entra update.
 	// UpgradeCloudAccountPermissionsWithoutOAuth requires a real feature, so
 	// we pick the first active one.
-	if d.HasChange(keyEntraGroupID) && !slices.ContainsFunc(updates, func(u updateOp) bool { return u.op == opUpdateSubscription }) {
-		if groupID, ok := d.GetOk(keyEntraGroupID); ok {
+	if d.HasChange(shared.KeyEntraGroupID) && !slices.ContainsFunc(updates, func(u updateOp) bool { return u.op == opUpdateSubscription }) {
+		if groupID, ok := d.GetOk(shared.KeyEntraGroupID); ok {
 			for key, featureDef := range azureKeyFeatureMap {
 				if block, ok := d.GetOk(key); ok && len(block.([]any)) > 0 {
 					if err = azure.Wrap(polarisClient).UpdateSubscription(ctx, accountID, featureDef.feature, azure.EntraGroupID(groupID.(string))); err != nil {
@@ -1429,7 +1430,7 @@ func azureUpdateSubscription(ctx context.Context, d *schema.ResourceData, m any)
 func azureDeleteSubscription(ctx context.Context, d *schema.ResourceData, m any) diag.Diagnostics {
 	tflog.Trace(ctx, "azureDeleteSubscription")
 
-	client, err := m.(*client).polaris()
+	client, err := m.(*shared.Client).Polaris()
 	if err != nil {
 		return diag.FromErr(err)
 	}
@@ -1453,7 +1454,7 @@ func azureDeleteSubscription(ctx context.Context, d *schema.ResourceData, m any)
 			continue
 		}
 
-		deleteSnapshots := d.Get(keyDeleteSnapshotsOnDestroy).(bool)
+		deleteSnapshots := d.Get(shared.KeyDeleteSnapshotsOnDestroy).(bool)
 		err = azure.Wrap(client).RemoveSubscription(ctx, accountID, featureKey.feature, deleteSnapshots)
 		if err != nil && !errors.Is(err, graphql.ErrNotFound) {
 			return diag.FromErr(err)
@@ -1495,77 +1496,77 @@ type orderedFeature struct {
 // implicit relationship between CLOUD_NATIVE_ARCHIVAL and
 // CLOUD_NATIVE_ARCHIVAL_ENCRYPTION.
 var azureKeyFeatureMap = map[string]orderedFeature{
-	keyCloudDiscovery: {
+	shared.KeyCloudDiscovery: {
 		feature:          core.FeatureCloudDiscovery,
 		orderAdd:         99,
 		orderRemove:      309,
 		orderSplitAdd:    217,
 		orderSplitRemove: 216,
 	},
-	keyCloudNativeArchival: {
+	shared.KeyCloudNativeArchival: {
 		feature:          core.FeatureCloudNativeArchival,
 		orderAdd:         100,
 		orderRemove:      301,
 		orderSplitAdd:    202,
 		orderSplitRemove: 201,
 	},
-	keyCloudNativeArchivalEncryption: {
+	shared.KeyCloudNativeArchivalEncryption: {
 		feature:          core.FeatureCloudNativeArchivalEncryption,
 		orderAdd:         101,
 		orderRemove:      300,
 		orderSplitAdd:    203,
 		orderSplitRemove: 200,
 	},
-	keyCloudNativeBlobProtection: {
+	shared.KeyCloudNativeBlobProtection: {
 		feature:          core.FeatureCloudNativeBlobProtection,
 		orderAdd:         102,
 		orderRemove:      302,
 		orderSplitAdd:    205,
 		orderSplitRemove: 204,
 	},
-	keyCloudNativeProtection: {
+	shared.KeyCloudNativeProtection: {
 		feature:          core.FeatureCloudNativeProtection,
 		orderAdd:         103,
 		orderRemove:      303,
 		orderSplitAdd:    207,
 		orderSplitRemove: 206,
 	},
-	keyCloudNativeUEMKeyManagement: {
+	shared.KeyCloudNativeUEMKeyManagement: {
 		feature:          core.FeatureCloudNativeUEMKeyManagement,
 		orderAdd:         109,
 		orderRemove:      310,
 		orderSplitAdd:    221,
 		orderSplitRemove: 220,
 	},
-	keyExocompute: {
+	shared.KeyExocompute: {
 		feature:          core.FeatureExocompute,
 		orderAdd:         104,
 		orderRemove:      304,
 		orderSplitAdd:    209,
 		orderSplitRemove: 208,
 	},
-	keyPostgresFlexibleServerProtection: {
+	shared.KeyPostgresFlexibleServerProtection: {
 		feature:          core.FeatureAzurePostgresFlexibleServerProtection,
 		orderAdd:         108,
 		orderRemove:      308,
 		orderSplitAdd:    219,
 		orderSplitRemove: 218,
 	},
-	keySQLDBProtection: {
+	shared.KeySQLDBProtection: {
 		feature:          core.FeatureAzureSQLDBProtection,
 		orderAdd:         105,
 		orderRemove:      305,
 		orderSplitAdd:    211,
 		orderSplitRemove: 210,
 	},
-	keySQLMIProtection: {
+	shared.KeySQLMIProtection: {
 		feature:          core.FeatureAzureSQLMIProtection,
 		orderAdd:         106,
 		orderRemove:      306,
 		orderSplitAdd:    213,
 		orderSplitRemove: 212,
 	},
-	keyServersAndApps: {
+	shared.KeyServersAndApps: {
 		feature:          core.FeatureServerAndApps,
 		orderAdd:         107,
 		orderRemove:      307,
@@ -1576,20 +1577,20 @@ var azureKeyFeatureMap = map[string]orderedFeature{
 
 // addAzureFeature onboards the RSC feature for the Azure subscription.
 func addAzureFeature(ctx context.Context, d *schema.ResourceData, client *polaris.Client, feature core.Feature, block map[string]any) (uuid.UUID, error) {
-	id, err := uuid.Parse(d.Get(keySubscriptionID).(string))
+	id, err := uuid.Parse(d.Get(shared.KeySubscriptionID).(string))
 	if err != nil {
 		return uuid.Nil, err
 	}
 
 	var opts []azure.OptionFunc
-	if name, ok := d.GetOk(keySubscriptionName); ok {
+	if name, ok := d.GetOk(shared.KeySubscriptionName); ok {
 		opts = append(opts, azure.Name(name.(string)))
 	}
-	if groupID, ok := d.GetOk(keyEntraGroupID); ok {
+	if groupID, ok := d.GetOk(shared.KeyEntraGroupID); ok {
 		opts = append(opts, azure.EntraGroupID(groupID.(string)))
 	}
 
-	if regions, ok := block[keyRegions]; ok {
+	if regions, ok := block[shared.KeyRegions]; ok {
 		for _, region := range regions.(*schema.Set).List() {
 			opts = append(opts, azure.Region(region.(string)))
 		}
@@ -1601,13 +1602,13 @@ func addAzureFeature(ctx context.Context, d *schema.ResourceData, client *polari
 		opts = append(opts, miOpt)
 	}
 
-	if permGroups, ok := block[keyPermissionGroups]; ok {
+	if permGroups, ok := block[shared.KeyPermissionGroups]; ok {
 		for _, permGroup := range permGroups.(*schema.Set).List() {
 			feature = feature.WithPermissionGroups(core.PermissionGroup(permGroup.(string)))
 		}
 	}
 
-	return azure.Wrap(client).AddSubscription(ctx, azure.Subscription(id, d.Get(keyTenantDomain).(string)), feature, opts...)
+	return azure.Wrap(client).AddSubscription(ctx, azure.Subscription(id, d.Get(shared.KeyTenantDomain).(string)), feature, opts...)
 }
 
 // updateAzureFeatureState updates the local state with the feature information.
@@ -1623,7 +1624,7 @@ func updateAzureFeatureState(d *schema.ResourceData, key string, feature azure.F
 	for _, permGroup := range feature.PermissionGroups {
 		permGroups.Add(string(permGroup))
 	}
-	block[keyPermissionGroups] = &permGroups
+	block[shared.KeyPermissionGroups] = &permGroups
 
 	// RSC doesn't use regions for the Cloud Native UEM Key Management feature,
 	// so its block has no regions field.
@@ -1632,26 +1633,26 @@ func updateAzureFeatureState(d *schema.ResourceData, key string, feature azure.F
 		for _, region := range feature.Regions {
 			regions.Add(region)
 		}
-		block[keyRegions] = &regions
+		block[shared.KeyRegions] = &regions
 	}
-	block[keyStatus] = string(feature.Status)
+	block[shared.KeyStatus] = string(feature.Status)
 
 	if feature.SupportResourceGroup() {
 		tags := make(map[string]any, len(feature.ResourceGroup.Tags))
 		for key, value := range feature.ResourceGroup.Tags {
 			tags[key] = value
 		}
-		block[keyResourceGroupName] = feature.ResourceGroup.Name
-		block[keyResourceGroupRegion] = feature.ResourceGroup.Region
-		block[keyResourceGroupTags] = tags
+		block[shared.KeyResourceGroupName] = feature.ResourceGroup.Name
+		block[shared.KeyResourceGroupRegion] = feature.ResourceGroup.Region
+		block[shared.KeyResourceGroupTags] = tags
 	}
 
 	// Note, RSC only returns the name and the principal ID of the user-assigned
 	// managed identity, not its region or resource group. Those two fields keep
 	// the values already in state, so drift in them is not detected.
 	if feature.Equal(core.FeatureAzureSQLDBProtection) || feature.Equal(core.FeatureAzurePostgresFlexibleServerProtection) {
-		block[keyUserAssignedManagedIdentityName] = feature.UserAssignedManagedIdentity.Name
-		block[keyUserAssignedManagedIdentityPrincipalID] = feature.UserAssignedManagedIdentity.PrincipalID
+		block[shared.KeyUserAssignedManagedIdentityName] = feature.UserAssignedManagedIdentity.Name
+		block[shared.KeyUserAssignedManagedIdentityPrincipalID] = feature.UserAssignedManagedIdentity.PrincipalID
 	}
 
 	if err := d.Set(key, []any{block}); err != nil {
@@ -1665,15 +1666,15 @@ func updateAzureFeatureState(d *schema.ResourceData, key string, feature azure.F
 // information.
 func fromAzureResourceGroup(block map[string]any) (azure.OptionFunc, bool) {
 	var name string
-	if v, ok := block[keyResourceGroupName]; ok {
+	if v, ok := block[shared.KeyResourceGroupName]; ok {
 		name = v.(string)
 	}
 	var region string
-	if v, ok := block[keyResourceGroupRegion]; ok {
+	if v, ok := block[shared.KeyResourceGroupRegion]; ok {
 		region = v.(string)
 	}
 	tags := make(map[string]string)
-	if rgTags, ok := block[keyResourceGroupTags]; ok {
+	if rgTags, ok := block[shared.KeyResourceGroupTags]; ok {
 		for key, value := range rgTags.(map[string]any) {
 			tags[key] = value.(string)
 		}
@@ -1690,19 +1691,19 @@ func fromAzureResourceGroup(block map[string]any) (azure.OptionFunc, bool) {
 // user-assigned managed identity information.
 func fromAzureUserAssignedManagedIdentity(block map[string]any) (azure.OptionFunc, bool) {
 	var name string
-	if v, ok := block[keyUserAssignedManagedIdentityName]; ok {
+	if v, ok := block[shared.KeyUserAssignedManagedIdentityName]; ok {
 		name = v.(string)
 	}
 	var principalID string
-	if v, ok := block[keyUserAssignedManagedIdentityPrincipalID]; ok {
+	if v, ok := block[shared.KeyUserAssignedManagedIdentityPrincipalID]; ok {
 		principalID = v.(string)
 	}
 	var region string
-	if v, ok := block[keyUserAssignedManagedIdentityRegion]; ok {
+	if v, ok := block[shared.KeyUserAssignedManagedIdentityRegion]; ok {
 		region = v.(string)
 	}
 	var rgName string
-	if v, ok := block[keyUserAssignedManagedIdentityResourceGroupName]; ok {
+	if v, ok := block[shared.KeyUserAssignedManagedIdentityResourceGroupName]; ok {
 		rgName = v.(string)
 	}
 
@@ -1717,13 +1718,13 @@ func fromAzureUserAssignedManagedIdentity(block map[string]any) (azure.OptionFun
 // different.
 func diffAzureFeatureRegions(oldBlock, newBlock map[string]any) bool {
 	var oldRegions []string
-	if v, ok := oldBlock[keyRegions]; ok {
+	if v, ok := oldBlock[shared.KeyRegions]; ok {
 		for _, region := range v.(*schema.Set).List() {
 			oldRegions = append(oldRegions, region.(string))
 		}
 	}
 	var newRegions []string
-	if v, ok := newBlock[keyRegions]; ok {
+	if v, ok := newBlock[shared.KeyRegions]; ok {
 		for _, region := range v.(*schema.Set).List() {
 			newRegions = append(newRegions, region.(string))
 		}
@@ -1742,13 +1743,13 @@ func diffAzureFeatureRegions(oldBlock, newBlock map[string]any) bool {
 // groups blocks are different.
 func diffAzureFeaturePermissionGroups(oldBlock, newBlock map[string]any) bool {
 	var oldPermGroups []string
-	if v, ok := oldBlock[keyPermissionGroups]; ok {
+	if v, ok := oldBlock[shared.KeyPermissionGroups]; ok {
 		for _, permGroup := range v.(*schema.Set).List() {
 			oldPermGroups = append(oldPermGroups, permGroup.(string))
 		}
 	}
 	var newPermGroups []string
-	if v, ok := newBlock[keyPermissionGroups]; ok {
+	if v, ok := newBlock[shared.KeyPermissionGroups]; ok {
 		for _, permGroup := range v.(*schema.Set).List() {
 			newPermGroups = append(newPermGroups, permGroup.(string))
 		}
@@ -1766,18 +1767,18 @@ func diffAzureFeaturePermissionGroups(oldBlock, newBlock map[string]any) bool {
 // diffAzureFeaturePermissionGroups returns true if the old and new permissions
 // strings are different.
 func diffAzureFeaturePermissions(oldBlock, newBlock map[string]any) bool {
-	return oldBlock[keyPermissions].(string) != newBlock[keyPermissions].(string)
+	return oldBlock[shared.KeyPermissions].(string) != newBlock[shared.KeyPermissions].(string)
 }
 
 // diffAzureFeatureResourceGroup returns true if the old and new resource group
 // blocks are different.
 func diffAzureFeatureResourceGroup(oldBlock, newBlock map[string]any) bool {
 	var oldName string
-	if v, ok := oldBlock[keyResourceGroupName]; ok {
+	if v, ok := oldBlock[shared.KeyResourceGroupName]; ok {
 		oldName = v.(string)
 	}
 	var newName string
-	if v, ok := newBlock[keyResourceGroupName]; ok {
+	if v, ok := newBlock[shared.KeyResourceGroupName]; ok {
 		newName = v.(string)
 	}
 	if newName != oldName {
@@ -1785,11 +1786,11 @@ func diffAzureFeatureResourceGroup(oldBlock, newBlock map[string]any) bool {
 	}
 
 	var oldRegion string
-	if v, ok := oldBlock[keyResourceGroupRegion]; ok {
+	if v, ok := oldBlock[shared.KeyResourceGroupRegion]; ok {
 		oldRegion = v.(string)
 	}
 	var newRegion string
-	if v, ok := newBlock[keyResourceGroupRegion]; ok {
+	if v, ok := newBlock[shared.KeyResourceGroupRegion]; ok {
 		newRegion = v.(string)
 	}
 	if newRegion != oldRegion {
@@ -1797,13 +1798,13 @@ func diffAzureFeatureResourceGroup(oldBlock, newBlock map[string]any) bool {
 	}
 
 	oldTags := make(map[string]string)
-	if v, ok := oldBlock[keyResourceGroupTags]; ok {
+	if v, ok := oldBlock[shared.KeyResourceGroupTags]; ok {
 		for k, v := range v.(map[string]any) {
 			oldTags[k] = v.(string)
 		}
 	}
 	newTags := make(map[string]string)
-	if v, ok := newBlock[keyResourceGroupTags]; ok {
+	if v, ok := newBlock[shared.KeyResourceGroupTags]; ok {
 		for k, v := range v.(map[string]any) {
 			newTags[k] = v.(string)
 		}
@@ -1819,11 +1820,11 @@ func diffAzureFeatureResourceGroup(oldBlock, newBlock map[string]any) bool {
 // user-assigned managed identities blocks are different.
 func diffAzureUserAssignedManagedIdentity(oldBlock, newBlock map[string]any) bool {
 	var oldName string
-	if v, ok := oldBlock[keyUserAssignedManagedIdentityName]; ok {
+	if v, ok := oldBlock[shared.KeyUserAssignedManagedIdentityName]; ok {
 		oldName = v.(string)
 	}
 	var newName string
-	if v, ok := newBlock[keyUserAssignedManagedIdentityName]; ok {
+	if v, ok := newBlock[shared.KeyUserAssignedManagedIdentityName]; ok {
 		newName = v.(string)
 	}
 	if newName != oldName {
@@ -1831,11 +1832,11 @@ func diffAzureUserAssignedManagedIdentity(oldBlock, newBlock map[string]any) boo
 	}
 
 	var oldRGName string
-	if v, ok := oldBlock[keyUserAssignedManagedIdentityResourceGroupName]; ok {
+	if v, ok := oldBlock[shared.KeyUserAssignedManagedIdentityResourceGroupName]; ok {
 		oldRGName = v.(string)
 	}
 	var newRGName string
-	if v, ok := newBlock[keyUserAssignedManagedIdentityResourceGroupName]; ok {
+	if v, ok := newBlock[shared.KeyUserAssignedManagedIdentityResourceGroupName]; ok {
 		newRGName = v.(string)
 	}
 	if newRGName != oldRGName {
@@ -1843,11 +1844,11 @@ func diffAzureUserAssignedManagedIdentity(oldBlock, newBlock map[string]any) boo
 	}
 
 	var oldPrincipalID string
-	if v, ok := oldBlock[keyUserAssignedManagedIdentityPrincipalID]; ok {
+	if v, ok := oldBlock[shared.KeyUserAssignedManagedIdentityPrincipalID]; ok {
 		oldPrincipalID = v.(string)
 	}
 	var newPrincipalID string
-	if v, ok := newBlock[keyUserAssignedManagedIdentityPrincipalID]; ok {
+	if v, ok := newBlock[shared.KeyUserAssignedManagedIdentityPrincipalID]; ok {
 		newPrincipalID = v.(string)
 	}
 	if newPrincipalID != oldPrincipalID {
@@ -1855,11 +1856,11 @@ func diffAzureUserAssignedManagedIdentity(oldBlock, newBlock map[string]any) boo
 	}
 
 	var oldRegion string
-	if v, ok := oldBlock[keyUserAssignedManagedIdentityRegion]; ok {
+	if v, ok := oldBlock[shared.KeyUserAssignedManagedIdentityRegion]; ok {
 		oldRegion = v.(string)
 	}
 	var newRegion string
-	if v, ok := newBlock[keyUserAssignedManagedIdentityRegion]; ok {
+	if v, ok := newBlock[shared.KeyUserAssignedManagedIdentityRegion]; ok {
 		newRegion = v.(string)
 	}
 	if newRegion != oldRegion {
@@ -1870,7 +1871,7 @@ func diffAzureUserAssignedManagedIdentity(oldBlock, newBlock map[string]any) boo
 }
 
 func azureFeaturePermissionGroups(block map[string]any) ([]core.PermissionGroup, bool) {
-	v, ok := block[keyPermissionGroups]
+	v, ok := block[shared.KeyPermissionGroups]
 	if !ok {
 		return nil, false
 	}
@@ -1886,17 +1887,17 @@ func azureFeaturePermissionGroups(block map[string]any) ([]core.PermissionGroup,
 // azureFeatureResourceGroup returns the resource group from the feature block.
 func azureFeatureResourceGroup(block map[string]any) (*gqlazure.ResourceGroup, bool) {
 	var name string
-	if v, ok := block[keyResourceGroupName]; ok {
+	if v, ok := block[shared.KeyResourceGroupName]; ok {
 		name = v.(string)
 	}
 
 	var region gqlregion.Region
-	if v, ok := block[keyResourceGroupRegion]; ok {
+	if v, ok := block[shared.KeyResourceGroupRegion]; ok {
 		region = gqlregion.RegionFromName(v.(string))
 	}
 
 	tagList := make([]core.Tag, 0)
-	if v, ok := block[keyResourceGroupTags]; ok {
+	if v, ok := block[shared.KeyResourceGroupTags]; ok {
 		for k, v := range v.(map[string]any) {
 			tagList = append(tagList, core.Tag{Key: k, Value: v.(string)})
 		}
@@ -1914,25 +1915,25 @@ func azureFeatureResourceGroup(block map[string]any) (*gqlazure.ResourceGroup, b
 }
 
 // upgradeFeatureToUseManagedIdentity upgrades the feature to add or update a managed identity.
-func upgradeFeatureToUseManagedIdentity(ctx context.Context, client *client, cloudAccountID uuid.UUID, feature core.Feature, block map[string]any) (bool, error) {
-	polarisClient, err := client.polaris()
+func upgradeFeatureToUseManagedIdentity(ctx context.Context, client *shared.Client, cloudAccountID uuid.UUID, feature core.Feature, block map[string]any) (bool, error) {
+	polarisClient, err := client.Polaris()
 	if err != nil {
 		return false, err
 	}
 	var name string
-	if v, ok := block[keyUserAssignedManagedIdentityName]; ok {
+	if v, ok := block[shared.KeyUserAssignedManagedIdentityName]; ok {
 		name = v.(string)
 	}
 	var principalID string
-	if v, ok := block[keyUserAssignedManagedIdentityPrincipalID]; ok {
+	if v, ok := block[shared.KeyUserAssignedManagedIdentityPrincipalID]; ok {
 		principalID = v.(string)
 	}
 	var region gqlregion.Region
-	if v, ok := block[keyUserAssignedManagedIdentityRegion]; ok {
+	if v, ok := block[shared.KeyUserAssignedManagedIdentityRegion]; ok {
 		region = gqlregion.RegionFromName(v.(string))
 	}
 	var rgName string
-	if v, ok := block[keyUserAssignedManagedIdentityResourceGroupName]; ok {
+	if v, ok := block[shared.KeyUserAssignedManagedIdentityResourceGroupName]; ok {
 		rgName = v.(string)
 	}
 	tflog.Info(ctx, "upgrading feature to use managed identity", map[string]any{
@@ -1964,15 +1965,15 @@ func upgradeFeatureToUseManagedIdentity(ctx context.Context, client *client, clo
 
 // upgradeSQLDBFeatureToUseResourceGroup upgrades the Azure SQL DB Protection
 // feature to use a resource group.
-func upgradeSQLDBFeatureToUseResourceGroup(ctx context.Context, client *client, cloudAccountID uuid.UUID, block map[string]any) (bool, error) {
-	polarisClient, err := client.polaris()
+func upgradeSQLDBFeatureToUseResourceGroup(ctx context.Context, client *shared.Client, cloudAccountID uuid.UUID, block map[string]any) (bool, error) {
+	polarisClient, err := client.Polaris()
 	if err != nil {
 		return false, err
 	}
 
 	// Check if the SQL DB Copy Backup feature flag is enabled for the account.
 	// We only need to upgrade accounts which has the feature flag enabled.
-	if !client.flag(ctx, "CNP_AZURE_SQL_DB_COPY_BACKUP") {
+	if !client.Flag(ctx, "CNP_AZURE_SQL_DB_COPY_BACKUP") {
 		tflog.Debug(ctx, "skipping Azure SQL DB Protection feature upgrade: feature flag CNP_AZURE_SQL_DB_COPY_BACKUP is not enabled")
 		return false, nil
 	}

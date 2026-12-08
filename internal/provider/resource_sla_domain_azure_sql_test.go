@@ -25,19 +25,21 @@ import (
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/acctest"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/shared"
 )
 
 // azureSQLTestResource holds the per-test values injected into the templates
-// below via the testConfig.Resource field.
+// below via the acctest.Config.Resource field.
 type azureSQLTestResource struct {
 	WeeklyRetention       int
 	BackupLocationGroupID string
 }
 
-func azureSQLTestConfig(resource azureSQLTestResource) testConfig {
-	return testConfig{
+func azureSQLTestConfig(resource azureSQLTestResource) acctest.Config {
+	return acctest.Config{
 		Provider: struct{ Credentials string }{
-			Credentials: os.Getenv(rscCredentialsEnv),
+			Credentials: os.Getenv(acctest.RSCCredentialsEnv),
 		},
 		Resource: resource,
 	}
@@ -149,13 +151,13 @@ data "polaris_sla_domain" "azure_sql_v2" {
 // (Azure-managed) Azure SQL Database SLA, including that ltr_config round-trips,
 // backup_type reads back as NATIVE, and a retention value can be updated.
 func TestAccPolarisSLADomain_azureSqlV1(t *testing.T) {
-	skipUnlessFeatureEnabled(t, FeatureFlagAzureSQLSLARevamp)
+	acctest.SkipUnlessFeatureEnabled(t, shared.FeatureFlagAzureSQLSLARevamp)
 
-	create, err := makeTerraformConfig(azureSQLTestConfig(azureSQLTestResource{WeeklyRetention: 4}), slaDomainAzureSQLV1Tmpl)
+	create, err := acctest.MakeTerraformConfig(azureSQLTestConfig(azureSQLTestResource{WeeklyRetention: 4}), slaDomainAzureSQLV1Tmpl)
 	if err != nil {
 		t.Fatal(err)
 	}
-	update, err := makeTerraformConfig(azureSQLTestConfig(azureSQLTestResource{WeeklyRetention: 6}), slaDomainAzureSQLV1Tmpl)
+	update, err := acctest.MakeTerraformConfig(azureSQLTestConfig(azureSQLTestResource{WeeklyRetention: 6}), slaDomainAzureSQLV1Tmpl)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -196,9 +198,9 @@ func TestAccPolarisSLADomain_azureSqlV1(t *testing.T) {
 // TestAccPolarisSLADomain_azureSqlDbMi verifies that the Azure SQL Database and
 // Managed Instance object types can be combined in a single SLA.
 func TestAccPolarisSLADomain_azureSqlDbMi(t *testing.T) {
-	skipUnlessFeatureEnabled(t, FeatureFlagAzureSQLSLARevamp)
+	acctest.SkipUnlessFeatureEnabled(t, shared.FeatureFlagAzureSQLSLARevamp)
 
-	config, err := makeTerraformConfig(azureSQLTestConfig(azureSQLTestResource{}), slaDomainAzureSQLDbMiTmpl)
+	config, err := acctest.MakeTerraformConfig(azureSQLTestConfig(azureSQLTestResource{}), slaDomainAzureSQLDbMiTmpl)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -224,14 +226,14 @@ func TestAccPolarisSLADomain_azureSqlDbMi(t *testing.T) {
 // as the backup location, provided via the TEST_AZURE_SQL_BACKUP_LOCATION_GROUP_ID
 // environment variable; the test is skipped when it is not set.
 func TestAccPolarisSLADomain_azureSqlV2(t *testing.T) {
-	skipUnlessFeatureEnabled(t, FeatureFlagAzureSQLSLARevamp)
+	acctest.SkipUnlessFeatureEnabled(t, shared.FeatureFlagAzureSQLSLARevamp)
 
 	groupID := os.Getenv("TEST_AZURE_SQL_BACKUP_LOCATION_GROUP_ID")
 	if groupID == "" {
 		t.Skip("TEST_AZURE_SQL_BACKUP_LOCATION_GROUP_ID not set")
 	}
 
-	config, err := makeTerraformConfig(azureSQLTestConfig(azureSQLTestResource{BackupLocationGroupID: groupID}), slaDomainAzureSQLV2Tmpl)
+	config, err := acctest.MakeTerraformConfig(azureSQLTestConfig(azureSQLTestResource{BackupLocationGroupID: groupID}), slaDomainAzureSQLV2Tmpl)
 	if err != nil {
 		t.Fatal(err)
 	}

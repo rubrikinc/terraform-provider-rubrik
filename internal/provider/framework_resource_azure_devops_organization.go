@@ -48,6 +48,7 @@ import (
 	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/graphql/core"
 	gqldevops "github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/graphql/devops"
 	azureregions "github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/graphql/regions/azure"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/shared"
 )
 
 const resourceAzureDevOpsOrganizationDescription = `
@@ -114,7 +115,7 @@ var (
 )
 
 type azureDevOpsOrganizationResource struct {
-	client *client
+	client *shared.Client
 	prefix string
 }
 
@@ -141,33 +142,33 @@ type azureDevOpsOrganizationIdentityModel struct {
 }
 
 func newAzureDevOpsOrganizationResource() resource.Resource {
-	return &azureDevOpsOrganizationResource{prefix: keyRubrik}
+	return &azureDevOpsOrganizationResource{prefix: shared.KeyRubrik}
 }
 
 func newPolarisAzureDevOpsOrganizationResource() resource.Resource {
-	return &azureDevOpsOrganizationResource{prefix: keyPolaris}
+	return &azureDevOpsOrganizationResource{prefix: shared.KeyPolaris}
 }
 
 func (r *azureDevOpsOrganizationResource) Metadata(ctx context.Context, req resource.MetadataRequest, res *resource.MetadataResponse) {
 	tflog.Trace(ctx, "azureDevOpsOrganizationResource.Metadata")
 
-	res.TypeName = r.prefix + "_" + keyAzureDevOpsOrganization
+	res.TypeName = r.prefix + "_" + shared.KeyAzureDevOpsOrganization
 }
 
 func (r *azureDevOpsOrganizationResource) Schema(ctx context.Context, _ resource.SchemaRequest, res *resource.SchemaResponse) {
 	tflog.Trace(ctx, "azureDevOpsOrganizationResource.Schema")
 
 	res.Schema = schema.Schema{
-		Description: description(resourceAzureDevOpsOrganizationDescription),
+		Description: shared.Description(resourceAzureDevOpsOrganizationDescription),
 		Attributes: map[string]schema.Attribute{
-			keyID: schema.StringAttribute{
+			shared.KeyID: schema.StringAttribute{
 				Computed:    true,
 				Description: "RSC organization ID (UUID).",
 				PlanModifiers: []planmodifier.String{
 					stringplanmodifier.UseStateForUnknown(),
 				},
 			},
-			keyNativeID: schema.StringAttribute{
+			shared.KeyNativeID: schema.StringAttribute{
 				Required: true,
 				Description: "Azure DevOps organization native identifier. This is the organization name " +
 					"visible in the Azure DevOps URL (e.g., \"my-org\" from https://dev.azure.com/my-org). " +
@@ -176,10 +177,10 @@ func (r *azureDevOpsOrganizationResource) Schema(ctx context.Context, _ resource
 					stringplanmodifier.RequiresReplace(),
 				},
 				Validators: []validator.String{
-					isNotWhiteSpace(),
+					shared.IsNotWhiteSpace(),
 				},
 			},
-			keyTenantDomain: schema.StringAttribute{
+			shared.KeyTenantDomain: schema.StringAttribute{
 				Required: true,
 				Description: "Azure AD tenant primary domain. Changing this forces a new resource to be " +
 					"created.",
@@ -187,15 +188,15 @@ func (r *azureDevOpsOrganizationResource) Schema(ctx context.Context, _ resource
 					stringplanmodifier.RequiresReplace(),
 				},
 				Validators: []validator.String{
-					isNotWhiteSpace(),
+					shared.IsNotWhiteSpace(),
 				},
 			},
-			keyCloud: schema.StringAttribute{
+			shared.KeyCloud: schema.StringAttribute{
 				Optional: true,
 				Computed: true,
 				Default:  stringdefault.StaticString(cloudTypePublic),
 				Description: fmt.Sprintf("Azure cloud type. %s. Default value is `PUBLIC`. Changing it forces "+
-					"a new resource to be created.", possibleValues([]string{cloudTypePublic})),
+					"a new resource to be created.", shared.PossibleValues([]string{cloudTypePublic})),
 				PlanModifiers: []planmodifier.String{
 					stringplanmodifier.UseStateForUnknown(),
 					stringplanmodifier.RequiresReplace(),
@@ -204,118 +205,118 @@ func (r *azureDevOpsOrganizationResource) Schema(ctx context.Context, _ resource
 					stringvalidator.OneOf(cloudTypePublic),
 				},
 			},
-			keyExocomputeHostType: schema.StringAttribute{
+			shared.KeyExocomputeHostType: schema.StringAttribute{
 				Required: true,
 				Description: fmt.Sprintf("Type of exocompute host. %s. `CUSTOMER_HOST` requires "+
 					"`exocompute_host_cloud_account_id`; `RUBRIK_HOST` requires `exocompute_region`.",
-					possibleValues([]gqldevops.HostType{gqldevops.HostTypeCustomer, gqldevops.HostTypeRubrik})),
+					shared.PossibleValues([]gqldevops.HostType{gqldevops.HostTypeCustomer, gqldevops.HostTypeRubrik})),
 				Validators: []validator.String{
 					stringvalidator.OneOf(string(gqldevops.HostTypeCustomer), string(gqldevops.HostTypeRubrik)),
 				},
 			},
-			keyStorageType: schema.StringAttribute{
+			shared.KeyStorageType: schema.StringAttribute{
 				Required: true,
 				Description: fmt.Sprintf("Type of backup storage. %s. `BYOS` (Bring Your Own Storage) requires "+
 					"`archival_location_id`; `RCV` (Rubrik Cloud Vault) is auto-provisioned.",
-					possibleValues([]gqldevops.StorageType{gqldevops.StorageTypeBYOS, gqldevops.StorageTypeRCV})),
+					shared.PossibleValues([]gqldevops.StorageType{gqldevops.StorageTypeBYOS, gqldevops.StorageTypeRCV})),
 				Validators: []validator.String{
 					stringvalidator.OneOf(string(gqldevops.StorageTypeBYOS), string(gqldevops.StorageTypeRCV)),
 				},
 			},
-			keyArchivalLocationID: schema.StringAttribute{
+			shared.KeyArchivalLocationID: schema.StringAttribute{
 				Optional:    true,
 				Description: "Archival location ID for backups. Required when `storage_type` is `BYOS`.",
 				Validators: []validator.String{
-					isUUID(),
+					shared.IsUUID(),
 				},
 			},
-			keyExocomputeHostCloudAccountID: schema.StringAttribute{
+			shared.KeyExocomputeHostCloudAccountID: schema.StringAttribute{
 				Optional: true,
 				Description: "RSC cloud account ID providing exocompute. Required when `exocompute_host_type` is " +
 					"`CUSTOMER_HOST`.",
 				Validators: []validator.String{
-					isUUID(),
+					shared.IsUUID(),
 				},
 			},
-			keyExocomputeRegion: schema.StringAttribute{
+			shared.KeyExocomputeRegion: schema.StringAttribute{
 				Optional: true,
 				Description: "Azure region for Rubrik-hosted exocompute (e.g. `eastus`). Required when " +
 					"`exocompute_host_type` is `RUBRIK_HOST`.",
 				Validators: []validator.String{
-					isNotWhiteSpace(),
+					shared.IsNotWhiteSpace(),
 				},
 			},
-			keyDeleteSnapshotsOnDestroy: schema.BoolAttribute{
+			shared.KeyDeleteSnapshotsOnDestroy: schema.BoolAttribute{
 				Optional: true,
 				Computed: true,
 				Default:  booldefault.StaticBool(false),
 				Description: "Delete the organization's snapshots when the resource is destroyed. Default value " +
 					"is `false`.",
 			},
-			keyConnectionStatus: schema.StringAttribute{
+			shared.KeyConnectionStatus: schema.StringAttribute{
 				Computed:    true,
 				Description: "Connection status of the organization.",
 			},
-			keyProjectCount: schema.Int64Attribute{
+			shared.KeyProjectCount: schema.Int64Attribute{
 				Computed:    true,
 				Description: "Number of projects in the organization.",
 			},
-			keyRepoCount: schema.Int64Attribute{
+			shared.KeyRepoCount: schema.Int64Attribute{
 				Computed:    true,
 				Description: "Number of repositories in the organization.",
 			},
-			keyLastRefreshTime: schema.StringAttribute{
+			shared.KeyLastRefreshTime: schema.StringAttribute{
 				Computed:    true,
 				Description: "Time the organization was last refreshed (RFC3339).",
 			},
 		},
 		Blocks: map[string]schema.Block{
-			keyFeature: schema.SetNestedBlock{
+			shared.KeyFeature: schema.SetNestedBlock{
 				Description: "RSC features to enable for the organization. At least one is required when onboarding.",
 				Validators: []validator.Set{
 					setvalidator.SizeAtLeast(1),
 				},
 				NestedObject: schema.NestedBlockObject{
 					Attributes: map[string]schema.Attribute{
-						keyName: schema.StringAttribute{
+						shared.KeyName: schema.StringAttribute{
 							Required: true,
 							Description: fmt.Sprintf("RSC feature name. %s.",
-								possibleValues(core.AzureDevOpsOrganizationFeatureNames())),
+								shared.PossibleValues(core.AzureDevOpsOrganizationFeatureNames())),
 							Validators: []validator.String{
 								stringvalidator.OneOf(core.AzureDevOpsOrganizationFeatureNames()...),
 							},
 						},
-						keyPermissionGroups: schema.SetAttribute{
+						shared.KeyPermissionGroups: schema.SetAttribute{
 							Required:    true,
 							ElementType: types.StringType,
 							Description: fmt.Sprintf("Permission groups for the RSC feature. %s. At least one is "+
 								"required. Re-run the onboarding script against the organization to grant the "+
 								"new permissions before applying a change.",
-								possibleValues(core.AzureDevOpsOrganizationPermissionGroupNames())),
+								shared.PossibleValues(core.AzureDevOpsOrganizationPermissionGroupNames())),
 							Validators: []validator.Set{
 								setvalidator.SizeAtLeast(1),
 								setvalidator.ValueStringsAre(stringvalidator.OneOf(core.AzureDevOpsOrganizationPermissionGroupNames()...)),
 							},
 						},
-						keyPermissions: schema.StringAttribute{
+						shared.KeyPermissions: schema.StringAttribute{
 							Optional: true,
 							Description: "Set this to the `id` of the `rubrik_azure_devops_permissions` data source for this " +
 								"feature. When it changes, the provider notifies RSC that the updated permissions have " +
 								"been granted.",
 							Validators: []validator.String{
-								isNotWhiteSpace(),
+								shared.IsNotWhiteSpace(),
 							},
 						},
 					},
 					Validators: []validator.Object{
-						featurePermissionGroupsValidator(core.AzureDevOpsOrganizationFeatures()),
+						shared.FeaturePermissionGroupsValidator(core.AzureDevOpsOrganizationFeatures()),
 					},
 				},
 			},
 		},
 	}
 
-	if r.prefix == keyPolaris {
+	if r.prefix == shared.KeyPolaris {
 		res.Schema.DeprecationMessage = "use the `rubrik_azure_devops_organization` resource instead."
 	}
 }
@@ -325,7 +326,7 @@ func (r *azureDevOpsOrganizationResource) IdentitySchema(ctx context.Context, _ 
 
 	res.IdentitySchema = identityschema.Schema{
 		Attributes: map[string]identityschema.Attribute{
-			keyID: identityschema.StringAttribute{
+			shared.KeyID: identityschema.StringAttribute{
 				RequiredForImport: true,
 				Description:       "RSC organization ID (UUID).",
 			},
@@ -339,7 +340,7 @@ func (r *azureDevOpsOrganizationResource) Configure(ctx context.Context, req res
 	if req.ProviderData == nil {
 		return
 	}
-	r.client = req.ProviderData.(*client)
+	r.client = req.ProviderData.(*shared.Client)
 }
 
 // ModifyPlan validates the rules and guards against replacement silently
@@ -366,12 +367,12 @@ func (r *azureDevOpsOrganizationResource) ModifyPlan(ctx context.Context, req re
 		switch v.ValueString() {
 		case string(gqldevops.StorageTypeBYOS):
 			if plan.ArchivalLocationID.IsNull() {
-				res.Diagnostics.AddAttributeError(path.Root(keyArchivalLocationID),
+				res.Diagnostics.AddAttributeError(path.Root(shared.KeyArchivalLocationID),
 					"Missing archival_location_id", "archival_location_id is required when storage_type is BYOS.")
 			}
 		case string(gqldevops.StorageTypeRCV):
 			if !plan.ArchivalLocationID.IsNull() {
-				res.Diagnostics.AddAttributeError(path.Root(keyArchivalLocationID),
+				res.Diagnostics.AddAttributeError(path.Root(shared.KeyArchivalLocationID),
 					"Unexpected archival_location_id", "archival_location_id must not be set when storage_type is RCV; RCV auto-provisions storage.")
 			}
 		}
@@ -383,20 +384,20 @@ func (r *azureDevOpsOrganizationResource) ModifyPlan(ctx context.Context, req re
 		switch v.ValueString() {
 		case string(gqldevops.HostTypeCustomer):
 			if plan.ExocomputeHostCloudAccountID.IsNull() {
-				res.Diagnostics.AddAttributeError(path.Root(keyExocomputeHostCloudAccountID),
+				res.Diagnostics.AddAttributeError(path.Root(shared.KeyExocomputeHostCloudAccountID),
 					"Missing exocompute_host_cloud_account_id", "exocompute_host_cloud_account_id is required when exocompute_host_type is CUSTOMER_HOST.")
 			}
 			if !plan.ExocomputeRegion.IsNull() {
-				res.Diagnostics.AddAttributeError(path.Root(keyExocomputeRegion),
+				res.Diagnostics.AddAttributeError(path.Root(shared.KeyExocomputeRegion),
 					"Unexpected exocompute_region", "exocompute_region must not be set when exocompute_host_type is CUSTOMER_HOST.")
 			}
 		case string(gqldevops.HostTypeRubrik):
 			if plan.ExocomputeRegion.IsNull() {
-				res.Diagnostics.AddAttributeError(path.Root(keyExocomputeRegion),
+				res.Diagnostics.AddAttributeError(path.Root(shared.KeyExocomputeRegion),
 					"Missing exocompute_region", "exocompute_region is required when exocompute_host_type is RUBRIK_HOST.")
 			}
 			if !plan.ExocomputeHostCloudAccountID.IsNull() {
-				res.Diagnostics.AddAttributeError(path.Root(keyExocomputeHostCloudAccountID),
+				res.Diagnostics.AddAttributeError(path.Root(shared.KeyExocomputeHostCloudAccountID),
 					"Unexpected exocompute_host_cloud_account_id", "exocompute_host_cloud_account_id must not be set when exocompute_host_type is RUBRIK_HOST.")
 			}
 		}
@@ -431,13 +432,13 @@ func (r *azureDevOpsOrganizationResource) ModifyPlan(ctx context.Context, req re
 	// below, since the accumulated RequiresReplace is not exposed to ModifyPlan.
 	var changed []string
 	if !plan.Cloud.IsUnknown() && !state.Cloud.Equal(plan.Cloud) {
-		changed = append(changed, keyCloud)
+		changed = append(changed, shared.KeyCloud)
 	}
 	if !state.NativeID.Equal(plan.NativeID) {
-		changed = append(changed, keyNativeID)
+		changed = append(changed, shared.KeyNativeID)
 	}
 	if !state.TenantDomain.Equal(plan.TenantDomain) {
-		changed = append(changed, keyTenantDomain)
+		changed = append(changed, shared.KeyTenantDomain)
 	}
 	if len(changed) == 0 {
 		return
@@ -474,7 +475,7 @@ func (r *azureDevOpsOrganizationResource) Create(ctx context.Context, req resour
 		return
 	}
 
-	polarisClient, err := r.client.polaris()
+	polarisClient, err := r.client.Polaris()
 	if err != nil {
 		res.Diagnostics.AddError("RSC client error", err.Error())
 		return
@@ -544,7 +545,7 @@ func (r *azureDevOpsOrganizationResource) Read(ctx context.Context, req resource
 		return
 	}
 
-	polarisClient, err := r.client.polaris()
+	polarisClient, err := r.client.Polaris()
 	if err != nil {
 		res.Diagnostics.AddError("RSC client error", err.Error())
 		return
@@ -601,7 +602,7 @@ func (r *azureDevOpsOrganizationResource) Update(ctx context.Context, req resour
 		return
 	}
 
-	polarisClient, err := r.client.polaris()
+	polarisClient, err := r.client.Polaris()
 	if err != nil {
 		res.Diagnostics.AddError("RSC client error", err.Error())
 		return
@@ -638,7 +639,7 @@ func (r *azureDevOpsOrganizationResource) Update(ctx context.Context, req resour
 				"settings, destroy and re-onboard the organization.")
 	case state.StorageType.ValueString() == string(gqldevops.StorageTypeBYOS) && plan.StorageType.ValueString() == string(gqldevops.StorageTypeRCV):
 		// The backend rejects a BYOS to RCV switch.
-		res.Diagnostics.AddAttributeError(path.Root(keyStorageType),
+		res.Diagnostics.AddAttributeError(path.Root(shared.KeyStorageType),
 			"Unsupported storage type change",
 			"Switching storage_type from BYOS to RCV is not supported. To move to RCV storage, destroy and "+
 				"re-onboard the organization.")
@@ -736,7 +737,7 @@ func (r *azureDevOpsOrganizationResource) Delete(ctx context.Context, req resour
 		return
 	}
 
-	polarisClient, err := r.client.polaris()
+	polarisClient, err := r.client.Polaris()
 	if err != nil {
 		res.Diagnostics.AddError("RSC client error", err.Error())
 		return
@@ -774,8 +775,8 @@ func (r *azureDevOpsOrganizationResource) ImportState(ctx context.Context, req r
 		}
 	}
 
-	res.Diagnostics.Append(res.State.SetAttribute(ctx, path.Root(keyID), identity.ID)...)
-	res.Diagnostics.Append(res.State.SetAttribute(ctx, path.Root(keyDeleteSnapshotsOnDestroy), false)...)
+	res.Diagnostics.Append(res.State.SetAttribute(ctx, path.Root(shared.KeyID), identity.ID)...)
+	res.Diagnostics.Append(res.State.SetAttribute(ctx, path.Root(shared.KeyDeleteSnapshotsOnDestroy), false)...)
 	res.Diagnostics.Append(res.Identity.Set(ctx, identity)...)
 }
 

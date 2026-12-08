@@ -52,6 +52,7 @@ import (
 	gqlcluster "github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/graphql/cluster"
 	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/graphql/core"
 	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/graphql/core/secret"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/shared"
 )
 
 const gcpServiceAccountScope = "https://www.googleapis.com/auth/cloud-platform"
@@ -100,7 +101,7 @@ var (
 )
 
 type gcpCloudClusterResource struct {
-	client *client
+	client *shared.Client
 	prefix string
 }
 
@@ -152,17 +153,17 @@ type gcpSubnetAzConfigModel struct {
 }
 
 func newGcpCloudClusterResource() resource.Resource {
-	return &gcpCloudClusterResource{prefix: keyRubrik}
+	return &gcpCloudClusterResource{prefix: shared.KeyRubrik}
 }
 
 func newPolarisGcpCloudClusterResource() resource.Resource {
-	return &gcpCloudClusterResource{prefix: keyPolaris}
+	return &gcpCloudClusterResource{prefix: shared.KeyPolaris}
 }
 
 func (r *gcpCloudClusterResource) Metadata(ctx context.Context, req resource.MetadataRequest, res *resource.MetadataResponse) {
 	tflog.Trace(ctx, "gcpCloudClusterResource.Metadata")
 
-	res.TypeName = r.prefix + "_" + keyGcpCloudCluster
+	res.TypeName = r.prefix + "_" + shared.KeyGcpCloudCluster
 }
 
 func (r *gcpCloudClusterResource) Schema(ctx context.Context, _ resource.SchemaRequest, res *resource.SchemaResponse) {
@@ -177,33 +178,33 @@ func (r *gcpCloudClusterResource) Schema(ctx context.Context, _ resource.SchemaR
 	}
 
 	res.Schema = schema.Schema{
-		Description: description(resourceGCPCloudClusterDescription),
+		Description: shared.Description(resourceGCPCloudClusterDescription),
 		Attributes: map[string]schema.Attribute{
-			keyID: schema.StringAttribute{
+			shared.KeyID: schema.StringAttribute{
 				Computed:      true,
 				Description:   "Cloud cluster ID (UUID).",
 				PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
 			},
-			keyCloudAccountID: schema.StringAttribute{
+			shared.KeyCloudAccountID: schema.StringAttribute{
 				Required:      true,
 				Description:   "RSC cloud account ID (UUID). Changing this forces a new resource to be created.",
 				PlanModifiers: requiresReplaceStr,
-				Validators:    []validator.String{isUUID()},
+				Validators:    []validator.String{shared.IsUUID()},
 			},
-			keyRegion: schema.StringAttribute{
+			shared.KeyRegion: schema.StringAttribute{
 				Required:      true,
 				Description:   "GCP region to deploy the cluster in. Changing this forces a new resource to be created.",
 				PlanModifiers: requiresReplaceStr,
-				Validators:    []validator.String{isNotWhiteSpace()},
+				Validators:    []validator.String{shared.IsNotWhiteSpace()},
 			},
-			keyZone: schema.StringAttribute{
+			shared.KeyZone: schema.StringAttribute{
 				Optional:      true,
 				Computed:      true,
 				Description:   "GCP zone to deploy the cluster in. Required when `az_resilient` is false. When `az_resilient` is true it may be omitted and defaults to the first `subnet_az_config` availability zone. Changing this forces a new resource to be created.",
 				PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace(), stringplanmodifier.UseStateForUnknown()},
-				Validators:    []validator.String{isNotWhiteSpace()},
+				Validators:    []validator.String{shared.IsNotWhiteSpace()},
 			},
-			keyAzResilient: schema.BoolAttribute{
+			shared.KeyAzResilient: schema.BoolAttribute{
 				Optional:      true,
 				Computed:      true,
 				Default:       booldefault.StaticBool(false),
@@ -212,7 +213,7 @@ func (r *gcpCloudClusterResource) Schema(ctx context.Context, _ resource.SchemaR
 			},
 		},
 		Blocks: map[string]schema.Block{
-			keyClusterConfig: schema.ListNestedBlock{
+			shared.KeyClusterConfig: schema.ListNestedBlock{
 				Description: "Configuration for the cloud cluster.",
 				Validators: []validator.List{
 					listvalidator.SizeAtLeast(1),
@@ -221,84 +222,84 @@ func (r *gcpCloudClusterResource) Schema(ctx context.Context, _ resource.SchemaR
 				},
 				NestedObject: schema.NestedBlockObject{
 					Attributes: map[string]schema.Attribute{
-						keyClusterName: schema.StringAttribute{
+						shared.KeyClusterName: schema.StringAttribute{
 							Required:    true,
 							Description: "Unique name to assign to the cloud cluster.",
-							Validators:  []validator.String{isNotWhiteSpace()},
+							Validators:  []validator.String{shared.IsNotWhiteSpace()},
 						},
-						keyAdminEmail: schema.StringAttribute{
+						shared.KeyAdminEmail: schema.StringAttribute{
 							Required:    true,
 							WriteOnly:   true,
 							Description: "Email address for the cluster admin user. Changing this value will have no effect on the cluster.",
-							Validators:  []validator.String{isNotWhiteSpace()},
+							Validators:  []validator.String{shared.IsNotWhiteSpace()},
 						},
-						keyAdminPassword: schema.StringAttribute{
+						shared.KeyAdminPassword: schema.StringAttribute{
 							Required:    true,
 							Sensitive:   true,
 							WriteOnly:   true,
 							Description: "Password for the cluster admin user. Changing this value will have no effect on the cluster.",
-							Validators:  []validator.String{isNotWhiteSpace()},
+							Validators:  []validator.String{shared.IsNotWhiteSpace()},
 						},
-						keyNumNodes: schema.Int64Attribute{
+						shared.KeyNumNodes: schema.Int64Attribute{
 							Required:      true,
 							Description:   "Number of nodes in the cluster. Must be at least 3 when `az_resilient` is true. Changing this forces a new resource to be created.",
 							PlanModifiers: []planmodifier.Int64{int64planmodifier.RequiresReplace()},
 							Validators:    []validator.Int64{int64validator.AtLeast(1)},
 						},
-						keyDNSNameServers: schema.SetAttribute{
+						shared.KeyDNSNameServers: schema.SetAttribute{
 							ElementType: types.StringType,
 							Required:    true,
 							Description: "DNS name servers for the cluster.",
 							Validators:  []validator.Set{setvalidator.SizeAtLeast(1)},
 						},
-						keyDNSSearchDomains: schema.SetAttribute{
+						shared.KeyDNSSearchDomains: schema.SetAttribute{
 							ElementType:   types.StringType,
 							Optional:      true,
 							Computed:      true,
 							Description:   "DNS search domains for the cluster.",
 							PlanModifiers: []planmodifier.Set{setplanmodifier.UseStateForUnknown()},
 						},
-						keyNTPServers: schema.SetAttribute{
+						shared.KeyNTPServers: schema.SetAttribute{
 							ElementType: types.StringType,
 							Required:    true,
 							Description: "NTP servers for the cluster.",
 							Validators:  []validator.Set{setvalidator.SizeAtLeast(1)},
 						},
-						keyBucketName: schema.StringAttribute{
+						shared.KeyBucketName: schema.StringAttribute{
 							Required:      true,
 							Description:   "Name of the GCS bucket to use for the cluster. Changing this forces a new resource to be created.",
 							PlanModifiers: requiresReplaceStr,
-							Validators:    []validator.String{isNotWhiteSpace()},
+							Validators:    []validator.String{shared.IsNotWhiteSpace()},
 						},
-						keyKeepClusterOnFailure: schema.BoolAttribute{
+						shared.KeyKeepClusterOnFailure: schema.BoolAttribute{
 							Required:      true,
 							Description:   "Whether to keep the cluster on failure (can be useful for troubleshooting). Changing this forces a new resource to be created.",
 							PlanModifiers: []planmodifier.Bool{boolplanmodifier.RequiresReplace()},
 						},
-						keyForceClusterDeleteOnDestroy: schema.BoolAttribute{
+						shared.KeyForceClusterDeleteOnDestroy: schema.BoolAttribute{
 							Optional:    true,
 							Computed:    true,
 							Default:     booldefault.StaticBool(false),
 							Description: "Whether to force delete the cluster on destroy.",
 						},
-						keyTimezone: schema.StringAttribute{
+						shared.KeyTimezone: schema.StringAttribute{
 							Optional:      true,
 							Computed:      true,
 							Description:   "Timezone for the cluster using IANA standard format e.g. America/Los_Angeles, Europe/Paris, etc.",
 							PlanModifiers: useStateStr,
-							Validators:    []validator.String{isNotWhiteSpace()},
+							Validators:    []validator.String{shared.IsNotWhiteSpace()},
 						},
-						keyLocation: schema.StringAttribute{
+						shared.KeyLocation: schema.StringAttribute{
 							Optional:      true,
 							Computed:      true,
 							Description:   "Location for the cluster. This is free text, RSC will map it to the closest possible location e.g. Palo Alto, CA.",
 							PlanModifiers: useStateStr,
-							Validators:    []validator.String{isNotWhiteSpace()},
+							Validators:    []validator.String{shared.IsNotWhiteSpace()},
 						},
 					},
 				},
 			},
-			keyVMConfig: schema.ListNestedBlock{
+			shared.KeyVMConfig: schema.ListNestedBlock{
 				Description: "VM configuration for the cluster nodes. Changing this forces a new resource to be created.",
 				Validators: []validator.List{
 					listvalidator.SizeAtLeast(1),
@@ -308,43 +309,43 @@ func (r *gcpCloudClusterResource) Schema(ctx context.Context, _ resource.SchemaR
 				PlanModifiers: []planmodifier.List{listplanmodifier.RequiresReplace()},
 				NestedObject: schema.NestedBlockObject{
 					Attributes: map[string]schema.Attribute{
-						keyCDMVersion: schema.StringAttribute{
+						shared.KeyCDMVersion: schema.StringAttribute{
 							Required:    true,
 							Description: "CDM version to use. Changing this forces a new resource to be created.",
-							Validators:  []validator.String{isNotWhiteSpace()},
+							Validators:  []validator.String{shared.IsNotWhiteSpace()},
 						},
-						keyCDMProduct: schema.StringAttribute{
+						shared.KeyCDMProduct: schema.StringAttribute{
 							Computed:      true,
 							Description:   "CDM Product Code. This is a read-only field and computed based on the CDM version.",
 							PlanModifiers: useStateStr,
 						},
-						keyInstanceType: schema.StringAttribute{
+						shared.KeyInstanceType: schema.StringAttribute{
 							Required: true,
 							Description: fmt.Sprintf("GCP instance type for the cluster nodes. Changing this forces a new resource to be created. %s. "+
-								"The set of instance types actually available depends on the selected CDM version.", possibleValues(gcpCloudClusterInstanceTypes)),
+								"The set of instance types actually available depends on the selected CDM version.", shared.PossibleValues(gcpCloudClusterInstanceTypes)),
 							Validators: []validator.String{stringvalidator.OneOf(instanceTypeValues...)},
 						},
-						keyNetwork: schema.StringAttribute{
+						shared.KeyNetwork: schema.StringAttribute{
 							Required:    true,
 							Description: "GCP network name for the cluster nodes. Changing this forces a new resource to be created.",
-							Validators:  []validator.String{isNotWhiteSpace()},
+							Validators:  []validator.String{shared.IsNotWhiteSpace()},
 						},
-						keySubnet: schema.StringAttribute{
+						shared.KeySubnet: schema.StringAttribute{
 							Optional:    true,
 							Description: "GCP subnet name for the cluster nodes. Required when `az_resilient` is false; omit it and use `subnet_az_config` when `az_resilient` is true. Changing this forces a new resource to be created.",
-							Validators:  []validator.String{isNotWhiteSpace()},
+							Validators:  []validator.String{shared.IsNotWhiteSpace()},
 						},
-						keyHostProject: schema.StringAttribute{
+						shared.KeyHostProject: schema.StringAttribute{
 							Optional:    true,
 							Description: "GCP host project for shared VPC. Changing this forces a new resource to be created.",
 						},
-						keyServiceAccounts: schema.SetAttribute{
+						shared.KeyServiceAccounts: schema.SetAttribute{
 							ElementType: types.StringType,
 							Required:    true,
 							Description: "GCP service account emails for the cluster nodes. Changing this forces a new resource to be created.",
 							Validators:  []validator.Set{setvalidator.SizeAtLeast(1)},
 						},
-						keyDeleteProtection: schema.BoolAttribute{
+						shared.KeyDeleteProtection: schema.BoolAttribute{
 							Optional:    true,
 							Computed:    true,
 							Default:     booldefault.StaticBool(true),
@@ -352,19 +353,19 @@ func (r *gcpCloudClusterResource) Schema(ctx context.Context, _ resource.SchemaR
 						},
 					},
 					Blocks: map[string]schema.Block{
-						keySubnetAzConfigs: schema.ListNestedBlock{
+						shared.KeySubnetAzConfigs: schema.ListNestedBlock{
 							Description: "Subnet and availability zone pairs for Multi-AZ deployments. Required when `az_resilient` is true. Each block specifies a subnet and its availability zone; the network and host project are taken from the `network` and `host_project` fields. Changing this forces a new resource to be created.",
 							NestedObject: schema.NestedBlockObject{
 								Attributes: map[string]schema.Attribute{
-									keyAvailabilityZone: schema.StringAttribute{
+									shared.KeyAvailabilityZone: schema.StringAttribute{
 										Required:    true,
 										Description: "Availability zone name, e.g. `us-west1-a`.",
-										Validators:  []validator.String{isNotWhiteSpace()},
+										Validators:  []validator.String{shared.IsNotWhiteSpace()},
 									},
-									keySubnet: schema.StringAttribute{
+									shared.KeySubnet: schema.StringAttribute{
 										Required:    true,
 										Description: "GCP subnet name for this availability zone.",
-										Validators:  []validator.String{isNotWhiteSpace()},
+										Validators:  []validator.String{shared.IsNotWhiteSpace()},
 									},
 								},
 							},
@@ -374,13 +375,13 @@ func (r *gcpCloudClusterResource) Schema(ctx context.Context, _ resource.SchemaR
 			},
 			// Only Create is wired up (the create/read-back is the long-running
 			// step); don't advertise timeouts the resource doesn't apply.
-			keyTimeouts: timeouts.Block(ctx, timeouts.Opts{
+			shared.KeyTimeouts: timeouts.Block(ctx, timeouts.Opts{
 				Create: true,
 			}),
 		},
 	}
 
-	if r.prefix == keyPolaris {
+	if r.prefix == shared.KeyPolaris {
 		res.Schema.DeprecationMessage = "use `rubrik_gcp_cloud_cluster` instead."
 	}
 }
@@ -429,30 +430,30 @@ func validateGcpCloudClusterConfig(config gcpCloudClusterModel) diag.Diagnostics
 
 	if azResilient {
 		if subnetAzKnown && !hasSubnetAzConfigs {
-			diags.AddAttributeError(path.Root(keyVMConfig), "subnet_az_config required",
+			diags.AddAttributeError(path.Root(shared.KeyVMConfig), "subnet_az_config required",
 				"`subnet_az_config` is required in `vm_config` when `az_resilient` is true.")
 		}
 		if hasSubnet {
-			diags.AddAttributeError(path.Root(keyVMConfig), "subnet not allowed",
+			diags.AddAttributeError(path.Root(shared.KeyVMConfig), "subnet not allowed",
 				"`subnet` cannot be specified in `vm_config` when `az_resilient` is true, use `subnet_az_config` instead.")
 		}
 		if n := config.ClusterConfig[0].NumNodes; !n.IsUnknown() && !n.IsNull() && n.ValueInt64() < minMultiAzNodes {
-			diags.AddAttributeError(path.Root(keyClusterConfig), "num_nodes too low",
+			diags.AddAttributeError(path.Root(shared.KeyClusterConfig), "num_nodes too low",
 				fmt.Sprintf("`num_nodes` must be at least %d when `az_resilient` is true.", minMultiAzNodes))
 		}
 	} else {
 		if hasSubnetAzConfigs {
-			diags.AddAttributeError(path.Root(keyVMConfig), "subnet_az_config not allowed",
+			diags.AddAttributeError(path.Root(shared.KeyVMConfig), "subnet_az_config not allowed",
 				"`subnet_az_config` cannot be specified in `vm_config` when `az_resilient` is false.")
 		}
 		if subnetKnown && !hasSubnet {
-			diags.AddAttributeError(path.Root(keyVMConfig), "subnet required",
+			diags.AddAttributeError(path.Root(shared.KeyVMConfig), "subnet required",
 				"`subnet` is required in `vm_config` when `az_resilient` is false.")
 		}
 		// zone is only derived from subnet_az_config in Multi-AZ mode, so it must
 		// be set for single-AZ clusters.
 		if config.Zone.IsNull() {
-			diags.AddAttributeError(path.Root(keyZone), "zone required",
+			diags.AddAttributeError(path.Root(shared.KeyZone), "zone required",
 				"`zone` is required when `az_resilient` is false.")
 		}
 	}
@@ -470,11 +471,11 @@ func checkGcpCloudClusterBlocks(model gcpCloudClusterModel) diag.Diagnostics {
 	var diags diag.Diagnostics
 
 	if len(model.ClusterConfig) == 0 {
-		diags.AddAttributeError(path.Root(keyClusterConfig), "Missing cluster_config block",
+		diags.AddAttributeError(path.Root(shared.KeyClusterConfig), "Missing cluster_config block",
 			"Exactly one `cluster_config` block is required. If the configuration has one, the state may have been modified outside of Terraform.")
 	}
 	if len(model.VMConfig) == 0 {
-		diags.AddAttributeError(path.Root(keyVMConfig), "Missing vm_config block",
+		diags.AddAttributeError(path.Root(shared.KeyVMConfig), "Missing vm_config block",
 			"Exactly one `vm_config` block is required. If the configuration has one, the state may have been modified outside of Terraform.")
 	}
 
@@ -487,7 +488,7 @@ func (r *gcpCloudClusterResource) Configure(ctx context.Context, req resource.Co
 	if req.ProviderData == nil {
 		return
 	}
-	r.client = req.ProviderData.(*client)
+	r.client = req.ProviderData.(*shared.Client)
 }
 
 func (r *gcpCloudClusterResource) Create(ctx context.Context, req resource.CreateRequest, res *resource.CreateResponse) {
@@ -521,7 +522,7 @@ func (r *gcpCloudClusterResource) Create(ctx context.Context, req resource.Creat
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 
-	polarisClient, err := r.client.polaris()
+	polarisClient, err := r.client.Polaris()
 	if err != nil {
 		res.Diagnostics.AddError("RSC client error", err.Error())
 		return
@@ -628,7 +629,7 @@ func (r *gcpCloudClusterResource) Read(ctx context.Context, req resource.ReadReq
 		return
 	}
 
-	polarisClient, err := r.client.polaris()
+	polarisClient, err := r.client.Polaris()
 	if err != nil {
 		res.Diagnostics.AddError("RSC client error", err.Error())
 		return
@@ -669,7 +670,7 @@ func (r *gcpCloudClusterResource) Update(ctx context.Context, req resource.Updat
 		return
 	}
 
-	polarisClient, err := r.client.polaris()
+	polarisClient, err := r.client.Polaris()
 	if err != nil {
 		res.Diagnostics.AddError("RSC client error", err.Error())
 		return
@@ -766,7 +767,7 @@ func (r *gcpCloudClusterResource) Delete(ctx context.Context, req resource.Delet
 		return
 	}
 
-	polarisClient, err := r.client.polaris()
+	polarisClient, err := r.client.Polaris()
 	if err != nil {
 		res.Diagnostics.AddError("RSC client error", err.Error())
 		return

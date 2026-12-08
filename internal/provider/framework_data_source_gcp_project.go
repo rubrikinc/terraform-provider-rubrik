@@ -37,6 +37,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-log/tflog"
 	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/gcp"
 	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/graphql/core"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/shared"
 )
 
 const dataSourceGCPProjectDescription = `
@@ -54,7 +55,7 @@ var (
 )
 
 type gcpProjectDataSource struct {
-	client *client
+	client *shared.Client
 	prefix string
 }
 
@@ -68,62 +69,62 @@ type gcpProjectModel struct {
 }
 
 func newGcpProjectDataSource() datasource.DataSource {
-	return &gcpProjectDataSource{prefix: keyRubrik}
+	return &gcpProjectDataSource{prefix: shared.KeyRubrik}
 }
 
 func newPolarisGcpProjectDataSource() datasource.DataSource {
-	return &gcpProjectDataSource{prefix: keyPolaris}
+	return &gcpProjectDataSource{prefix: shared.KeyPolaris}
 }
 
 func (d *gcpProjectDataSource) Metadata(ctx context.Context, req datasource.MetadataRequest, res *datasource.MetadataResponse) {
 	tflog.Trace(ctx, "gcpProjectDataSource.Metadata")
 
-	res.TypeName = d.prefix + "_" + keyGCPProject
+	res.TypeName = d.prefix + "_" + shared.KeyGCPProject
 }
 
 func (d *gcpProjectDataSource) Schema(ctx context.Context, _ datasource.SchemaRequest, res *datasource.SchemaResponse) {
 	tflog.Trace(ctx, "gcpProjectDataSource.Schema")
 
 	res.Schema = schema.Schema{
-		Description: description(dataSourceGCPProjectDescription),
+		Description: shared.Description(dataSourceGCPProjectDescription),
 		Attributes: map[string]schema.Attribute{
-			keyID: schema.StringAttribute{
+			shared.KeyID: schema.StringAttribute{
 				Optional:    true,
 				Computed:    true,
 				Description: "RSC cloud account ID (UUID).",
 				Validators: []validator.String{
 					stringvalidator.ExactlyOneOf(
-						path.MatchRoot(keyID),
-						path.MatchRoot(keyName),
-						path.MatchRoot(keyProjectID),
-						path.MatchRoot(keyProjectNumber),
+						path.MatchRoot(shared.KeyID),
+						path.MatchRoot(shared.KeyName),
+						path.MatchRoot(shared.KeyProjectID),
+						path.MatchRoot(shared.KeyProjectNumber),
 					),
 				},
 			},
-			keyFeature: schema.SetNestedAttribute{
+			shared.KeyFeature: schema.SetNestedAttribute{
 				Computed:    true,
 				Description: "RSC feature with permission groups and status.",
 				NestedObject: schema.NestedAttributeObject{
 					Attributes: map[string]schema.Attribute{
-						keyName: schema.StringAttribute{
+						shared.KeyName: schema.StringAttribute{
 							Computed: true,
 							Description: fmt.Sprintf("RSC feature name. %s.",
-								possibleValues(core.GCPProjectFeatureNames())),
+								shared.PossibleValues(core.GCPProjectFeatureNames())),
 						},
-						keyPermissionGroups: schema.SetAttribute{
+						shared.KeyPermissionGroups: schema.SetAttribute{
 							ElementType: types.StringType,
 							Computed:    true,
 							Description: fmt.Sprintf("Permission groups for the RSC feature. %s.",
-								possibleValues(core.GCPProjectPermissionGroupNames())),
+								shared.PossibleValues(core.GCPProjectPermissionGroupNames())),
 						},
-						keyStatus: schema.StringAttribute{
+						shared.KeyStatus: schema.StringAttribute{
 							Computed:    true,
 							Description: "Status of the feature.",
 						},
 					},
 				},
 			},
-			keyName: schema.StringAttribute{
+			shared.KeyName: schema.StringAttribute{
 				Optional:    true,
 				Computed:    true,
 				Description: "GCP project name.",
@@ -131,11 +132,11 @@ func (d *gcpProjectDataSource) Schema(ctx context.Context, _ datasource.SchemaRe
 					stringvalidator.LengthAtLeast(1),
 				},
 			},
-			keyOrganizationName: schema.StringAttribute{
+			shared.KeyOrganizationName: schema.StringAttribute{
 				Computed:    true,
 				Description: "GCP organization name.",
 			},
-			keyProjectID: schema.StringAttribute{
+			shared.KeyProjectID: schema.StringAttribute{
 				Optional:    true,
 				Computed:    true,
 				Description: "GCP project ID.",
@@ -143,7 +144,7 @@ func (d *gcpProjectDataSource) Schema(ctx context.Context, _ datasource.SchemaRe
 					stringvalidator.LengthAtLeast(1),
 				},
 			},
-			keyProjectNumber: schema.StringAttribute{
+			shared.KeyProjectNumber: schema.StringAttribute{
 				Optional:    true,
 				Computed:    true,
 				Description: "GCP project number.",
@@ -154,7 +155,7 @@ func (d *gcpProjectDataSource) Schema(ctx context.Context, _ datasource.SchemaRe
 		},
 	}
 
-	if d.prefix == keyPolaris {
+	if d.prefix == shared.KeyPolaris {
 		res.Schema.DeprecationMessage = "use the `rubrik_gcp_project` data source instead."
 	}
 }
@@ -165,7 +166,7 @@ func (d *gcpProjectDataSource) Configure(ctx context.Context, req datasource.Con
 	if req.ProviderData == nil {
 		return
 	}
-	d.client = req.ProviderData.(*client)
+	d.client = req.ProviderData.(*shared.Client)
 }
 
 func (d *gcpProjectDataSource) Read(ctx context.Context, req datasource.ReadRequest, res *datasource.ReadResponse) {
@@ -177,7 +178,7 @@ func (d *gcpProjectDataSource) Read(ctx context.Context, req datasource.ReadRequ
 		return
 	}
 
-	polarisClient, err := d.client.polaris()
+	polarisClient, err := d.client.Polaris()
 	if err != nil {
 		res.Diagnostics.AddError("RSC client error", err.Error())
 		return
@@ -224,9 +225,9 @@ func (d *gcpProjectDataSource) Read(ctx context.Context, req datasource.ReadRequ
 	}
 
 	featureAttrTypes := map[string]attr.Type{
-		keyName:             types.StringType,
-		keyPermissionGroups: types.SetType{ElemType: types.StringType},
-		keyStatus:           types.StringType,
+		shared.KeyName:             types.StringType,
+		shared.KeyPermissionGroups: types.SetType{ElemType: types.StringType},
+		shared.KeyStatus:           types.StringType,
 	}
 	featureValues := make([]attr.Value, 0, len(project.Features))
 	for _, feature := range project.Features {
@@ -240,9 +241,9 @@ func (d *gcpProjectDataSource) Read(ctx context.Context, req datasource.ReadRequ
 			return
 		}
 		featureValue, diags := types.ObjectValue(featureAttrTypes, map[string]attr.Value{
-			keyName:             types.StringValue(feature.Name),
-			keyPermissionGroups: groupSet,
-			keyStatus:           types.StringValue(string(feature.Status)),
+			shared.KeyName:             types.StringValue(feature.Name),
+			shared.KeyPermissionGroups: groupSet,
+			shared.KeyStatus:           types.StringValue(string(feature.Status)),
 		})
 		res.Diagnostics.Append(diags...)
 		if res.Diagnostics.HasError() {

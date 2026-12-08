@@ -41,12 +41,14 @@ import (
 	gqlazure "github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/graphql/azure"
 	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/graphql/core"
 	regions "github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/graphql/regions/azure"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/acctest"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/shared"
 )
 
 func TestAzureManagementGroupRequiresCloudDiscovery(t *testing.T) {
 	featureTypes := map[string]attr.Type{
-		keyName:             types.StringType,
-		keyPermissionGroups: types.SetType{ElemType: types.StringType},
+		shared.KeyName:             types.StringType,
+		shared.KeyPermissionGroups: types.SetType{ElemType: types.StringType},
 	}
 	discovery := types.StringValue(core.CloudDiscovery)
 	basic := types.SetValueMust(types.StringType, []attr.Value{types.StringValue(string(core.PermissionGroupBasic))})
@@ -68,11 +70,11 @@ func TestAzureManagementGroupRequiresCloudDiscovery(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			feature := types.ObjectValueMust(featureTypes, map[string]attr.Value{
-				keyName: tc.feature, keyPermissionGroups: tc.permissions,
+				shared.KeyName: tc.feature, shared.KeyPermissionGroups: tc.permissions,
 			})
 			var res validator.SetResponse
 			azureManagementGroupDiscoveryValidator{}.ValidateSet(t.Context(), validator.SetRequest{
-				Path:        path.Root(keyFeature),
+				Path:        path.Root(shared.KeyFeature),
 				ConfigValue: types.SetValueMust(types.ObjectType{AttrTypes: featureTypes}, []attr.Value{feature}),
 			}, &res)
 			if res.Diagnostics.HasError() != tc.wantErr {
@@ -301,8 +303,8 @@ func TestAzureManagementGroupImportPreservesFeatures(t *testing.T) {
 }
 
 func TestAccAzureManagementGroupResource(t *testing.T) {
-	fixture := testAzureManagementGroup(t)
-	skipUnlessFeatureEnabled(t, core.FeatureFlagAzureCloudAccountsManagementGroup)
+	fixture := acctest.AzureManagementGroup(t)
+	acctest.SkipUnlessFeatureEnabled(t, core.FeatureFlagAzureCloudAccountsManagementGroup)
 
 	tenantDomain, managementGroupID := fixture.TenantDomain, fixture.ManagementGroup.ID
 	subscriptionIDs := fixture.ManagementGroup.SubscriptionIDs
@@ -364,28 +366,28 @@ func TestAccAzureManagementGroupResource(t *testing.T) {
 
 	resource.Test(t, resource.TestCase{
 		ProtoV6ProviderFactories: protoV6ProviderFactories,
-		CheckDestroy:             azureManagementGroupCheckDestroy(t),
+		CheckDestroy:             acctest.AzureManagementGroupCheckDestroy(t),
 		Steps: []resource.TestStep{{
 			// Verify that a management group can be onboarded with a single
 			// subscription.
 			Config:          configuration,
 			ConfigVariables: firstVars,
 			ConfigStateChecks: []statecheck.StateCheck{
-				statecheck.ExpectKnownValue("rubrik_azure_management_group.test", tfjsonpath.New(keyID),
+				statecheck.ExpectKnownValue("rubrik_azure_management_group.test", tfjsonpath.New(shared.KeyID),
 					knownvalue.StringExact(tenantDomain+"/"+managementGroupID)),
-				statecheck.ExpectKnownValue("rubrik_azure_management_group.test", tfjsonpath.New(keyCustomerManagementGroupID), NonNullUUID()),
-				statecheck.ExpectKnownValue("rubrik_azure_management_group.test", tfjsonpath.New(keySubscriptionIDs),
+				statecheck.ExpectKnownValue("rubrik_azure_management_group.test", tfjsonpath.New(shared.KeyCustomerManagementGroupID), acctest.NonNullUUID()),
+				statecheck.ExpectKnownValue("rubrik_azure_management_group.test", tfjsonpath.New(shared.KeySubscriptionIDs),
 					knownvalue.SetSizeExact(1)),
-				statecheck.ExpectKnownValue("rubrik_azure_management_group.test", tfjsonpath.New(keyManagedSubscriptionFeatures),
+				statecheck.ExpectKnownValue("rubrik_azure_management_group.test", tfjsonpath.New(shared.KeyManagedSubscriptionFeatures),
 					knownvalue.MapExact(map[string]knownvalue.Check{
 						strings.ToLower(subscriptionIDs[0]): knownvalue.SetExact([]knownvalue.Check{
 							knownvalue.StringExact(core.CloudDiscovery), knownvalue.StringExact(core.CloudNativeProtection),
 						}),
 					})),
 				statecheck.ExpectIdentity("rubrik_azure_management_group.test", map[string]knownvalue.Check{
-					keyID: knownvalue.StringExact(tenantDomain + "/" + managementGroupID),
+					shared.KeyID: knownvalue.StringExact(tenantDomain + "/" + managementGroupID),
 				}),
-				statecheck.ExpectIdentityValueMatchesState("rubrik_azure_management_group.test", tfjsonpath.New(keyID)),
+				statecheck.ExpectIdentityValueMatchesState("rubrik_azure_management_group.test", tfjsonpath.New(shared.KeyID)),
 			},
 		}, {
 			// Verify that a subscription can be added in place.
@@ -397,7 +399,7 @@ func TestAccAzureManagementGroupResource(t *testing.T) {
 				},
 			},
 			ConfigStateChecks: []statecheck.StateCheck{
-				statecheck.ExpectKnownValue("rubrik_azure_management_group.test", tfjsonpath.New(keySubscriptionIDs),
+				statecheck.ExpectKnownValue("rubrik_azure_management_group.test", tfjsonpath.New(shared.KeySubscriptionIDs),
 					knownvalue.SetSizeExact(2)),
 			},
 		}, {
@@ -410,7 +412,7 @@ func TestAccAzureManagementGroupResource(t *testing.T) {
 				},
 			},
 			ConfigStateChecks: []statecheck.StateCheck{
-				statecheck.ExpectKnownValue("rubrik_azure_management_group.test", tfjsonpath.New(keySubscriptionIDs),
+				statecheck.ExpectKnownValue("rubrik_azure_management_group.test", tfjsonpath.New(shared.KeySubscriptionIDs),
 					knownvalue.SetSizeExact(1)),
 			},
 		}, {

@@ -34,6 +34,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-log/tflog"
 	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/gcp"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/shared"
 )
 
 const resourceGCPServiceAccountDescription = `
@@ -66,7 +67,7 @@ var (
 )
 
 type gcpServiceAccountResource struct {
-	client *client
+	client *shared.Client
 	prefix string
 }
 
@@ -78,27 +79,27 @@ type gcpServiceAccountModel struct {
 }
 
 func newGcpServiceAccountResource() resource.Resource {
-	return &gcpServiceAccountResource{prefix: keyRubrik}
+	return &gcpServiceAccountResource{prefix: shared.KeyRubrik}
 }
 
 func newPolarisGcpServiceAccountResource() resource.Resource {
-	return &gcpServiceAccountResource{prefix: keyPolaris}
+	return &gcpServiceAccountResource{prefix: shared.KeyPolaris}
 }
 
 func (r *gcpServiceAccountResource) Metadata(ctx context.Context, _ resource.MetadataRequest, res *resource.MetadataResponse) {
 	tflog.Trace(ctx, "gcpServiceAccountResource.Metadata")
 
-	res.TypeName = r.prefix + "_" + keyGCPServiceAccount
+	res.TypeName = r.prefix + "_" + shared.KeyGCPServiceAccount
 }
 
 func (r *gcpServiceAccountResource) Schema(ctx context.Context, _ resource.SchemaRequest, res *resource.SchemaResponse) {
 	tflog.Trace(ctx, "gcpServiceAccountResource.Schema")
 
 	res.Schema = schema.Schema{
-		Description: description(resourceGCPServiceAccountDescription),
+		Description: shared.Description(resourceGCPServiceAccountDescription),
 		Version:     1,
 		Attributes: map[string]schema.Attribute{
-			keyID: schema.StringAttribute{
+			shared.KeyID: schema.StringAttribute{
 				Computed: true,
 				Description: "SHA-256 hash of the `name` field when the resource was created, or of a generated " +
 					"name if `name` isn't set. It is not derived from the name in RSC.",
@@ -106,16 +107,16 @@ func (r *gcpServiceAccountResource) Schema(ctx context.Context, _ resource.Schem
 					stringplanmodifier.UseStateForUnknown(),
 				},
 			},
-			keyCredentials: schema.StringAttribute{
+			shared.KeyCredentials: schema.StringAttribute{
 				Required:  true,
 				Sensitive: true,
 				Description: "Base64 encoded GCP service account private key or path to GCP service account key " +
 					"file.",
 				Validators: []validator.String{
-					isNotWhiteSpace(),
+					shared.IsNotWhiteSpace(),
 				},
 			},
-			keyName: schema.StringAttribute{
+			shared.KeyName: schema.StringAttribute{
 				Optional: true,
 				Computed: true,
 				Description: "Service account name in RSC. RSC always uses the client email of the service account " +
@@ -124,10 +125,10 @@ func (r *gcpServiceAccountResource) Schema(ctx context.Context, _ resource.Schem
 					stringplanmodifier.UseStateForUnknown(),
 				},
 				Validators: []validator.String{
-					isNotWhiteSpace(),
+					shared.IsNotWhiteSpace(),
 				},
 			},
-			keyPermissionsHash: schema.StringAttribute{
+			shared.KeyPermissionsHash: schema.StringAttribute{
 				Optional: true,
 				Description: "Signals that the permissions has been updated. **Deprecated:** use the " +
 					"`permissions` field of the `feature` block of the `rubrik_gcp_project` resource instead.",
@@ -137,7 +138,7 @@ func (r *gcpServiceAccountResource) Schema(ctx context.Context, _ resource.Schem
 		},
 	}
 
-	if r.prefix == keyPolaris {
+	if r.prefix == shared.KeyPolaris {
 		res.Schema.DeprecationMessage = "use `rubrik_gcp_service_account` instead."
 	}
 }
@@ -148,7 +149,7 @@ func (r *gcpServiceAccountResource) Configure(ctx context.Context, req resource.
 	if req.ProviderData == nil {
 		return
 	}
-	r.client = req.ProviderData.(*client)
+	r.client = req.ProviderData.(*shared.Client)
 }
 
 func (r *gcpServiceAccountResource) Create(ctx context.Context, req resource.CreateRequest, res *resource.CreateResponse) {
@@ -160,7 +161,7 @@ func (r *gcpServiceAccountResource) Create(ctx context.Context, req resource.Cre
 		return
 	}
 
-	polarisClient, err := r.client.polaris()
+	polarisClient, err := r.client.Polaris()
 	if err != nil {
 		res.Diagnostics.AddError("RSC client error", err.Error())
 		return
@@ -210,7 +211,7 @@ func (r *gcpServiceAccountResource) Read(ctx context.Context, req resource.ReadR
 		return
 	}
 
-	polarisClient, err := r.client.polaris()
+	polarisClient, err := r.client.Polaris()
 	if err != nil {
 		res.Diagnostics.AddError("RSC client error", err.Error())
 		return
@@ -243,7 +244,7 @@ func (r *gcpServiceAccountResource) Update(ctx context.Context, req resource.Upd
 		return
 	}
 
-	polarisClient, err := r.client.polaris()
+	polarisClient, err := r.client.Polaris()
 	if err != nil {
 		res.Diagnostics.AddError("RSC client error", err.Error())
 		return

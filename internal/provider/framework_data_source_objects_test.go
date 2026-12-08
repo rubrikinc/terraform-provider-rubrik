@@ -28,6 +28,8 @@ import (
 	"github.com/hashicorp/terraform-plugin-testing/knownvalue"
 	"github.com/hashicorp/terraform-plugin-testing/statecheck"
 	"github.com/hashicorp/terraform-plugin-testing/tfjsonpath"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/acctest"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/shared"
 )
 
 func TestAccAzureResourceGroupObjectsDataSource(t *testing.T) {
@@ -35,7 +37,7 @@ func TestAccAzureResourceGroupObjectsDataSource(t *testing.T) {
 	// the search across all subscriptions.
 	resourceGroupCheck := knownvalue.SetPartial([]knownvalue.Check{
 		knownvalue.ObjectPartial(map[string]knownvalue.Check{
-			keyName: knownvalue.StringExact(testAzureResourceGroupName(t)),
+			shared.KeyName: knownvalue.StringExact(acctest.AzureResourceGroupName(t)),
 		}),
 	})
 
@@ -47,7 +49,7 @@ func TestAccAzureResourceGroupObjectsDataSource(t *testing.T) {
 			},
 		},
 		ProtoV6ProviderFactories: protoV6ProviderFactories,
-		CheckDestroy:             azureSubscriptionCheckDestroy(t),
+		CheckDestroy:             acctest.AzureSubscriptionCheckDestroy(t),
 		Steps: []resource.TestStep{{
 			// Onboard the subscription, force native discovery with a refresh
 			// so its resource groups become visible, then read the objects data
@@ -124,24 +126,24 @@ func TestAccAzureResourceGroupObjectsDataSource(t *testing.T) {
 				}
 			`,
 			ConfigVariables: config.Variables{
-				"azure_credentials":     config.StringVariable(testAzureCredentials(t)),
-				"tenant_domain":         config.StringVariable(testAzureTenantDomain(t)),
-				"subscription_id":       config.StringVariable(testAzureSubscriptionID(t)),
-				"subscription_name":     config.StringVariable(testAzureSubscriptionName(t)),
-				"resource_group_name":   config.StringVariable(testAzureResourceGroupName(t)),
-				"resource_group_region": config.StringVariable(testAzureResourceGroupRegion(t)),
+				"azure_credentials":     config.StringVariable(acctest.AzureCredentials(t)),
+				"tenant_domain":         config.StringVariable(acctest.AzureTenantDomain(t)),
+				"subscription_id":       config.StringVariable(acctest.AzureSubscriptionID(t)),
+				"subscription_name":     config.StringVariable(acctest.AzureSubscriptionName(t)),
+				"resource_group_name":   config.StringVariable(acctest.AzureResourceGroupName(t)),
+				"resource_group_region": config.StringVariable(acctest.AzureResourceGroupRegion(t)),
 			},
 			ConfigStateChecks: []statecheck.StateCheck{
 				// Scoped to the fixture's subscription.
-				statecheck.ExpectKnownValue("data.rubrik_objects.resource_groups", tfjsonpath.New(keyID),
-					knownvalue.StringRegexp(sha256Hex)),
-				statecheck.ExpectKnownValue("data.rubrik_objects.resource_groups", tfjsonpath.New(keyObjects),
+				statecheck.ExpectKnownValue("data.rubrik_objects.resource_groups", tfjsonpath.New(shared.KeyID),
+					knownvalue.StringRegexp(acctest.SHA256Hex)),
+				statecheck.ExpectKnownValue("data.rubrik_objects.resource_groups", tfjsonpath.New(shared.KeyObjects),
 					resourceGroupCheck),
 
 				// Searching across all subscriptions still finds it.
-				statecheck.ExpectKnownValue("data.rubrik_objects.resource_groups_by_subscription", tfjsonpath.New(keyID),
-					knownvalue.StringRegexp(sha256Hex)),
-				statecheck.ExpectKnownValue("data.rubrik_objects.resource_groups_by_subscription", tfjsonpath.New(keyObjects),
+				statecheck.ExpectKnownValue("data.rubrik_objects.resource_groups_by_subscription", tfjsonpath.New(shared.KeyID),
+					knownvalue.StringRegexp(acctest.SHA256Hex)),
+				statecheck.ExpectKnownValue("data.rubrik_objects.resource_groups_by_subscription", tfjsonpath.New(shared.KeyObjects),
 					resourceGroupCheck),
 			},
 		}},

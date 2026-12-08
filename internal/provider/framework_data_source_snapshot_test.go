@@ -26,6 +26,7 @@ import (
 
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/shared"
 )
 
 // TestSnapshotDataSourceSchema verifies that the migrated data source keeps the
@@ -82,13 +83,13 @@ func TestSnapshotDataSourceSchema(t *testing.T) {
 				key                          string
 				required, optional, computed bool
 			}{
-				{key: keyID, computed: true},
-				{key: keyWorkloadID, required: true},
-				{key: keyBeforeTime, optional: true},
-				{key: keyAfterTime, optional: true},
-				{key: keyExcludeQuarantined, optional: true, computed: true},
-				{key: keyExcludeAnomalous, optional: true, computed: true},
-				{key: keyDate, computed: true},
+				{key: shared.KeyID, computed: true},
+				{key: shared.KeyWorkloadID, required: true},
+				{key: shared.KeyBeforeTime, optional: true},
+				{key: shared.KeyAfterTime, optional: true},
+				{key: shared.KeyExcludeQuarantined, optional: true, computed: true},
+				{key: shared.KeyExcludeAnomalous, optional: true, computed: true},
+				{key: shared.KeyDate, computed: true},
 			}
 			for _, want := range attributes {
 				attr, ok := res.Schema.Attributes[want.key]

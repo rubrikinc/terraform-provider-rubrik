@@ -35,12 +35,14 @@ import (
 	"github.com/hashicorp/terraform-plugin-testing/tfversion"
 	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/graphql/access"
 	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/graphql/hierarchy"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/acctest"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/shared"
 )
 
 func TestAccCustomRoleResource(t *testing.T) {
 	resource.Test(t, resource.TestCase{
 		ProtoV6ProviderFactories: protoV6ProviderFactories,
-		CheckDestroy:             customRoleCheckDestroy(t),
+		CheckDestroy:             acctest.CustomRoleCheckDestroy(t),
 		Steps: []resource.TestStep{{
 			// Verify that the resource can be created.
 			Config: `
@@ -65,35 +67,35 @@ func TestAccCustomRoleResource(t *testing.T) {
 				}
 			`,
 			ConfigStateChecks: []statecheck.StateCheck{
-				statecheck.ExpectKnownValue("rubrik_custom_role.role", tfjsonpath.New(keyID),
-					NonNullUUID()),
-				statecheck.ExpectKnownValue("rubrik_custom_role.role", tfjsonpath.New(keyName),
+				statecheck.ExpectKnownValue("rubrik_custom_role.role", tfjsonpath.New(shared.KeyID),
+					acctest.NonNullUUID()),
+				statecheck.ExpectKnownValue("rubrik_custom_role.role", tfjsonpath.New(shared.KeyName),
 					knownvalue.StringExact("Test Auditor")),
-				statecheck.ExpectKnownValue("rubrik_custom_role.role", tfjsonpath.New(keyDescription),
+				statecheck.ExpectKnownValue("rubrik_custom_role.role", tfjsonpath.New(shared.KeyDescription),
 					knownvalue.StringExact("Test Role: Delete Me!")),
-				statecheck.ExpectKnownValue("rubrik_custom_role.role", tfjsonpath.New(keyPermission),
+				statecheck.ExpectKnownValue("rubrik_custom_role.role", tfjsonpath.New(shared.KeyPermission),
 					knownvalue.SetExact([]knownvalue.Check{
 						knownvalue.ObjectExact(map[string]knownvalue.Check{
-							keyOperation: knownvalue.StringExact("EXPORT_DATA_CLASS_GLOBAL"),
-							keyHierarchy: knownvalue.SetExact([]knownvalue.Check{knownvalue.ObjectExact(map[string]knownvalue.Check{
-								keySnappableType: knownvalue.StringExact("AllSubHierarchyType"),
-								keyObjectIDs: knownvalue.SetExact([]knownvalue.Check{
+							shared.KeyOperation: knownvalue.StringExact("EXPORT_DATA_CLASS_GLOBAL"),
+							shared.KeyHierarchy: knownvalue.SetExact([]knownvalue.Check{knownvalue.ObjectExact(map[string]knownvalue.Check{
+								shared.KeySnappableType: knownvalue.StringExact("AllSubHierarchyType"),
+								shared.KeyObjectIDs: knownvalue.SetExact([]knownvalue.Check{
 									knownvalue.StringExact(hierarchy.GlobalResource)}),
 							})}),
 						}),
 						knownvalue.ObjectExact(map[string]knownvalue.Check{
-							keyOperation: knownvalue.StringExact("VIEW_DATA_CLASS_GLOBAL"),
-							keyHierarchy: knownvalue.SetExact([]knownvalue.Check{knownvalue.ObjectExact(map[string]knownvalue.Check{
-								keySnappableType: knownvalue.StringExact("AllSubHierarchyType"),
-								keyObjectIDs: knownvalue.SetExact([]knownvalue.Check{
+							shared.KeyOperation: knownvalue.StringExact("VIEW_DATA_CLASS_GLOBAL"),
+							shared.KeyHierarchy: knownvalue.SetExact([]knownvalue.Check{knownvalue.ObjectExact(map[string]knownvalue.Check{
+								shared.KeySnappableType: knownvalue.StringExact("AllSubHierarchyType"),
+								shared.KeyObjectIDs: knownvalue.SetExact([]knownvalue.Check{
 									knownvalue.StringExact(hierarchy.GlobalResource)}),
 							})}),
 						}),
 					})),
 				statecheck.ExpectIdentity("rubrik_custom_role.role", map[string]knownvalue.Check{
-					keyID: NonNullUUID(),
+					shared.KeyID: acctest.NonNullUUID(),
 				}),
-				statecheck.ExpectIdentityValueMatchesState("rubrik_custom_role.role", tfjsonpath.New(keyID)),
+				statecheck.ExpectIdentityValueMatchesState("rubrik_custom_role.role", tfjsonpath.New(shared.KeyID)),
 			},
 		}, {
 			// Verify that the resource can be updated.
@@ -133,53 +135,53 @@ func TestAccCustomRoleResource(t *testing.T) {
 				}
 			`,
 			ConfigStateChecks: []statecheck.StateCheck{
-				statecheck.ExpectKnownValue("rubrik_custom_role.role", tfjsonpath.New(keyID),
-					NonNullUUID()),
-				statecheck.ExpectKnownValue("rubrik_custom_role.role", tfjsonpath.New(keyName),
+				statecheck.ExpectKnownValue("rubrik_custom_role.role", tfjsonpath.New(shared.KeyID),
+					acctest.NonNullUUID()),
+				statecheck.ExpectKnownValue("rubrik_custom_role.role", tfjsonpath.New(shared.KeyName),
 					knownvalue.StringExact("Test Auditor Update")),
-				statecheck.ExpectKnownValue("rubrik_custom_role.role", tfjsonpath.New(keyDescription),
+				statecheck.ExpectKnownValue("rubrik_custom_role.role", tfjsonpath.New(shared.KeyDescription),
 					knownvalue.StringExact("Test Role: Delete Me! Update")),
-				statecheck.ExpectKnownValue("rubrik_custom_role.role", tfjsonpath.New(keyPermission),
+				statecheck.ExpectKnownValue("rubrik_custom_role.role", tfjsonpath.New(shared.KeyPermission),
 					knownvalue.SetExact([]knownvalue.Check{
 						knownvalue.ObjectExact(map[string]knownvalue.Check{
-							keyOperation: knownvalue.StringExact("EXPORT_DATA_CLASS_GLOBAL"),
-							keyHierarchy: knownvalue.SetExact([]knownvalue.Check{knownvalue.ObjectExact(map[string]knownvalue.Check{
-								keySnappableType: knownvalue.StringExact("AllSubHierarchyType"),
-								keyObjectIDs: knownvalue.SetExact([]knownvalue.Check{
+							shared.KeyOperation: knownvalue.StringExact("EXPORT_DATA_CLASS_GLOBAL"),
+							shared.KeyHierarchy: knownvalue.SetExact([]knownvalue.Check{knownvalue.ObjectExact(map[string]knownvalue.Check{
+								shared.KeySnappableType: knownvalue.StringExact("AllSubHierarchyType"),
+								shared.KeyObjectIDs: knownvalue.SetExact([]knownvalue.Check{
 									knownvalue.StringExact(hierarchy.GlobalResource)}),
 							})}),
 						}),
 						knownvalue.ObjectExact(map[string]knownvalue.Check{
-							keyOperation: knownvalue.StringExact("VIEW_DATA_CLASS_GLOBAL"),
-							keyHierarchy: knownvalue.SetExact([]knownvalue.Check{knownvalue.ObjectExact(map[string]knownvalue.Check{
-								keySnappableType: knownvalue.StringExact("AllSubHierarchyType"),
-								keyObjectIDs: knownvalue.SetExact([]knownvalue.Check{
+							shared.KeyOperation: knownvalue.StringExact("VIEW_DATA_CLASS_GLOBAL"),
+							shared.KeyHierarchy: knownvalue.SetExact([]knownvalue.Check{knownvalue.ObjectExact(map[string]knownvalue.Check{
+								shared.KeySnappableType: knownvalue.StringExact("AllSubHierarchyType"),
+								shared.KeyObjectIDs: knownvalue.SetExact([]knownvalue.Check{
 									knownvalue.StringExact(hierarchy.GlobalResource)}),
 							})}),
 						}),
 						knownvalue.ObjectExact(map[string]knownvalue.Check{
-							keyOperation: knownvalue.StringExact("VIEW_CLUSTER"),
-							keyHierarchy: knownvalue.SetExact([]knownvalue.Check{knownvalue.ObjectExact(map[string]knownvalue.Check{
-								keySnappableType: knownvalue.StringExact("AllSubHierarchyType"),
-								keyObjectIDs: knownvalue.SetExact([]knownvalue.Check{
+							shared.KeyOperation: knownvalue.StringExact("VIEW_CLUSTER"),
+							shared.KeyHierarchy: knownvalue.SetExact([]knownvalue.Check{knownvalue.ObjectExact(map[string]knownvalue.Check{
+								shared.KeySnappableType: knownvalue.StringExact("AllSubHierarchyType"),
+								shared.KeyObjectIDs: knownvalue.SetExact([]knownvalue.Check{
 									knownvalue.StringExact(hierarchy.ClusterRoot),
 								}),
 							})}),
 						}),
 						knownvalue.ObjectExact(map[string]knownvalue.Check{
-							keyOperation: knownvalue.StringExact("VIEW_CLUSTER_REFERENCE"),
-							keyHierarchy: knownvalue.SetExact([]knownvalue.Check{knownvalue.ObjectExact(map[string]knownvalue.Check{
-								keySnappableType: knownvalue.StringExact("AllSubHierarchyType"),
-								keyObjectIDs: knownvalue.SetExact([]knownvalue.Check{
+							shared.KeyOperation: knownvalue.StringExact("VIEW_CLUSTER_REFERENCE"),
+							shared.KeyHierarchy: knownvalue.SetExact([]knownvalue.Check{knownvalue.ObjectExact(map[string]knownvalue.Check{
+								shared.KeySnappableType: knownvalue.StringExact("AllSubHierarchyType"),
+								shared.KeyObjectIDs: knownvalue.SetExact([]knownvalue.Check{
 									knownvalue.StringExact(hierarchy.ClusterRoot),
 								}),
 							})}),
 						}),
 					})),
 				statecheck.ExpectIdentity("rubrik_custom_role.role", map[string]knownvalue.Check{
-					keyID: NonNullUUID(),
+					shared.KeyID: acctest.NonNullUUID(),
 				}),
-				statecheck.ExpectIdentityValueMatchesState("rubrik_custom_role.role", tfjsonpath.New(keyID)),
+				statecheck.ExpectIdentityValueMatchesState("rubrik_custom_role.role", tfjsonpath.New(shared.KeyID)),
 			},
 		}, {
 			// Terraform import.
@@ -214,7 +216,7 @@ func TestAccCustomRoleResource(t *testing.T) {
 func TestAccCustomRoleResource_FromTemplate(t *testing.T) {
 	resource.Test(t, resource.TestCase{
 		ProtoV6ProviderFactories: protoV6ProviderFactories,
-		CheckDestroy:             customRoleCheckDestroy(t),
+		CheckDestroy:             acctest.CustomRoleCheckDestroy(t),
 		Steps: []resource.TestStep{{
 			// Verify that the resource can be created from a role template.
 			Config: `
@@ -243,27 +245,27 @@ func TestAccCustomRoleResource_FromTemplate(t *testing.T) {
 				}
 			`,
 			ConfigStateChecks: []statecheck.StateCheck{
-				statecheck.ExpectKnownValue("rubrik_custom_role.role", tfjsonpath.New(keyID),
-					NonNullUUID()),
-				statecheck.ExpectKnownValue("rubrik_custom_role.role", tfjsonpath.New(keyName),
+				statecheck.ExpectKnownValue("rubrik_custom_role.role", tfjsonpath.New(shared.KeyID),
+					acctest.NonNullUUID()),
+				statecheck.ExpectKnownValue("rubrik_custom_role.role", tfjsonpath.New(shared.KeyName),
 					knownvalue.StringExact("Test Auditor")),
-				statecheck.ExpectKnownValue("rubrik_custom_role.role", tfjsonpath.New(keyDescription),
+				statecheck.ExpectKnownValue("rubrik_custom_role.role", tfjsonpath.New(shared.KeyDescription),
 					knownvalue.StringExact("Based on the Compliance Auditor template: Delete Me!")),
-				statecheck.ExpectKnownValue("rubrik_custom_role.role", tfjsonpath.New(keyPermission),
+				statecheck.ExpectKnownValue("rubrik_custom_role.role", tfjsonpath.New(shared.KeyPermission),
 					knownvalue.SetExact([]knownvalue.Check{
 						knownvalue.ObjectExact(map[string]knownvalue.Check{
-							keyOperation: knownvalue.StringExact("EXPORT_DATA_CLASS_GLOBAL"),
-							keyHierarchy: knownvalue.SetExact([]knownvalue.Check{knownvalue.ObjectExact(map[string]knownvalue.Check{
-								keySnappableType: knownvalue.StringExact("AllSubHierarchyType"),
-								keyObjectIDs: knownvalue.SetExact([]knownvalue.Check{
+							shared.KeyOperation: knownvalue.StringExact("EXPORT_DATA_CLASS_GLOBAL"),
+							shared.KeyHierarchy: knownvalue.SetExact([]knownvalue.Check{knownvalue.ObjectExact(map[string]knownvalue.Check{
+								shared.KeySnappableType: knownvalue.StringExact("AllSubHierarchyType"),
+								shared.KeyObjectIDs: knownvalue.SetExact([]knownvalue.Check{
 									knownvalue.StringExact(hierarchy.GlobalResource)}),
 							})}),
 						}),
 						knownvalue.ObjectExact(map[string]knownvalue.Check{
-							keyOperation: knownvalue.StringExact("VIEW_DATA_CLASS_GLOBAL"),
-							keyHierarchy: knownvalue.SetExact([]knownvalue.Check{knownvalue.ObjectExact(map[string]knownvalue.Check{
-								keySnappableType: knownvalue.StringExact("AllSubHierarchyType"),
-								keyObjectIDs: knownvalue.SetExact([]knownvalue.Check{
+							shared.KeyOperation: knownvalue.StringExact("VIEW_DATA_CLASS_GLOBAL"),
+							shared.KeyHierarchy: knownvalue.SetExact([]knownvalue.Check{knownvalue.ObjectExact(map[string]knownvalue.Check{
+								shared.KeySnappableType: knownvalue.StringExact("AllSubHierarchyType"),
+								shared.KeyObjectIDs: knownvalue.SetExact([]knownvalue.Check{
 									knownvalue.StringExact(hierarchy.GlobalResource),
 								}),
 							})}),
@@ -307,7 +309,7 @@ func TestAccCustomRoleResource_ViewClusterOnly(t *testing.T) {
 func TestAccCustomRoleResource_ViewClusterReferenceOnly(t *testing.T) {
 	resource.Test(t, resource.TestCase{
 		ProtoV6ProviderFactories: protoV6ProviderFactories,
-		CheckDestroy:             customRoleCheckDestroy(t),
+		CheckDestroy:             acctest.CustomRoleCheckDestroy(t),
 		Steps: []resource.TestStep{{
 			Config: `
 				resource "rubrik_custom_role" "role" {
@@ -324,15 +326,15 @@ func TestAccCustomRoleResource_ViewClusterReferenceOnly(t *testing.T) {
 				}
 			`,
 			ConfigStateChecks: []statecheck.StateCheck{
-				statecheck.ExpectKnownValue("rubrik_custom_role.role", tfjsonpath.New(keyID),
-					NonNullUUID()),
-				statecheck.ExpectKnownValue("rubrik_custom_role.role", tfjsonpath.New(keyPermission),
+				statecheck.ExpectKnownValue("rubrik_custom_role.role", tfjsonpath.New(shared.KeyID),
+					acctest.NonNullUUID()),
+				statecheck.ExpectKnownValue("rubrik_custom_role.role", tfjsonpath.New(shared.KeyPermission),
 					knownvalue.SetExact([]knownvalue.Check{
 						knownvalue.ObjectExact(map[string]knownvalue.Check{
-							keyOperation: knownvalue.StringExact(string(access.OperationViewClusterReference)),
-							keyHierarchy: knownvalue.SetExact([]knownvalue.Check{knownvalue.ObjectExact(map[string]knownvalue.Check{
-								keySnappableType: knownvalue.StringExact("AllSubHierarchyType"),
-								keyObjectIDs: knownvalue.SetExact([]knownvalue.Check{
+							shared.KeyOperation: knownvalue.StringExact(string(access.OperationViewClusterReference)),
+							shared.KeyHierarchy: knownvalue.SetExact([]knownvalue.Check{knownvalue.ObjectExact(map[string]knownvalue.Check{
+								shared.KeySnappableType: knownvalue.StringExact("AllSubHierarchyType"),
+								shared.KeyObjectIDs: knownvalue.SetExact([]knownvalue.Check{
 									knownvalue.StringExact(hierarchy.ClusterRoot),
 								}),
 							})}),
@@ -350,7 +352,7 @@ func TestAccCustomRoleResource_ViewClusterReferenceOnly(t *testing.T) {
 // and asserts the plan is empty.
 func TestAccCustomRoleResource_FrameworkMigration(t *testing.T) {
 	vars := config.Variables{
-		"credentials": config.StringVariable(testCredentials(t)),
+		"credentials": config.StringVariable(acctest.Credentials(t)),
 	}
 
 	conf := `
@@ -398,7 +400,7 @@ func TestAccCustomRoleResource_FrameworkMigration(t *testing.T) {
 	`
 
 	resource.Test(t, resource.TestCase{
-		CheckDestroy: customRoleCheckDestroy(t),
+		CheckDestroy: acctest.CustomRoleCheckDestroy(t),
 		Steps: []resource.TestStep{{
 			ExternalProviders: map[string]resource.ExternalProvider{
 				"polaris": {
@@ -409,11 +411,11 @@ func TestAccCustomRoleResource_FrameworkMigration(t *testing.T) {
 			Config:          conf,
 			ConfigVariables: vars,
 			ConfigStateChecks: []statecheck.StateCheck{
-				statecheck.ExpectKnownValue("polaris_custom_role.role", tfjsonpath.New(keyID),
-					NonNullUUID()),
-				statecheck.ExpectKnownValue("polaris_custom_role.role", tfjsonpath.New(keyName),
+				statecheck.ExpectKnownValue("polaris_custom_role.role", tfjsonpath.New(shared.KeyID),
+					acctest.NonNullUUID()),
+				statecheck.ExpectKnownValue("polaris_custom_role.role", tfjsonpath.New(shared.KeyName),
 					knownvalue.StringExact("Test Auditor")),
-				statecheck.ExpectKnownValue("polaris_custom_role.role", tfjsonpath.New(keyDescription),
+				statecheck.ExpectKnownValue("polaris_custom_role.role", tfjsonpath.New(shared.KeyDescription),
 					knownvalue.StringExact("Test Role: Delete Me!")),
 			},
 		}, {
@@ -430,14 +432,14 @@ func TestAccCustomRoleResource_FrameworkMigration(t *testing.T) {
 // moved to a rubrik_custom_role resource using the moved {} block.
 func TestAccCustomRoleResource_MoveState(t *testing.T) {
 	vars := config.Variables{
-		"credentials": config.StringVariable(testCredentials(t)),
+		"credentials": config.StringVariable(acctest.Credentials(t)),
 	}
 
 	resource.Test(t, resource.TestCase{
 		TerraformVersionChecks: []tfversion.TerraformVersionCheck{
 			tfversion.SkipBelow(tfversion.Version1_8_0),
 		},
-		CheckDestroy: customRoleCheckDestroy(t),
+		CheckDestroy: acctest.CustomRoleCheckDestroy(t),
 		Steps: []resource.TestStep{{
 			ExternalProviders: map[string]resource.ExternalProvider{
 				"polaris": {
@@ -476,8 +478,8 @@ func TestAccCustomRoleResource_MoveState(t *testing.T) {
 			`,
 			ConfigVariables: vars,
 			ConfigStateChecks: []statecheck.StateCheck{
-				statecheck.ExpectKnownValue("polaris_custom_role.role", tfjsonpath.New(keyID),
-					NonNullUUID()),
+				statecheck.ExpectKnownValue("polaris_custom_role.role", tfjsonpath.New(shared.KeyID),
+					acctest.NonNullUUID()),
 			},
 		}, {
 			ProtoV6ProviderFactories: protoV6ProviderFactories,

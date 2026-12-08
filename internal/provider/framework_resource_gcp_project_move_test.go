@@ -33,6 +33,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-go/tftypes"
 	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/gcp"
 	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/graphql/core"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/shared"
 )
 
 const (
@@ -44,7 +45,7 @@ const (
 // checks the resulting target state.
 func TestGCPProjectMoveState(t *testing.T) {
 	ctx := context.Background()
-	r := &gcpProjectResource{prefix: keyRubrik}
+	r := &gcpProjectResource{prefix: shared.KeyRubrik}
 
 	var schemaRes resource.SchemaResponse
 	r.Schema(ctx, resource.SchemaRequest{}, &schemaRes)
@@ -59,13 +60,13 @@ func TestGCPProjectMoveState(t *testing.T) {
 	v0Type := gcpProjectSchemaV0.Type().TerraformType(ctx)
 	v0StateWith := func(id, project, credentials, orgName string) tfsdk.State {
 		return tfsdk.State{Schema: gcpProjectSchemaV0, Raw: tftypes.NewValue(v0Type, map[string]tftypes.Value{
-			keyID:                       str(id),
-			keyCredentials:              str(credentials),
-			keyDeleteSnapshotsOnDestroy: tftypes.NewValue(tftypes.Bool, false),
-			keyOrganizationName:         str(orgName),
-			keyProject:                  str(project),
-			keyProjectName:              str("name"),
-			keyProjectNumber:            str("123"),
+			shared.KeyID:                       str(id),
+			shared.KeyCredentials:              str(credentials),
+			shared.KeyDeleteSnapshotsOnDestroy: tftypes.NewValue(tftypes.Bool, false),
+			shared.KeyOrganizationName:         str(orgName),
+			shared.KeyProject:                  str(project),
+			shared.KeyProjectName:              str("name"),
+			shared.KeyProjectNumber:            str("123"),
 		})}
 	}
 	v0State := func(id, project string) tfsdk.State { return v0StateWith(id, project, "key.json", "org") }
@@ -73,31 +74,31 @@ func TestGCPProjectMoveState(t *testing.T) {
 	// v2 and v3 share a schema.
 	v2Schema := movers[2].SourceSchema
 	v2Type := v2Schema.Type().TerraformType(ctx).(tftypes.Object)
-	featureSetType := v2Type.AttributeTypes[keyFeature].(tftypes.Set)
+	featureSetType := v2Type.AttributeTypes[shared.KeyFeature].(tftypes.Set)
 	featureType := featureSetType.ElementType.(tftypes.Object)
-	cnpListType := v2Type.AttributeTypes[keyCloudNativeProtection].(tftypes.List)
+	cnpListType := v2Type.AttributeTypes[shared.KeyCloudNativeProtection].(tftypes.List)
 	cnpType := cnpListType.ElementType.(tftypes.Object)
 	v2State := func(features, cnp []tftypes.Value) tfsdk.State {
 		return tfsdk.State{Schema: v2Schema, Raw: tftypes.NewValue(v2Type, map[string]tftypes.Value{
-			keyID:                       str(testGCPProjectAccountID),
-			keyCredentials:              str(""),
-			keyDeleteSnapshotsOnDestroy: tftypes.NewValue(tftypes.Bool, false),
-			keyOrganizationName:         str(""),
-			keyPermissionsHash:          str(""),
-			keyProject:                  str(testGCPProjectNativeID),
-			keyProjectName:              str("name"),
-			keyProjectNumber:            str("123"),
-			keyFeature:                  tftypes.NewValue(featureSetType, features),
-			keyCloudNativeProtection:    tftypes.NewValue(cnpListType, cnp),
+			shared.KeyID:                       str(testGCPProjectAccountID),
+			shared.KeyCredentials:              str(""),
+			shared.KeyDeleteSnapshotsOnDestroy: tftypes.NewValue(tftypes.Bool, false),
+			shared.KeyOrganizationName:         str(""),
+			shared.KeyPermissionsHash:          str(""),
+			shared.KeyProject:                  str(testGCPProjectNativeID),
+			shared.KeyProjectName:              str("name"),
+			shared.KeyProjectNumber:            str("123"),
+			shared.KeyFeature:                  tftypes.NewValue(featureSetType, features),
+			shared.KeyCloudNativeProtection:    tftypes.NewValue(cnpListType, cnp),
 		})}
 	}
 	cnpFeature := tftypes.NewValue(featureType, map[string]tftypes.Value{
-		keyName:             str("CLOUD_NATIVE_PROTECTION"),
-		keyPermissionGroups: tftypes.NewValue(tftypes.Set{ElementType: tftypes.String}, []tftypes.Value{str("BASIC")}),
-		keyPermissions:      str(""),
-		keyStatus:           str("CONNECTED"),
+		shared.KeyName:             str("CLOUD_NATIVE_PROTECTION"),
+		shared.KeyPermissionGroups: tftypes.NewValue(tftypes.Set{ElementType: tftypes.String}, []tftypes.Value{str("BASIC")}),
+		shared.KeyPermissions:      str(""),
+		shared.KeyStatus:           str("CONNECTED"),
 	})
-	cnpBlock := tftypes.NewValue(cnpType, map[string]tftypes.Value{keyStatus: str("CONNECTED")})
+	cnpBlock := tftypes.NewValue(cnpType, map[string]tftypes.Value{shared.KeyStatus: str("CONNECTED")})
 
 	emptyFeatures := types.SetValueMust(gcpProjectFeatureType, nil)
 	nullCNP := types.ListNull(gcpProjectCloudNativeProtectionType)
@@ -162,12 +163,12 @@ func TestGCPProjectMoveState(t *testing.T) {
 		wantMoved: true,
 		wantFeature: types.SetValueMust(gcpProjectFeatureType, []attr.Value{
 			types.ObjectValueMust(gcpProjectFeatureType.AttrTypes, map[string]attr.Value{
-				keyName: types.StringValue("CLOUD_NATIVE_PROTECTION"),
-				keyPermissionGroups: types.SetValueMust(types.StringType, []attr.Value{
+				shared.KeyName: types.StringValue("CLOUD_NATIVE_PROTECTION"),
+				shared.KeyPermissionGroups: types.SetValueMust(types.StringType, []attr.Value{
 					types.StringValue("BASIC"),
 				}),
-				keyPermissions: types.StringNull(),
-				keyStatus:      types.StringValue("CONNECTED"),
+				shared.KeyPermissions: types.StringNull(),
+				shared.KeyStatus:      types.StringValue("CONNECTED"),
 			}),
 		}),
 		wantCNP:   nullCNP,
@@ -181,7 +182,7 @@ func TestGCPProjectMoveState(t *testing.T) {
 		wantFeature: emptyFeatures,
 		wantCNP: types.ListValueMust(gcpProjectCloudNativeProtectionType, []attr.Value{
 			types.ObjectValueMust(gcpProjectCloudNativeProtectionType.AttrTypes, map[string]attr.Value{
-				keyStatus: types.StringValue("CONNECTED"),
+				shared.KeyStatus: types.StringValue("CONNECTED"),
 			}),
 		}),
 		wantCreds: types.StringNull(),
@@ -196,7 +197,7 @@ func TestGCPProjectMoveState(t *testing.T) {
 		wantFeature: emptyFeatures,
 		wantCNP: types.ListValueMust(gcpProjectCloudNativeProtectionType, []attr.Value{
 			types.ObjectValueMust(gcpProjectCloudNativeProtectionType.AttrTypes, map[string]attr.Value{
-				keyStatus: types.StringValue("CONNECTED"),
+				shared.KeyStatus: types.StringValue("CONNECTED"),
 			}),
 		}),
 		wantCreds: types.StringNull(),
@@ -305,7 +306,7 @@ func TestGCPProjectMoveState(t *testing.T) {
 // the block in use is kept.
 func TestGCPProjectUpgradeStateV2(t *testing.T) {
 	ctx := context.Background()
-	r := &gcpProjectResource{prefix: keyRubrik}
+	r := &gcpProjectResource{prefix: shared.KeyRubrik}
 
 	var schemaRes resource.SchemaResponse
 	r.Schema(ctx, resource.SchemaRequest{}, &schemaRes)
@@ -316,32 +317,32 @@ func TestGCPProjectUpgradeStateV2(t *testing.T) {
 	upgrader := r.UpgradeState(ctx)[2]
 	str := func(s string) tftypes.Value { return tftypes.NewValue(tftypes.String, s) }
 	v2Type := gcpProjectSchemaV2.Type().TerraformType(ctx).(tftypes.Object)
-	featureSetType := v2Type.AttributeTypes[keyFeature].(tftypes.Set)
+	featureSetType := v2Type.AttributeTypes[shared.KeyFeature].(tftypes.Set)
 	featureType := featureSetType.ElementType.(tftypes.Object)
-	cnpListType := v2Type.AttributeTypes[keyCloudNativeProtection].(tftypes.List)
+	cnpListType := v2Type.AttributeTypes[shared.KeyCloudNativeProtection].(tftypes.List)
 	cnpType := cnpListType.ElementType.(tftypes.Object)
 
 	// SDKv2 state onboarded with a feature, holding empty strings for the
 	// unset strings and both blocks.
 	prior := tfsdk.State{Schema: gcpProjectSchemaV2, Raw: tftypes.NewValue(v2Type, map[string]tftypes.Value{
-		keyID:                       str(testGCPProjectAccountID),
-		keyCredentials:              str(""),
-		keyDeleteSnapshotsOnDestroy: tftypes.NewValue(tftypes.Bool, false),
-		keyOrganizationName:         str(""),
-		keyPermissionsHash:          str(""),
-		keyProject:                  str(testGCPProjectNativeID),
-		keyProjectName:              str("name"),
-		keyProjectNumber:            str("123"),
-		keyFeature: tftypes.NewValue(featureSetType, []tftypes.Value{
+		shared.KeyID:                       str(testGCPProjectAccountID),
+		shared.KeyCredentials:              str(""),
+		shared.KeyDeleteSnapshotsOnDestroy: tftypes.NewValue(tftypes.Bool, false),
+		shared.KeyOrganizationName:         str(""),
+		shared.KeyPermissionsHash:          str(""),
+		shared.KeyProject:                  str(testGCPProjectNativeID),
+		shared.KeyProjectName:              str("name"),
+		shared.KeyProjectNumber:            str("123"),
+		shared.KeyFeature: tftypes.NewValue(featureSetType, []tftypes.Value{
 			tftypes.NewValue(featureType, map[string]tftypes.Value{
-				keyName:             str("CLOUD_NATIVE_PROTECTION"),
-				keyPermissionGroups: tftypes.NewValue(tftypes.Set{ElementType: tftypes.String}, []tftypes.Value{str("BASIC")}),
-				keyPermissions:      str(""),
-				keyStatus:           str("CONNECTED"),
+				shared.KeyName:             str("CLOUD_NATIVE_PROTECTION"),
+				shared.KeyPermissionGroups: tftypes.NewValue(tftypes.Set{ElementType: tftypes.String}, []tftypes.Value{str("BASIC")}),
+				shared.KeyPermissions:      str(""),
+				shared.KeyStatus:           str("CONNECTED"),
 			}),
 		}),
-		keyCloudNativeProtection: tftypes.NewValue(cnpListType, []tftypes.Value{
-			tftypes.NewValue(cnpType, map[string]tftypes.Value{keyStatus: str("CONNECTED")}),
+		shared.KeyCloudNativeProtection: tftypes.NewValue(cnpListType, []tftypes.Value{
+			tftypes.NewValue(cnpType, map[string]tftypes.Value{shared.KeyStatus: str("CONNECTED")}),
 		}),
 	})}
 
@@ -365,10 +366,10 @@ func TestGCPProjectUpgradeStateV2(t *testing.T) {
 	}
 	wantFeature := types.SetValueMust(gcpProjectFeatureType, []attr.Value{
 		types.ObjectValueMust(gcpProjectFeatureType.AttrTypes, map[string]attr.Value{
-			keyName:             types.StringValue("CLOUD_NATIVE_PROTECTION"),
-			keyPermissionGroups: types.SetValueMust(types.StringType, []attr.Value{types.StringValue("BASIC")}),
-			keyPermissions:      types.StringNull(),
-			keyStatus:           types.StringValue("CONNECTED"),
+			shared.KeyName:             types.StringValue("CLOUD_NATIVE_PROTECTION"),
+			shared.KeyPermissionGroups: types.SetValueMust(types.StringType, []attr.Value{types.StringValue("BASIC")}),
+			shared.KeyPermissions:      types.StringNull(),
+			shared.KeyStatus:           types.StringValue("CONNECTED"),
 		}),
 	})
 	if !got.Feature.Equal(wantFeature) {
@@ -400,7 +401,7 @@ func TestGCPProjectStateFromV1(t *testing.T) {
 	cnpStatus := func(status string) types.List {
 		return types.ListValueMust(gcpProjectCloudNativeProtectionType, []attr.Value{
 			types.ObjectValueMust(gcpProjectCloudNativeProtectionType.AttrTypes, map[string]attr.Value{
-				keyStatus: types.StringValue(status),
+				shared.KeyStatus: types.StringValue(status),
 			}),
 		})
 	}
@@ -471,16 +472,16 @@ func TestGCPProjectUpdateModel(t *testing.T) {
 			s = types.StringValue(status)
 		}
 		return types.ObjectValueMust(gcpProjectFeatureType.AttrTypes, map[string]attr.Value{
-			keyName:             types.StringValue(name),
-			keyPermissionGroups: groups(groupNames...),
-			keyPermissions:      p,
-			keyStatus:           s,
+			shared.KeyName:             types.StringValue(name),
+			shared.KeyPermissionGroups: groups(groupNames...),
+			shared.KeyPermissions:      p,
+			shared.KeyStatus:           s,
 		})
 	}
 	cnp := func(status string) types.List {
 		return types.ListValueMust(gcpProjectCloudNativeProtectionType, []attr.Value{
 			types.ObjectValueMust(gcpProjectCloudNativeProtectionType.AttrTypes, map[string]attr.Value{
-				keyStatus: types.StringValue(status),
+				shared.KeyStatus: types.StringValue(status),
 			}),
 		})
 	}
@@ -563,7 +564,7 @@ func TestGCPProjectUpdateModel(t *testing.T) {
 // cloud_native_protection blocks is specified.
 func TestGCPProjectValidateConfig(t *testing.T) {
 	ctx := context.Background()
-	r := &gcpProjectResource{prefix: keyRubrik}
+	r := &gcpProjectResource{prefix: shared.KeyRubrik}
 
 	var schemaRes resource.SchemaResponse
 	r.Schema(ctx, resource.SchemaRequest{}, &schemaRes)
@@ -572,22 +573,22 @@ func TestGCPProjectValidateConfig(t *testing.T) {
 	}
 
 	configType := schemaRes.Schema.Type().TerraformType(ctx).(tftypes.Object)
-	featureSetType := configType.AttributeTypes[keyFeature].(tftypes.Set)
+	featureSetType := configType.AttributeTypes[shared.KeyFeature].(tftypes.Set)
 	featureType := featureSetType.ElementType.(tftypes.Object)
-	cnpListType := configType.AttributeTypes[keyCloudNativeProtection].(tftypes.List)
+	cnpListType := configType.AttributeTypes[shared.KeyCloudNativeProtection].(tftypes.List)
 	cnpType := cnpListType.ElementType.(tftypes.Object)
 	str := func(s string) tftypes.Value { return tftypes.NewValue(tftypes.String, s) }
 
 	features := tftypes.NewValue(featureSetType, []tftypes.Value{
 		tftypes.NewValue(featureType, map[string]tftypes.Value{
-			keyName:             str("CLOUD_NATIVE_PROTECTION"),
-			keyPermissionGroups: tftypes.NewValue(tftypes.Set{ElementType: tftypes.String}, []tftypes.Value{str("BASIC")}),
-			keyPermissions:      tftypes.NewValue(tftypes.String, nil),
-			keyStatus:           tftypes.NewValue(tftypes.String, nil),
+			shared.KeyName:             str("CLOUD_NATIVE_PROTECTION"),
+			shared.KeyPermissionGroups: tftypes.NewValue(tftypes.Set{ElementType: tftypes.String}, []tftypes.Value{str("BASIC")}),
+			shared.KeyPermissions:      tftypes.NewValue(tftypes.String, nil),
+			shared.KeyStatus:           tftypes.NewValue(tftypes.String, nil),
 		}),
 	})
 	cnp := tftypes.NewValue(cnpListType, []tftypes.Value{
-		tftypes.NewValue(cnpType, map[string]tftypes.Value{keyStatus: tftypes.NewValue(tftypes.String, nil)}),
+		tftypes.NewValue(cnpType, map[string]tftypes.Value{shared.KeyStatus: tftypes.NewValue(tftypes.String, nil)}),
 	})
 	noFeatures := tftypes.NewValue(featureSetType, []tftypes.Value{})
 	noCNP := tftypes.NewValue(cnpListType, []tftypes.Value{})
@@ -607,7 +608,7 @@ func TestGCPProjectValidateConfig(t *testing.T) {
 
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			values := map[string]tftypes.Value{keyFeature: tc.feature, keyCloudNativeProtection: tc.cnp}
+			values := map[string]tftypes.Value{shared.KeyFeature: tc.feature, shared.KeyCloudNativeProtection: tc.cnp}
 			for k, typ := range configType.AttributeTypes {
 				if _, ok := values[k]; !ok {
 					values[k] = tftypes.NewValue(typ, nil)
@@ -633,15 +634,15 @@ func TestGCPProjectModifyPlan(t *testing.T) {
 	ctx := context.Background()
 
 	var schemaRes resource.SchemaResponse
-	(&gcpProjectResource{prefix: keyRubrik}).Schema(ctx, resource.SchemaRequest{}, &schemaRes)
+	(&gcpProjectResource{prefix: shared.KeyRubrik}).Schema(ctx, resource.SchemaRequest{}, &schemaRes)
 	if schemaRes.Diagnostics.HasError() {
 		t.Fatal(schemaRes.Diagnostics)
 	}
 
 	objType := schemaRes.Schema.Type().TerraformType(ctx).(tftypes.Object)
-	featureSetType := objType.AttributeTypes[keyFeature].(tftypes.Set)
+	featureSetType := objType.AttributeTypes[shared.KeyFeature].(tftypes.Set)
 	featureType := featureSetType.ElementType.(tftypes.Object)
-	cnpListType := objType.AttributeTypes[keyCloudNativeProtection].(tftypes.List)
+	cnpListType := objType.AttributeTypes[shared.KeyCloudNativeProtection].(tftypes.List)
 	cnpType := cnpListType.ElementType.(tftypes.Object)
 	str := func(s string) tftypes.Value { return tftypes.NewValue(tftypes.String, s) }
 
@@ -649,24 +650,24 @@ func TestGCPProjectModifyPlan(t *testing.T) {
 		var elems []tftypes.Value
 		for _, name := range names {
 			elems = append(elems, tftypes.NewValue(featureType, map[string]tftypes.Value{
-				keyName:             str(name),
-				keyPermissionGroups: tftypes.NewValue(tftypes.Set{ElementType: tftypes.String}, []tftypes.Value{str("BASIC")}),
-				keyPermissions:      tftypes.NewValue(tftypes.String, nil),
-				keyStatus:           tftypes.NewValue(tftypes.String, nil),
+				shared.KeyName:             str(name),
+				shared.KeyPermissionGroups: tftypes.NewValue(tftypes.Set{ElementType: tftypes.String}, []tftypes.Value{str("BASIC")}),
+				shared.KeyPermissions:      tftypes.NewValue(tftypes.String, nil),
+				shared.KeyStatus:           tftypes.NewValue(tftypes.String, nil),
 			}))
 		}
 		return tftypes.NewValue(featureSetType, elems)
 	}
 	cnp := tftypes.NewValue(cnpListType, []tftypes.Value{
-		tftypes.NewValue(cnpType, map[string]tftypes.Value{keyStatus: str("CONNECTED")}),
+		tftypes.NewValue(cnpType, map[string]tftypes.Value{shared.KeyStatus: str("CONNECTED")}),
 	})
 	noCNP := tftypes.NewValue(cnpListType, []tftypes.Value{})
 	project := func(feature, cnp tftypes.Value) tftypes.Value {
 		values := map[string]tftypes.Value{
-			keyID:                       str(testGCPProjectAccountID),
-			keyDeleteSnapshotsOnDestroy: tftypes.NewValue(tftypes.Bool, false),
-			keyFeature:                  feature,
-			keyCloudNativeProtection:    cnp,
+			shared.KeyID:                       str(testGCPProjectAccountID),
+			shared.KeyDeleteSnapshotsOnDestroy: tftypes.NewValue(tftypes.Bool, false),
+			shared.KeyFeature:                  feature,
+			shared.KeyCloudNativeProtection:    cnp,
 		}
 		for k, typ := range objType.AttributeTypes {
 			if _, ok := values[k]; !ok {
@@ -713,7 +714,7 @@ func TestGCPProjectModifyPlan(t *testing.T) {
 				Plan:  tfsdk.Plan{Schema: schemaRes.Schema, Raw: tc.plan},
 			}
 			res := resource.ModifyPlanResponse{Plan: req.Plan}
-			(&gcpProjectResource{prefix: keyRubrik}).ModifyPlan(ctx, req, &res)
+			(&gcpProjectResource{prefix: shared.KeyRubrik}).ModifyPlan(ctx, req, &res)
 			if res.Diagnostics.HasError() != tc.wantErr {
 				t.Fatalf("expected error %t, got diagnostics %v", tc.wantErr, res.Diagnostics)
 			}
@@ -788,7 +789,7 @@ func TestGCPProjectSetStatus(t *testing.T) {
 	}}}
 	unknownCNP := types.ListValueMust(gcpProjectCloudNativeProtectionType, []attr.Value{
 		types.ObjectValueMust(gcpProjectCloudNativeProtectionType.AttrTypes, map[string]attr.Value{
-			keyStatus: types.StringUnknown(),
+			shared.KeyStatus: types.StringUnknown(),
 		}),
 	})
 

@@ -29,6 +29,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-log/tflog"
 	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/access"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/shared"
 )
 
 const listResourceCustomRoleDescription = `
@@ -41,7 +42,7 @@ var (
 )
 
 type customRoleListResource struct {
-	client *client
+	client *shared.Client
 	prefix string
 }
 
@@ -50,33 +51,33 @@ type customRoleListConfigModel struct {
 }
 
 func newCustomRoleListResource() list.ListResource {
-	return &customRoleListResource{prefix: keyRubrik}
+	return &customRoleListResource{prefix: shared.KeyRubrik}
 }
 
 func newPolarisCustomRoleListResource() list.ListResource {
-	return &customRoleListResource{prefix: keyPolaris}
+	return &customRoleListResource{prefix: shared.KeyPolaris}
 }
 
 func (r *customRoleListResource) Metadata(ctx context.Context, req resource.MetadataRequest, res *resource.MetadataResponse) {
 	tflog.Trace(ctx, "customRoleListResource.Metadata")
 
-	res.TypeName = r.prefix + "_" + keyCustomRole
+	res.TypeName = r.prefix + "_" + shared.KeyCustomRole
 }
 
 func (r *customRoleListResource) ListResourceConfigSchema(ctx context.Context, _ list.ListResourceSchemaRequest, res *list.ListResourceSchemaResponse) {
 	tflog.Trace(ctx, "customRoleListResource.ListResourceConfigSchema")
 
 	res.Schema = listschema.Schema{
-		Description: description(listResourceCustomRoleDescription),
+		Description: shared.Description(listResourceCustomRoleDescription),
 		Attributes: map[string]listschema.Attribute{
-			keyName: listschema.StringAttribute{
+			shared.KeyName: listschema.StringAttribute{
 				Optional:    true,
 				Description: "Filter roles by name. Matches roles whose name contains the given value (case-insensitive).",
 			},
 		},
 	}
 
-	if r.prefix == keyPolaris {
+	if r.prefix == shared.KeyPolaris {
 		res.Schema.DeprecationMessage = "use the `rubrik_custom_role` list resource instead."
 	}
 }
@@ -87,7 +88,7 @@ func (r *customRoleListResource) Configure(ctx context.Context, req resource.Con
 	if req.ProviderData == nil {
 		return
 	}
-	r.client = req.ProviderData.(*client)
+	r.client = req.ProviderData.(*shared.Client)
 }
 
 func (r *customRoleListResource) List(ctx context.Context, req list.ListRequest, stream *list.ListResultsStream) {
@@ -100,7 +101,7 @@ func (r *customRoleListResource) List(ctx context.Context, req list.ListRequest,
 		return
 	}
 
-	polarisClient, err := r.client.polaris()
+	polarisClient, err := r.client.Polaris()
 	if err != nil {
 		diags.AddError("RSC client error", err.Error())
 		stream.Results = list.ListResultsStreamDiagnostics(diags)

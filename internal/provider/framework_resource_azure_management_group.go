@@ -51,6 +51,7 @@ import (
 	gqlazure "github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/graphql/azure"
 	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/graphql/core"
 	regions "github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/graphql/regions/azure"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/shared"
 )
 
 const resourceAzureManagementGroupDescription = `
@@ -124,7 +125,7 @@ var (
 )
 
 type azureManagementGroupResource struct {
-	client *client
+	client *shared.Client
 	prefix string
 }
 
@@ -161,51 +162,51 @@ type azureManagementGroupIdentityModel struct {
 
 // azureManagementGroupFeatureAttrTypes are the attribute types of a feature entry.
 var azureManagementGroupFeatureAttrTypes = map[string]attr.Type{
-	keyName:                types.StringType,
-	keyPermissionGroups:    types.SetType{ElemType: types.StringType},
-	keyResourceGroupName:   types.StringType,
-	keyResourceGroupRegion: types.StringType,
-	keyResourceGroupTags:   types.MapType{ElemType: types.StringType},
+	shared.KeyName:                types.StringType,
+	shared.KeyPermissionGroups:    types.SetType{ElemType: types.StringType},
+	shared.KeyResourceGroupName:   types.StringType,
+	shared.KeyResourceGroupRegion: types.StringType,
+	shared.KeyResourceGroupTags:   types.MapType{ElemType: types.StringType},
 }
 
 func newAzureManagementGroupResource() resource.Resource {
-	return &azureManagementGroupResource{prefix: keyRubrik}
+	return &azureManagementGroupResource{prefix: shared.KeyRubrik}
 }
 
 func newPolarisAzureManagementGroupResource() resource.Resource {
-	return &azureManagementGroupResource{prefix: keyPolaris}
+	return &azureManagementGroupResource{prefix: shared.KeyPolaris}
 }
 
 func (r *azureManagementGroupResource) Metadata(ctx context.Context, req resource.MetadataRequest, res *resource.MetadataResponse) {
 	tflog.Trace(ctx, "azureManagementGroupResource.Metadata")
 
-	res.TypeName = r.prefix + "_" + keyAzureManagementGroup
+	res.TypeName = r.prefix + "_" + shared.KeyAzureManagementGroup
 }
 
 func (r *azureManagementGroupResource) Schema(ctx context.Context, _ resource.SchemaRequest, res *resource.SchemaResponse) {
 	tflog.Trace(ctx, "azureManagementGroupResource.Schema")
 
 	res.Schema = schema.Schema{
-		Description: description(resourceAzureManagementGroupDescription),
+		Description: shared.Description(resourceAzureManagementGroupDescription),
 		Attributes: map[string]schema.Attribute{
-			keyID: schema.StringAttribute{
+			shared.KeyID: schema.StringAttribute{
 				Computed:    true,
 				Description: "Resource ID, in the format `<tenant_domain>/<management_group_id>`.",
 				PlanModifiers: []planmodifier.String{
 					stringplanmodifier.UseStateForUnknown(),
 				},
 			},
-			keyTenantDomain: schema.StringAttribute{
+			shared.KeyTenantDomain: schema.StringAttribute{
 				Required:    true,
 				Description: "Azure tenant primary domain. Changing this forces a new resource to be created.",
 				PlanModifiers: []planmodifier.String{
 					stringplanmodifier.RequiresReplace(),
 				},
 				Validators: []validator.String{
-					isNotWhiteSpace(),
+					shared.IsNotWhiteSpace(),
 				},
 			},
-			keyAppID: schema.StringAttribute{
+			shared.KeyAppID: schema.StringAttribute{
 				Required: true,
 				Description: "Azure app registration application ID (UUID) of the customer app, as set with the " +
 					"`rubrik_azure_service_principal` resource. The secret stored in RSC for the app is used. " +
@@ -214,34 +215,34 @@ func (r *azureManagementGroupResource) Schema(ctx context.Context, _ resource.Sc
 					stringplanmodifier.RequiresReplace(),
 				},
 				Validators: []validator.String{
-					isUUID(),
+					shared.IsUUID(),
 				},
 			},
-			keyManagementGroupID: schema.StringAttribute{
+			shared.KeyManagementGroupID: schema.StringAttribute{
 				Required:    true,
 				Description: "Azure management group ID. Changing this forces a new resource to be created.",
 				PlanModifiers: []planmodifier.String{
 					stringplanmodifier.RequiresReplace(),
 				},
 				Validators: []validator.String{
-					isNotWhiteSpace(),
+					shared.IsNotWhiteSpace(),
 				},
 			},
-			keyManagementGroupName: schema.StringAttribute{
+			shared.KeyManagementGroupName: schema.StringAttribute{
 				Computed:    true,
 				Description: "Azure management group display name.",
 				PlanModifiers: []planmodifier.String{
 					stringplanmodifier.UseStateForUnknown(),
 				},
 			},
-			keyCustomerManagementGroupID: schema.StringAttribute{
+			shared.KeyCustomerManagementGroupID: schema.StringAttribute{
 				Computed:    true,
 				Description: "RSC customer management group ID (UUID).",
 				PlanModifiers: []planmodifier.String{
 					stringplanmodifier.UseStateForUnknown(),
 				},
 			},
-			keyRegions: schema.SetAttribute{
+			shared.KeyRegions: schema.SetAttribute{
 				ElementType: types.StringType,
 				Required:    true,
 				Description: "Azure regions to enable the features in. Should be specified in the standard Azure " +
@@ -252,7 +253,7 @@ func (r *azureManagementGroupResource) Schema(ctx context.Context, _ resource.Sc
 					setvalidator.ValueStringsAre(stringvalidator.OneOf(regions.AllRegionNames()...)),
 				},
 			},
-			keySubscriptionIDs: schema.SetAttribute{
+			shared.KeySubscriptionIDs: schema.SetAttribute{
 				ElementType: types.StringType,
 				Required:    true,
 				Description: "Azure subscription IDs (UUIDs) to onboard. The subscriptions must be in the management " +
@@ -260,26 +261,26 @@ func (r *azureManagementGroupResource) Schema(ctx context.Context, _ resource.Sc
 					"disabled in RSC.",
 				Validators: []validator.Set{
 					setvalidator.SizeAtLeast(1),
-					setvalidator.ValueStringsAre(isUUID()),
+					setvalidator.ValueStringsAre(shared.IsUUID()),
 				},
 			},
-			keyDeleteSnapshotsOnDestroy: schema.BoolAttribute{
+			shared.KeyDeleteSnapshotsOnDestroy: schema.BoolAttribute{
 				Optional: true,
 				Computed: true,
 				Default:  booldefault.StaticBool(false),
 				Description: "Delete the snapshots of the subscriptions when the resource is destroyed. Default " +
 					"value is `false`.",
 			},
-			keyManagedSubscriptionFeatures: schema.MapAttribute{
+			shared.KeyManagedSubscriptionFeatures: schema.MapAttribute{
 				Computed:    true,
 				ElementType: types.SetType{ElemType: types.StringType},
 				Description: "Feature names managed by this resource, keyed by Azure subscription ID.",
 			},
-			keyOnboardingTaskID: schema.StringAttribute{
+			shared.KeyOnboardingTaskID: schema.StringAttribute{
 				Computed:    true,
 				Description: "Accepted onboarding task that has not yet been cleared from state.",
 			},
-			keyTimeouts: timeouts.Attributes(ctx, timeouts.Opts{
+			shared.KeyTimeouts: timeouts.Attributes(ctx, timeouts.Opts{
 				Create:            true,
 				Read:              true,
 				Update:            true,
@@ -289,7 +290,7 @@ func (r *azureManagementGroupResource) Schema(ctx context.Context, _ resource.Sc
 				UpdateDescription: "Time allowed to update subscriptions and features. Defaults to `45m`.",
 				DeleteDescription: "Time allowed to remove managed subscription features. Defaults to `45m`.",
 			}),
-			keyFeature: schema.SetNestedAttribute{
+			shared.KeyFeature: schema.SetNestedAttribute{
 				Required:    true,
 				Description: "RSC features to enable on all the subscriptions. Include `CLOUD_DISCOVERY` with the `BASIC` permission group.",
 				Validators: []validator.Set{
@@ -297,15 +298,15 @@ func (r *azureManagementGroupResource) Schema(ctx context.Context, _ resource.Sc
 				},
 				NestedObject: schema.NestedAttributeObject{
 					Attributes: map[string]schema.Attribute{
-						keyName: schema.StringAttribute{
+						shared.KeyName: schema.StringAttribute{
 							Required: true,
 							Description: fmt.Sprintf("RSC feature name. %s.",
-								possibleValues(core.AzureSubscriptionFeatureNames())),
+								shared.PossibleValues(core.AzureSubscriptionFeatureNames())),
 							Validators: []validator.String{
 								stringvalidator.OneOf(core.AzureSubscriptionFeatureNames()...),
 							},
 						},
-						keyPermissionGroups: schema.SetAttribute{
+						shared.KeyPermissionGroups: schema.SetAttribute{
 							ElementType: types.StringType,
 							Required:    true,
 							Description: "Permission groups for the RSC feature. At least one is required.",
@@ -313,41 +314,41 @@ func (r *azureManagementGroupResource) Schema(ctx context.Context, _ resource.Sc
 								setvalidator.SizeAtLeast(1),
 							},
 						},
-						keyResourceGroupName: schema.StringAttribute{
+						shared.KeyResourceGroupName: schema.StringAttribute{
 							Optional: true,
 							Description: "Name of the Azure resource group RSC creates the feature's resources in. " +
 								"Required for `CLOUD_NATIVE_ARCHIVAL` and may be required for other features, such as " +
 								"`CLOUD_NATIVE_PROTECTION`, depending on RSC configuration.",
 							Validators: []validator.String{
-								isNotWhiteSpace(),
-								stringvalidator.AlsoRequires(path.MatchRelative().AtParent().AtName(keyResourceGroupRegion)),
+								shared.IsNotWhiteSpace(),
+								stringvalidator.AlsoRequires(path.MatchRelative().AtParent().AtName(shared.KeyResourceGroupRegion)),
 							},
 						},
-						keyResourceGroupRegion: schema.StringAttribute{
+						shared.KeyResourceGroupRegion: schema.StringAttribute{
 							Optional:    true,
 							Description: "Region of the Azure resource group, e.g. `eastus`.",
 							Validators: []validator.String{
 								stringvalidator.OneOf(regions.AllRegionNames()...),
-								stringvalidator.AlsoRequires(path.MatchRelative().AtParent().AtName(keyResourceGroupName)),
+								stringvalidator.AlsoRequires(path.MatchRelative().AtParent().AtName(shared.KeyResourceGroupName)),
 							},
 						},
-						keyResourceGroupTags: schema.MapAttribute{
+						shared.KeyResourceGroupTags: schema.MapAttribute{
 							ElementType: types.StringType,
 							Optional:    true,
 							Description: "Tags to add to the Azure resource group.",
 							Validators: []validator.Map{
-								mapvalidator.AlsoRequires(path.MatchRelative().AtParent().AtName(keyResourceGroupName)),
+								mapvalidator.AlsoRequires(path.MatchRelative().AtParent().AtName(shared.KeyResourceGroupName)),
 							},
 						},
 					},
 					Validators: []validator.Object{
-						featurePermissionGroupsValidator(core.AzureSubscriptionFeatures()),
+						shared.FeaturePermissionGroupsValidator(core.AzureSubscriptionFeatures()),
 					},
 				},
 			},
 		},
 	}
-	if r.prefix == keyPolaris {
+	if r.prefix == shared.KeyPolaris {
 		res.Schema.DeprecationMessage = "use the `rubrik_azure_management_group` resource instead."
 	}
 }
@@ -357,7 +358,7 @@ func (r *azureManagementGroupResource) IdentitySchema(ctx context.Context, _ res
 
 	res.IdentitySchema = identityschema.Schema{
 		Attributes: map[string]identityschema.Attribute{
-			keyID: identityschema.StringAttribute{
+			shared.KeyID: identityschema.StringAttribute{
 				RequiredForImport: true,
 				Description:       "Resource ID, in the format `<tenant_domain>/<management_group_id>`.",
 			},
@@ -371,7 +372,7 @@ func (r *azureManagementGroupResource) Configure(ctx context.Context, req resour
 	if req.ProviderData == nil {
 		return
 	}
-	r.client = req.ProviderData.(*client)
+	r.client = req.ProviderData.(*shared.Client)
 }
 
 func (r *azureManagementGroupResource) Create(ctx context.Context, req resource.CreateRequest, res *resource.CreateResponse) {
@@ -383,7 +384,7 @@ func (r *azureManagementGroupResource) Create(ctx context.Context, req resource.
 		return
 	}
 
-	polarisClient, err := r.client.polaris()
+	polarisClient, err := r.client.Polaris()
 	if err != nil {
 		res.Diagnostics.AddError("RSC client error", err.Error())
 		return
@@ -461,7 +462,7 @@ func (r *azureManagementGroupResource) Read(ctx context.Context, req resource.Re
 		return
 	}
 
-	polarisClient, err := r.client.polaris()
+	polarisClient, err := r.client.Polaris()
 	if err != nil {
 		res.Diagnostics.AddError("RSC client error", err.Error())
 		return
@@ -555,7 +556,7 @@ func (r *azureManagementGroupResource) Update(ctx context.Context, req resource.
 		return
 	}
 
-	polarisClient, err := r.client.polaris()
+	polarisClient, err := r.client.Polaris()
 	if err != nil {
 		res.Diagnostics.AddError("RSC client error", err.Error())
 		return
@@ -667,7 +668,7 @@ func (r *azureManagementGroupResource) Delete(ctx context.Context, req resource.
 		return
 	}
 
-	polarisClient, err := r.client.polaris()
+	polarisClient, err := r.client.Polaris()
 	if err != nil {
 		res.Diagnostics.AddError("RSC client error", err.Error())
 		return
@@ -723,13 +724,13 @@ func (r *azureManagementGroupResource) Delete(ctx context.Context, req resource.
 func (r *azureManagementGroupResource) ImportState(ctx context.Context, req resource.ImportStateRequest, res *resource.ImportStateResponse) {
 	tflog.Trace(ctx, "azureManagementGroupResource.ImportState")
 
-	resource.ImportStatePassthroughWithIdentity(ctx, path.Root(keyID), path.Root(keyID), req, res)
+	resource.ImportStatePassthroughWithIdentity(ctx, path.Root(shared.KeyID), path.Root(shared.KeyID), req, res)
 	if res.Diagnostics.HasError() {
 		return
 	}
 
 	// The default isn't applied to imported state.
-	res.Diagnostics.Append(res.State.SetAttribute(ctx, path.Root(keyDeleteSnapshotsOnDestroy), false)...)
+	res.Diagnostics.Append(res.State.SetAttribute(ctx, path.Root(shared.KeyDeleteSnapshotsOnDestroy), false)...)
 }
 
 // azureManagementGroupFeature is a feature entry in plain Go types.

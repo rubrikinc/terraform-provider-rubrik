@@ -31,6 +31,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/validation"
 	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/graphql/hierarchy"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/shared"
 )
 
 const resourceRefreshDescription = `
@@ -62,16 +63,16 @@ func resourceRefresh() *schema.Resource {
 			Create: schema.DefaultTimeout(45 * time.Minute),
 		},
 
-		Description: description(resourceRefreshDescription),
+		Description: shared.Description(resourceRefreshDescription),
 		Schema: map[string]*schema.Schema{
-			keyObjectID: {
+			shared.KeyObjectID: {
 				Type:         schema.TypeString,
 				Required:     true,
 				ForceNew:     true,
 				Description:  "RSC object ID (UUID) to monitor. Typically the output of ´rubrik_object´.",
 				ValidateFunc: validation.IsUUID,
 			},
-			keyObjectType: {
+			shared.KeyObjectType: {
 				Type:        schema.TypeString,
 				Required:    true,
 				ForceNew:    true,
@@ -81,7 +82,7 @@ func resourceRefresh() *schema.Resource {
 					"AzureNativeSubscription",
 				}, false),
 			},
-			keyTimestamp: {
+			shared.KeyTimestamp: {
 				Type:         schema.TypeString,
 				Required:     true,
 				ForceNew:     true,
@@ -95,22 +96,22 @@ func resourceRefresh() *schema.Resource {
 func refreshCreate(ctx context.Context, d *schema.ResourceData, m any) diag.Diagnostics {
 	tflog.Trace(ctx, "refreshCreate")
 
-	client, err := m.(*client).polaris()
+	client, err := m.(*shared.Client).Polaris()
 	if err != nil {
 		return diag.FromErr(err)
 	}
 
-	objectID, err := uuid.Parse(d.Get(keyObjectID).(string))
+	objectID, err := uuid.Parse(d.Get(shared.KeyObjectID).(string))
 	if err != nil {
 		return diag.FromErr(err)
 	}
 
-	timestamp, err := time.Parse(time.RFC3339, d.Get(keyTimestamp).(string))
+	timestamp, err := time.Parse(time.RFC3339, d.Get(shared.KeyTimestamp).(string))
 	if err != nil {
 		return diag.FromErr(err)
 	}
 
-	objectType := d.Get(keyObjectType).(string)
+	objectType := d.Get(shared.KeyObjectType).(string)
 
 	var features func(ctx context.Context) ([]hierarchy.Feature, error)
 	switch objectType {

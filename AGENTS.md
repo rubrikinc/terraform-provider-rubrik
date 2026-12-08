@@ -98,19 +98,48 @@ can be unit-tested on its own, such as plan-time validation that needs no client
   table-driven with `t.Run`. Do not test the framework or trivial conversions
 - **Acceptance tests** use `resource.Test` (not `ParallelTest`) with `ProtoV6ProviderFactories`. Comment every step with
   what it verifies. Assert with `ConfigStateChecks`, `statecheck`, `knownvalue`, and `tfjsonpath`, not
-  `TestCheckResourceAttr`. Every resource has a `CheckDestroy`, see `framework_checkdestroys_test.go`
+  `TestCheckResourceAttr`. Every resource has a `CheckDestroy`, see `internal/acctest/checkdestroys.go`
 - **Import is always tested** for resources: `ImportCommandWithID` with `ImportStateVerify`, then `ImportBlockWithID`
   and `ImportBlockWithResourceIdentity`, each with `plancheck.ExpectEmptyPlan()`. Every `ImportStateVerifyIgnore` entry
   needs a comment saying why. Resources with identity also assert `ExpectIdentity` and `ExpectIdentityValueMatchesState`
 - **List resources** are tested with `Query: true`, `querycheck.ExpectIdentity`, and
   `tfversion.SkipBelow(tfversion.Version1_14_0)`
-- **Gating:** use `skipUnlessAcceptanceTest(t)` in helpers that call RSC, and `skipUnlessFeatureEnabled(t, flag)` for
-  anything behind an RSC feature flag
+- **Gating:** use `acctest.SkipUnlessAcceptanceTest(t)` in helpers that call RSC, and
+  `acctest.SkipUnlessFeatureEnabled(t, flag)` for anything behind an RSC feature flag
 - **Environment:** `TF_ACC=1`, credentials in `RUBRIK_SERVICEACCOUNT_FILE`, and for cloud tests `TEST_AWSACCOUNT_FILE`,
   `TEST_AZURESUBSCRIPTION_FILE`, `TEST_GCPPROJECT_FILE`, and `TEST_RSCCONFIG_FILE`
 - **CDM** (Data Center) tests are behind the `cdm` build tag and need `TEST_DATACENTER_FILE`. `-tags=cdm` adds them to
   the default suite, it does not replace it
 - **Run one type:** `TF_ACC=1 go test -count=1 -timeout=120m -run '^TestAccCustomRoleResource$' -v ./internal/provider`
+
+### Parallel and Sequential Acceptance Tests
+
+Go runs tests that don't call `t.Parallel()` first, one at a time, then runs all the parallel tests together. There are
+three kinds of acceptance test. Pick the first one that fits:
+
+1. **Onboarding (sequential phase):** the test onboards, offboards or modifies the cloud account that the shared account
+   uses, so it would clash with the shared account. Use `resource.Test` and don't call `t.Parallel()`. Add a comment
+   above the test saying that it onboards the account. These tests are the only ones that run in the sequential phase,
+   so anything else there is a mistake.
+2. **Grouped (parallel phase, one at a time):** the test changes something that only one test can change at a time,
+   such as a tenant-wide setting (custom tags) or one object per account and region (key manager). Put these tests in
+   one parent test that calls `t.Parallel()` and runs the cases with `t.Run`. Subtests must not call `t.Parallel()`.
+   Write each case as a `testAcc<Name>(t, ...)` helper below the parent. See `TestAccAWSKeyManagers` and
+   `TestAccAwsCustomTagsResources`.
+3. **Parallel:** everything else. Call `t.Parallel()`, or `sharedAWSAccountID(t)` if the test needs an onboarded
+   account. Data sources, list resources, RCV and plan-only `InvalidConfigs` tests are in this group.
+
+Rules for all three:
+
+- **Shared account:** a test that needs an onboarded account starts with `sharedAWSAccountID(t)` (GCP and Azure get the
+  equivalent). It onboards the shared account once and calls `t.Parallel()`, so use `resource.Test`, never
+  `resource.ParallelTest`, which would call `t.Parallel()` a second time and panic. Tests may add resources to the
+  shared account but must remove them again. They must not offboard it or change its features or regions.
+- **Skip first:** call the `acctest.SkipUnless*` helpers before `t.Parallel()` or `sharedAWSAccountID(t)`, so skipped
+  tests don't pause.
+- **Unique values:** use `acctest.UniqueName`, `acctest.UniqueTagKey` or a random suffix for everything RSC requires to
+  be unique, such as names, tag keys and the archival `bucket_prefix`. Never hardcode a value that another test, or
+  another run against the same deployment, could also use.
 
 ## Documentation
 

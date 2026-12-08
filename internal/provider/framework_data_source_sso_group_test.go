@@ -29,16 +29,18 @@ import (
 	"github.com/hashicorp/terraform-plugin-testing/knownvalue"
 	"github.com/hashicorp/terraform-plugin-testing/statecheck"
 	"github.com/hashicorp/terraform-plugin-testing/tfjsonpath"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/acctest"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/shared"
 )
 
 func TestAccSSOGroupDataSource(t *testing.T) {
-	skipUnlessSSOGroupDefined(t)
+	acctest.SkipUnlessSSOGroupDefined(t)
 
 	resource.Test(t, resource.TestCase{
 		ProtoV6ProviderFactories: protoV6ProviderFactories,
 		CheckDestroy: resource.ComposeAggregateTestCheckFunc(
-			customRoleCheckDestroy(t),
-			ssoGroupCheckDestroy(t),
+			acctest.CustomRoleCheckDestroy(t),
+			acctest.SSOGroupCheckDestroy(t),
 		),
 		Steps: []resource.TestStep{{
 			// Verify that the data source can look up the SSO group
@@ -86,43 +88,43 @@ func TestAccSSOGroupDataSource(t *testing.T) {
 				}
 			`,
 			ConfigVariables: config.Variables{
-				"auth_domain_id": config.StringVariable(testAuthDomainID(t)),
-				"sso_group_name": config.StringVariable(testSSOGroupName(t)),
+				"auth_domain_id": config.StringVariable(acctest.AuthDomainID(t)),
+				"sso_group_name": config.StringVariable(acctest.SSOGroupName(t)),
 			},
 			ConfigStateChecks: []statecheck.StateCheck{
 				// By Name.
-				statecheck.ExpectKnownValue("data.rubrik_sso_group.by_name", tfjsonpath.New(keyID),
+				statecheck.ExpectKnownValue("data.rubrik_sso_group.by_name", tfjsonpath.New(shared.KeyID),
 					knownvalue.NotNull()),
 				statecheck.CompareValuePairs(
-					"data.rubrik_sso_group.by_name", tfjsonpath.New(keyID),
-					"data.rubrik_sso_group.by_name", tfjsonpath.New(keySSOGroupID),
+					"data.rubrik_sso_group.by_name", tfjsonpath.New(shared.KeyID),
+					"data.rubrik_sso_group.by_name", tfjsonpath.New(shared.KeySSOGroupID),
 					compare.ValuesSame()),
-				statecheck.ExpectKnownValue("data.rubrik_sso_group.by_name", tfjsonpath.New(keyDomainName),
+				statecheck.ExpectKnownValue("data.rubrik_sso_group.by_name", tfjsonpath.New(shared.KeyDomainName),
 					knownvalue.NotNull()),
 				// By ID.
 				statecheck.CompareValuePairs(
-					"data.rubrik_sso_group.by_name", tfjsonpath.New(keyID),
-					"data.rubrik_sso_group.by_id", tfjsonpath.New(keyID),
+					"data.rubrik_sso_group.by_name", tfjsonpath.New(shared.KeyID),
+					"data.rubrik_sso_group.by_id", tfjsonpath.New(shared.KeyID),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.rubrik_sso_group.by_name", tfjsonpath.New(keySSOGroupID),
-					"data.rubrik_sso_group.by_id", tfjsonpath.New(keySSOGroupID),
+					"data.rubrik_sso_group.by_name", tfjsonpath.New(shared.KeySSOGroupID),
+					"data.rubrik_sso_group.by_id", tfjsonpath.New(shared.KeySSOGroupID),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.rubrik_sso_group.by_name", tfjsonpath.New(keyName),
-					"data.rubrik_sso_group.by_id", tfjsonpath.New(keyName),
+					"data.rubrik_sso_group.by_name", tfjsonpath.New(shared.KeyName),
+					"data.rubrik_sso_group.by_id", tfjsonpath.New(shared.KeyName),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.rubrik_sso_group.by_name", tfjsonpath.New(keyDomainName),
-					"data.rubrik_sso_group.by_id", tfjsonpath.New(keyDomainName),
+					"data.rubrik_sso_group.by_name", tfjsonpath.New(shared.KeyDomainName),
+					"data.rubrik_sso_group.by_id", tfjsonpath.New(shared.KeyDomainName),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.rubrik_sso_group.by_name", tfjsonpath.New(keyRoles),
-					"data.rubrik_sso_group.by_id", tfjsonpath.New(keyRoles),
+					"data.rubrik_sso_group.by_name", tfjsonpath.New(shared.KeyRoles),
+					"data.rubrik_sso_group.by_id", tfjsonpath.New(shared.KeyRoles),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.rubrik_sso_group.by_name", tfjsonpath.New(keyUsers),
-					"data.rubrik_sso_group.by_id", tfjsonpath.New(keyUsers),
+					"data.rubrik_sso_group.by_name", tfjsonpath.New(shared.KeyUsers),
+					"data.rubrik_sso_group.by_id", tfjsonpath.New(shared.KeyUsers),
 					compare.ValuesSame()),
 			},
 		}},
@@ -132,7 +134,7 @@ func TestAccSSOGroupDataSource(t *testing.T) {
 // TestAccSSOGroupDataSource_FrameworkMigration verifies that the migrated SSO
 // group data source is backwards compatible with the SDKv2 provider.
 func TestAccSSOGroupDataSource_FrameworkMigration(t *testing.T) {
-	skipUnlessSSOGroupDefined(t)
+	acctest.SkipUnlessSSOGroupDefined(t)
 
 	resource.Test(t, resource.TestCase{
 		ExternalProviders: map[string]resource.ExternalProvider{
@@ -143,8 +145,8 @@ func TestAccSSOGroupDataSource_FrameworkMigration(t *testing.T) {
 		},
 		ProtoV6ProviderFactories: protoV6ProviderFactories,
 		CheckDestroy: resource.ComposeAggregateTestCheckFunc(
-			customRoleCheckDestroy(t),
-			ssoGroupCheckDestroy(t),
+			acctest.CustomRoleCheckDestroy(t),
+			acctest.SSOGroupCheckDestroy(t),
 		),
 		Steps: []resource.TestStep{{
 			// Verify that the two data sources are equal.
@@ -200,36 +202,36 @@ func TestAccSSOGroupDataSource_FrameworkMigration(t *testing.T) {
 				}
 			`,
 			ConfigVariables: config.Variables{
-				"credentials":    config.StringVariable(testCredentials(t)),
-				"auth_domain_id": config.StringVariable(testAuthDomainID(t)),
-				"sso_group_name": config.StringVariable(testSSOGroupName(t)),
+				"credentials":    config.StringVariable(acctest.Credentials(t)),
+				"auth_domain_id": config.StringVariable(acctest.AuthDomainID(t)),
+				"sso_group_name": config.StringVariable(acctest.SSOGroupName(t)),
 			},
 			ConfigStateChecks: []statecheck.StateCheck{
-				statecheck.ExpectKnownValue("data.polaris_sso_group.new", tfjsonpath.New(keyID),
+				statecheck.ExpectKnownValue("data.polaris_sso_group.new", tfjsonpath.New(shared.KeyID),
 					knownvalue.NotNull()),
 				statecheck.CompareValuePairs(
-					"data.polaris_sso_group.old", tfjsonpath.New(keyID),
-					"data.polaris_sso_group.new", tfjsonpath.New(keyID),
+					"data.polaris_sso_group.old", tfjsonpath.New(shared.KeyID),
+					"data.polaris_sso_group.new", tfjsonpath.New(shared.KeyID),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.polaris_sso_group.old", tfjsonpath.New(keySSOGroupID),
-					"data.polaris_sso_group.new", tfjsonpath.New(keySSOGroupID),
+					"data.polaris_sso_group.old", tfjsonpath.New(shared.KeySSOGroupID),
+					"data.polaris_sso_group.new", tfjsonpath.New(shared.KeySSOGroupID),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.polaris_sso_group.old", tfjsonpath.New(keyName),
-					"data.polaris_sso_group.new", tfjsonpath.New(keyName),
+					"data.polaris_sso_group.old", tfjsonpath.New(shared.KeyName),
+					"data.polaris_sso_group.new", tfjsonpath.New(shared.KeyName),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.polaris_sso_group.old", tfjsonpath.New(keyDomainName),
-					"data.polaris_sso_group.new", tfjsonpath.New(keyDomainName),
+					"data.polaris_sso_group.old", tfjsonpath.New(shared.KeyDomainName),
+					"data.polaris_sso_group.new", tfjsonpath.New(shared.KeyDomainName),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.polaris_sso_group.old", tfjsonpath.New(keyRoles),
-					"data.polaris_sso_group.new", tfjsonpath.New(keyRoles),
+					"data.polaris_sso_group.old", tfjsonpath.New(shared.KeyRoles),
+					"data.polaris_sso_group.new", tfjsonpath.New(shared.KeyRoles),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.polaris_sso_group.old", tfjsonpath.New(keyUsers),
-					"data.polaris_sso_group.new", tfjsonpath.New(keyUsers),
+					"data.polaris_sso_group.old", tfjsonpath.New(shared.KeyUsers),
+					"data.polaris_sso_group.new", tfjsonpath.New(shared.KeyUsers),
 					compare.ValuesSame()),
 			},
 		}},

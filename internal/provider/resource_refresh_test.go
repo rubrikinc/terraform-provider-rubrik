@@ -28,6 +28,8 @@ import (
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/acctest"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/shared"
 )
 
 // refreshAzureSubscriptionTmpl onboards an Azure subscription, looks it up
@@ -154,23 +156,23 @@ func discoveryOnboardingEnabled(t *testing.T) bool {
 	}
 
 	ctx := context.Background()
-	c, err := newClient(ctx, credentials, polaris.CacheParams{})
+	c, err := shared.NewClient(ctx, credentials, polaris.CacheParams{})
 	if err != nil {
 		t.Fatalf("failed to create client: %v", err)
 	}
 
-	return c.flag(ctx, FeatureFlagDiscoveryOnboarding)
+	return c.Flag(ctx, shared.FeatureFlagDiscoveryOnboarding)
 }
 
 func TestAccPolarisAwsAccountRefresh(t *testing.T) {
-	config, account := loadAWSTestConfig(t)
+	config, account := acctest.LoadAWSConfig(t)
 	config.DiscoveryOnboarding = discoveryOnboardingEnabled(t)
 
 	// Use the current time as the refresh timestamp to ensure the resource
 	// waits for a post-onboarding refresh.
 	config.Timestamp = time.Now().UTC().Format(time.RFC3339)
 
-	refreshAWSAccount, err := makeTerraformConfig(config, refreshAWSAccountTmpl)
+	refreshAWSAccount, err := acctest.MakeTerraformConfig(config, refreshAWSAccountTmpl)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -197,14 +199,14 @@ func TestAccPolarisAwsAccountRefresh(t *testing.T) {
 }
 
 func TestAccPolarisAzureSubscriptionRefresh(t *testing.T) {
-	config, subscription := loadAzureTestConfig(t)
+	config, subscription := acctest.LoadAzureConfig(t)
 	config.DiscoveryOnboarding = discoveryOnboardingEnabled(t)
 
 	// Use the current time as the refresh timestamp to ensure the resource
 	// waits for a post-onboarding refresh.
 	config.Timestamp = time.Now().UTC().Format(time.RFC3339)
 
-	refreshAzureSubscription, err := makeTerraformConfig(config, refreshAzureSubscriptionTmpl)
+	refreshAzureSubscription, err := acctest.MakeTerraformConfig(config, refreshAzureSubscriptionTmpl)
 	if err != nil {
 		t.Fatal(err)
 	}

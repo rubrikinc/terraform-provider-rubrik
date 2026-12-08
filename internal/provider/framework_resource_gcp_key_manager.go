@@ -38,6 +38,7 @@ import (
 	gqlkms "github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/graphql/kms"
 	gqlgcp "github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/graphql/regions/gcp"
 	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/kms"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/shared"
 )
 
 const resourceGCPKeyManagerDescription = `
@@ -65,7 +66,7 @@ var (
 )
 
 type gcpKeyManagerResource struct {
-	client *client
+	client *shared.Client
 	prefix string
 }
 
@@ -83,40 +84,40 @@ type gcpKeyManagerIdentityModel struct {
 }
 
 func newGCPKeyManagerResource() resource.Resource {
-	return &gcpKeyManagerResource{prefix: keyRubrik}
+	return &gcpKeyManagerResource{prefix: shared.KeyRubrik}
 }
 
 func newPolarisGCPKeyManagerResource() resource.Resource {
-	return &gcpKeyManagerResource{prefix: keyPolaris}
+	return &gcpKeyManagerResource{prefix: shared.KeyPolaris}
 }
 
 func (r *gcpKeyManagerResource) Metadata(ctx context.Context, req resource.MetadataRequest, res *resource.MetadataResponse) {
 	tflog.Trace(ctx, "gcpKeyManagerResource.Metadata")
 
-	res.TypeName = r.prefix + "_" + keyGCPKeyManager
+	res.TypeName = r.prefix + "_" + shared.KeyGCPKeyManager
 }
 
 func (r *gcpKeyManagerResource) Schema(ctx context.Context, _ resource.SchemaRequest, res *resource.SchemaResponse) {
 	tflog.Trace(ctx, "gcpKeyManagerResource.Schema")
 
 	res.Schema = schema.Schema{
-		Description: description(resourceGCPKeyManagerDescription),
+		Description: shared.Description(resourceGCPKeyManagerDescription),
 		Attributes: map[string]schema.Attribute{
-			keyID: schema.StringAttribute{
+			shared.KeyID: schema.StringAttribute{
 				Computed:    true,
 				Description: "RSC key manager ID (UUID).",
 				PlanModifiers: []planmodifier.String{
 					stringplanmodifier.UseStateForUnknown(),
 				},
 			},
-			keyName: schema.StringAttribute{
+			shared.KeyName: schema.StringAttribute{
 				Required:    true,
 				Description: "Key manager name. Key manager names are unique across all key managers.",
 				Validators: []validator.String{
-					isNotWhiteSpace(),
+					shared.IsNotWhiteSpace(),
 				},
 			},
-			keyDescription: schema.StringAttribute{
+			shared.KeyDescription: schema.StringAttribute{
 				Optional:    true,
 				Computed:    true,
 				Description: "Key manager description.",
@@ -124,7 +125,7 @@ func (r *gcpKeyManagerResource) Schema(ctx context.Context, _ resource.SchemaReq
 					stringplanmodifier.UseStateForUnknown(),
 				},
 			},
-			keyCloudAccountID: schema.StringAttribute{
+			shared.KeyCloudAccountID: schema.StringAttribute{
 				Required: true,
 				Description: "RSC cloud account ID of the GCP project holding the key ring. Changing this forces " +
 					"a new resource to be created.",
@@ -132,10 +133,10 @@ func (r *gcpKeyManagerResource) Schema(ctx context.Context, _ resource.SchemaReq
 					stringplanmodifier.RequiresReplace(),
 				},
 				Validators: []validator.String{
-					isUUID(),
+					shared.IsUUID(),
 				},
 			},
-			keyRegion: schema.StringAttribute{
+			shared.KeyRegion: schema.StringAttribute{
 				Required: true,
 				Description: "Cloud KMS location of the key ring, e.g. `us-west1`. Changing this forces a new " +
 					"resource to be created.",
@@ -143,10 +144,10 @@ func (r *gcpKeyManagerResource) Schema(ctx context.Context, _ resource.SchemaReq
 					stringplanmodifier.RequiresReplace(),
 				},
 				Validators: []validator.String{
-					isNotWhiteSpace(),
+					shared.IsNotWhiteSpace(),
 				},
 			},
-			keyKeyRing: schema.StringAttribute{
+			shared.KeyKeyRing: schema.StringAttribute{
 				Required: true,
 				Description: "Short name of the Cloud KMS key ring, not the fully qualified resource path. " +
 					"Changing this forces a new resource to be created.",
@@ -154,13 +155,13 @@ func (r *gcpKeyManagerResource) Schema(ctx context.Context, _ resource.SchemaReq
 					stringplanmodifier.RequiresReplace(),
 				},
 				Validators: []validator.String{
-					isNotWhiteSpace(),
+					shared.IsNotWhiteSpace(),
 				},
 			},
 		},
 	}
 
-	if r.prefix == keyPolaris {
+	if r.prefix == shared.KeyPolaris {
 		res.Schema.DeprecationMessage = "use the `rubrik_gcp_key_manager` resource instead."
 	}
 }
@@ -170,7 +171,7 @@ func (r *gcpKeyManagerResource) IdentitySchema(ctx context.Context, _ resource.I
 
 	res.IdentitySchema = identityschema.Schema{
 		Attributes: map[string]identityschema.Attribute{
-			keyID: identityschema.StringAttribute{
+			shared.KeyID: identityschema.StringAttribute{
 				RequiredForImport: true,
 				Description:       "Key manager ID (UUID).",
 			},
@@ -184,7 +185,7 @@ func (r *gcpKeyManagerResource) Configure(ctx context.Context, req resource.Conf
 	if req.ProviderData == nil {
 		return
 	}
-	r.client = req.ProviderData.(*client)
+	r.client = req.ProviderData.(*shared.Client)
 }
 
 func (r *gcpKeyManagerResource) Create(ctx context.Context, req resource.CreateRequest, res *resource.CreateResponse) {
@@ -196,7 +197,7 @@ func (r *gcpKeyManagerResource) Create(ctx context.Context, req resource.CreateR
 		return
 	}
 
-	polarisClient, err := r.client.polaris()
+	polarisClient, err := r.client.Polaris()
 	if err != nil {
 		res.Diagnostics.AddError("RSC client error", err.Error())
 		return
@@ -204,7 +205,7 @@ func (r *gcpKeyManagerResource) Create(ctx context.Context, req resource.CreateR
 
 	region := gqlgcp.RegionFromName(plan.Region.ValueString())
 	if region == gqlgcp.RegionUnknown || region.ToKMSLocationEnumPtr() == nil {
-		res.Diagnostics.AddAttributeError(path.Root(keyRegion), "Invalid region",
+		res.Diagnostics.AddAttributeError(path.Root(shared.KeyRegion), "Invalid region",
 			"The region is not a known GCP Cloud KMS location: "+plan.Region.ValueString())
 		return
 	}
@@ -223,8 +224,8 @@ func (r *gcpKeyManagerResource) Create(ctx context.Context, req resource.CreateR
 
 	// The key manager exists in RSC from here on. Saving its ID before reading
 	// it back makes Terraform keep track of it if the read fails.
-	res.Diagnostics.Append(res.State.SetAttribute(ctx, path.Root(keyID), keyManagerID.String())...)
-	res.Diagnostics.Append(res.Identity.SetAttribute(ctx, path.Root(keyID), keyManagerID.String())...)
+	res.Diagnostics.Append(res.State.SetAttribute(ctx, path.Root(shared.KeyID), keyManagerID.String())...)
+	res.Diagnostics.Append(res.Identity.SetAttribute(ctx, path.Root(shared.KeyID), keyManagerID.String())...)
 	if res.Diagnostics.HasError() {
 		return
 	}
@@ -255,7 +256,7 @@ func (r *gcpKeyManagerResource) Read(ctx context.Context, req resource.ReadReque
 		return
 	}
 
-	polarisClient, err := r.client.polaris()
+	polarisClient, err := r.client.Polaris()
 	if err != nil {
 		res.Diagnostics.AddError("RSC client error", err.Error())
 		return
@@ -297,7 +298,7 @@ func (r *gcpKeyManagerResource) Update(ctx context.Context, req resource.UpdateR
 		return
 	}
 
-	polarisClient, err := r.client.polaris()
+	polarisClient, err := r.client.Polaris()
 	if err != nil {
 		res.Diagnostics.AddError("RSC client error", err.Error())
 		return
@@ -338,7 +339,7 @@ func (r *gcpKeyManagerResource) Delete(ctx context.Context, req resource.DeleteR
 		return
 	}
 
-	polarisClient, err := r.client.polaris()
+	polarisClient, err := r.client.Polaris()
 	if err != nil {
 		res.Diagnostics.AddError("RSC client error", err.Error())
 		return
@@ -363,7 +364,7 @@ func (r *gcpKeyManagerResource) Delete(ctx context.Context, req resource.DeleteR
 func (r *gcpKeyManagerResource) ImportState(ctx context.Context, req resource.ImportStateRequest, res *resource.ImportStateResponse) {
 	tflog.Trace(ctx, "gcpKeyManagerResource.ImportState")
 
-	resource.ImportStatePassthroughWithIdentity(ctx, path.Root(keyID), path.Root(keyID), req, res)
+	resource.ImportStatePassthroughWithIdentity(ctx, path.Root(shared.KeyID), path.Root(shared.KeyID), req, res)
 }
 
 // updateGCPKeyManagerModel updates the model with the values read from RSC.

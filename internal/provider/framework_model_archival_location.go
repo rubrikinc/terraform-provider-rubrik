@@ -27,6 +27,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	gqlarchival "github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/graphql/archival"
 	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/graphql/regions/azure"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/shared"
 )
 
 // azureArchivalLocationCustomerKeyModel is an element of the
@@ -85,7 +86,7 @@ func toAzureKeyVaultKey(keys []azureKeyVaultKeyModel) (*gqlarchival.AzureKeyVaul
 
 	keyManagerID, err := uuid.Parse(keys[0].KeyManagerID.ValueString())
 	if err != nil {
-		diags.AddAttributeError(path.Root(keyKeyVaultKey), "Invalid key manager ID", err.Error())
+		diags.AddAttributeError(path.Root(shared.KeyKeyVaultKey), "Invalid key manager ID", err.Error())
 		return nil, diags
 	}
 

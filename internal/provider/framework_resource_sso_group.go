@@ -40,6 +40,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-log/tflog"
 	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/access"
 	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/graphql"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/shared"
 )
 
 const resourceSSOGroupDescription = `
@@ -54,7 +55,7 @@ var (
 )
 
 type ssoGroupResource struct {
-	client *client
+	client *shared.Client
 	prefix string
 }
 
@@ -72,33 +73,33 @@ type ssoGroupIdentityModel struct {
 }
 
 func newSSOGroupResource() resource.Resource {
-	return &ssoGroupResource{prefix: keyRubrik}
+	return &ssoGroupResource{prefix: shared.KeyRubrik}
 }
 
 func newPolarisSSOGroupResource() resource.Resource {
-	return &ssoGroupResource{prefix: keyPolaris}
+	return &ssoGroupResource{prefix: shared.KeyPolaris}
 }
 
 func (r *ssoGroupResource) Metadata(ctx context.Context, req resource.MetadataRequest, res *resource.MetadataResponse) {
 	tflog.Trace(ctx, "ssoGroupResource.Metadata")
 
-	res.TypeName = r.prefix + "_" + keySSOGroup
+	res.TypeName = r.prefix + "_" + shared.KeySSOGroup
 }
 
 func (r *ssoGroupResource) Schema(ctx context.Context, _ resource.SchemaRequest, res *resource.SchemaResponse) {
 	tflog.Trace(ctx, "ssoGroupResource.Schema")
 
 	res.Schema = schema.Schema{
-		Description: description(resourceSSOGroupDescription),
+		Description: shared.Description(resourceSSOGroupDescription),
 		Attributes: map[string]schema.Attribute{
-			keyID: schema.StringAttribute{
+			shared.KeyID: schema.StringAttribute{
 				Computed:    true,
 				Description: "SSO group ID.",
 				PlanModifiers: []planmodifier.String{
 					stringplanmodifier.UseStateForUnknown(),
 				},
 			},
-			keyAuthDomainID: schema.StringAttribute{
+			shared.KeyAuthDomainID: schema.StringAttribute{
 				Required: true,
 				Description: "Auth domain ID (identity provider ID). Changing this forces a new " +
 					"resource to be created.",
@@ -106,17 +107,17 @@ func (r *ssoGroupResource) Schema(ctx context.Context, _ resource.SchemaRequest,
 					stringplanmodifier.RequiresReplace(),
 				},
 				Validators: []validator.String{
-					isUUID(),
+					shared.IsUUID(),
 				},
 			},
-			keyDomainName: schema.StringAttribute{
+			shared.KeyDomainName: schema.StringAttribute{
 				Computed:    true,
 				Description: "The domain name of the SSO group.",
 				PlanModifiers: []planmodifier.String{
 					stringplanmodifier.UseStateForUnknown(),
 				},
 			},
-			keyGroupName: schema.StringAttribute{
+			shared.KeyGroupName: schema.StringAttribute{
 				Required: true,
 				Description: "SSO group name. Changing this forces a new " +
 					"resource to be created.",
@@ -124,22 +125,22 @@ func (r *ssoGroupResource) Schema(ctx context.Context, _ resource.SchemaRequest,
 					stringplanmodifier.RequiresReplace(),
 				},
 				Validators: []validator.String{
-					isNotWhiteSpace(),
+					shared.IsNotWhiteSpace(),
 				},
 			},
-			keyRoleIDs: schema.SetAttribute{
+			shared.KeyRoleIDs: schema.SetAttribute{
 				ElementType: types.StringType,
 				Required:    true,
 				Description: "Roles assigned to the SSO group (UUIDs).",
 				Validators: []validator.Set{
 					setvalidator.SizeAtLeast(1),
-					setvalidator.ValueStringsAre(isUUID()),
+					setvalidator.ValueStringsAre(shared.IsUUID()),
 				},
 			},
 		},
 	}
 
-	if r.prefix == keyPolaris {
+	if r.prefix == shared.KeyPolaris {
 		res.Schema.DeprecationMessage = "use `rubrik_sso_group` instead."
 	}
 }
@@ -149,11 +150,11 @@ func (r *ssoGroupResource) IdentitySchema(ctx context.Context, _ resource.Identi
 
 	res.IdentitySchema = identityschema.Schema{
 		Attributes: map[string]identityschema.Attribute{
-			keyID: identityschema.StringAttribute{
+			shared.KeyID: identityschema.StringAttribute{
 				RequiredForImport: true,
 				Description:       "SSO group ID.",
 			},
-			keyAuthDomainID: identityschema.StringAttribute{
+			shared.KeyAuthDomainID: identityschema.StringAttribute{
 				RequiredForImport: true,
 				Description:       "Auth domain ID (identity provider ID).",
 			},
@@ -167,7 +168,7 @@ func (r *ssoGroupResource) Configure(ctx context.Context, req resource.Configure
 	if req.ProviderData == nil {
 		return
 	}
-	r.client = req.ProviderData.(*client)
+	r.client = req.ProviderData.(*shared.Client)
 }
 
 func (r *ssoGroupResource) Create(ctx context.Context, req resource.CreateRequest, res *resource.CreateResponse) {
@@ -179,7 +180,7 @@ func (r *ssoGroupResource) Create(ctx context.Context, req resource.CreateReques
 		return
 	}
 
-	polarisClient, err := r.client.polaris()
+	polarisClient, err := r.client.Polaris()
 	if err != nil {
 		res.Diagnostics.AddError("RSC client error", err.Error())
 		return
@@ -232,7 +233,7 @@ func (r *ssoGroupResource) Read(ctx context.Context, req resource.ReadRequest, r
 		return
 	}
 
-	polarisClient, err := r.client.polaris()
+	polarisClient, err := r.client.Polaris()
 	if err != nil {
 		res.Diagnostics.AddError("RSC client error", err.Error())
 		return
@@ -286,7 +287,7 @@ func (r *ssoGroupResource) Update(ctx context.Context, req resource.UpdateReques
 		return
 	}
 
-	polarisClient, err := r.client.polaris()
+	polarisClient, err := r.client.Polaris()
 	if err != nil {
 		res.Diagnostics.AddError("RSC client error", err.Error())
 		return
@@ -347,7 +348,7 @@ func (r *ssoGroupResource) Delete(ctx context.Context, req resource.DeleteReques
 		return
 	}
 
-	polarisClient, err := r.client.polaris()
+	polarisClient, err := r.client.Polaris()
 	if err != nil {
 		res.Diagnostics.AddError("RSC client error", err.Error())
 		return
@@ -365,7 +366,7 @@ func (r *ssoGroupResource) Delete(ctx context.Context, req resource.DeleteReques
 func (r *ssoGroupResource) ImportState(ctx context.Context, req resource.ImportStateRequest, res *resource.ImportStateResponse) {
 	tflog.Trace(ctx, "ssoGroupResource.ImportState")
 
-	polarisClient, err := r.client.polaris()
+	polarisClient, err := r.client.Polaris()
 	if err != nil {
 		res.Diagnostics.AddError("RSC client error", err.Error())
 		return
@@ -379,8 +380,8 @@ func (r *ssoGroupResource) ImportState(ctx context.Context, req resource.ImportS
 			return
 		}
 
-		res.Diagnostics.Append(res.State.SetAttribute(ctx, path.Root(keyID), identity.ID)...)
-		res.Diagnostics.Append(res.State.SetAttribute(ctx, path.Root(keyAuthDomainID), identity.AuthDomainID)...)
+		res.Diagnostics.Append(res.State.SetAttribute(ctx, path.Root(shared.KeyID), identity.ID)...)
+		res.Diagnostics.Append(res.State.SetAttribute(ctx, path.Root(shared.KeyAuthDomainID), identity.AuthDomainID)...)
 		res.Diagnostics.Append(res.Identity.Set(ctx, identity)...)
 		return
 	}
@@ -409,8 +410,8 @@ func (r *ssoGroupResource) ImportState(ctx context.Context, req resource.ImportS
 		return
 	}
 
-	res.Diagnostics.Append(res.State.SetAttribute(ctx, path.Root(keyID), group.ID)...)
-	res.Diagnostics.Append(res.State.SetAttribute(ctx, path.Root(keyAuthDomainID), authDomainID)...)
+	res.Diagnostics.Append(res.State.SetAttribute(ctx, path.Root(shared.KeyID), group.ID)...)
+	res.Diagnostics.Append(res.State.SetAttribute(ctx, path.Root(shared.KeyAuthDomainID), authDomainID)...)
 
 	identity := ssoGroupIdentityModel{
 		ID:           types.StringValue(group.ID),

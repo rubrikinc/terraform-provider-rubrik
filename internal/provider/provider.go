@@ -22,47 +22,40 @@ package provider
 
 import (
 	"context"
-	"errors"
-	"fmt"
 	"strings"
-	"text/template"
 
 	"github.com/hashicorp/terraform-plugin-sdk/v2/diag"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/validation"
 	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris"
-	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/graphql/core"
-	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/log"
-)
-
-const (
-	appCloudAccountPrefix = "app-"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/aws"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/shared"
 )
 
 // Provider defines the schema and resource map for the RSC provider.
 func Provider() *schema.Provider {
 	return &schema.Provider{
 		Schema: map[string]*schema.Schema{
-			keyCredentials: {
+			shared.KeyCredentials: {
 				Type:     schema.TypeString,
 				Optional: true,
 				Description: "The service account credentials, service account credentials file name or local user " +
 					"account name to use when accessing RSC.",
 				ValidateFunc: validation.StringIsNotWhiteSpace,
 			},
-			keyTokenCache: {
+			shared.KeyTokenCache: {
 				Type:        schema.TypeBool,
 				Optional:    true,
 				Description: "Enable or disable the token cache. The token cache is enabled by default.",
 			},
-			keyTokenCacheDir: {
+			shared.KeyTokenCacheDir: {
 				Type:     schema.TypeString,
 				Optional: true,
 				Description: "The directory where cached authentication tokens are stored. The OS directory for " +
 					"temporary files is used by default.",
 				ValidateFunc: validation.StringIsNotWhiteSpace,
 			},
-			keyTokenCacheSecret: {
+			shared.KeyTokenCacheSecret: {
 				Type:      schema.TypeString,
 				Optional:  true,
 				Sensitive: true,
@@ -73,30 +66,30 @@ func Provider() *schema.Provider {
 		},
 
 		ResourcesMap: withDeprecatedPolarisAlias(map[string]*schema.Resource{
-			keyPolarisAWSAccount:                         resourceAwsAccount(),
-			keyPolarisAWSArchivalLocation:                resourceAwsArchivalLocation(),
-			keyPolarisAWSCloudCluster:                    resourceAwsCloudCluster(),
-			keyPolarisAWSCNPAccountTrustPolicy:           resourceAwsCnpAccountTrustPolicy(),
-			keyPolarisAWSExocompute:                      resourceAwsExocompute(),
-			keyPolarisAWSExocomputeClusterAttachment:     resourceAwsExocomputeClusterAttachment(),
-			keyPolarisAWSPrivateContainerRegistry:        resourceAwsPrivateContainerRegistry(),
-			keyPolarisAzureCloudCluster:                  resourceAzureCloudCluster(),
-			keyPolarisAzureSubscription:                  resourceAzureSubscription(),
-			keyPolarisCDMBootstrap:                       resourceCDMBootstrap(),
-			keyPolarisCDMBootstrapCCESAWS:                resourceCDMBootstrapCCESAWS(),
-			keyPolarisCDMBootstrapCCESAzure:              resourceCDMBootstrapCCESAzure(),
-			keyPolarisCDMRegistration:                    resourceCDMRegistration(),
-			keyPolarisDataCenterAWSAccount:               resourceDataCenterAWSAccount(),
-			keyPolarisDataCenterArchivalLocationAmazonS3: resourceDataCenterArchivalLocationAmazonS3(),
-			keyPolarisRefresh:                            resourceRefresh(),
-			keyPolarisSLADomain:                          resourceSLADomain(),
-			keyPolarisSLADomainAssignment:                resourceSLADomainAssignment(),
-			keyPolarisTagRule:                            resourceTagRule(),
+			shared.KeyPolarisAWSAccount:                         aws.ResourceAwsAccount(),
+			shared.KeyPolarisAWSArchivalLocation:                aws.ResourceAwsArchivalLocation(),
+			shared.KeyPolarisAWSCloudCluster:                    aws.ResourceAwsCloudCluster(),
+			shared.KeyPolarisAWSCNPAccountTrustPolicy:           aws.ResourceAwsCnpAccountTrustPolicy(),
+			shared.KeyPolarisAWSExocompute:                      aws.ResourceAwsExocompute(),
+			shared.KeyPolarisAWSExocomputeClusterAttachment:     aws.ResourceAwsExocomputeClusterAttachment(),
+			shared.KeyPolarisAWSPrivateContainerRegistry:        aws.ResourceAwsPrivateContainerRegistry(),
+			shared.KeyPolarisAzureCloudCluster:                  resourceAzureCloudCluster(),
+			shared.KeyPolarisAzureSubscription:                  resourceAzureSubscription(),
+			shared.KeyPolarisCDMBootstrap:                       resourceCDMBootstrap(),
+			shared.KeyPolarisCDMBootstrapCCESAWS:                resourceCDMBootstrapCCESAWS(),
+			shared.KeyPolarisCDMBootstrapCCESAzure:              resourceCDMBootstrapCCESAzure(),
+			shared.KeyPolarisCDMRegistration:                    resourceCDMRegistration(),
+			shared.KeyPolarisDataCenterAWSAccount:               resourceDataCenterAWSAccount(),
+			shared.KeyPolarisDataCenterArchivalLocationAmazonS3: resourceDataCenterArchivalLocationAmazonS3(),
+			shared.KeyPolarisRefresh:                            resourceRefresh(),
+			shared.KeyPolarisSLADomain:                          resourceSLADomain(),
+			shared.KeyPolarisSLADomainAssignment:                resourceSLADomainAssignment(),
+			shared.KeyPolarisTagRule:                            resourceTagRule(),
 		}),
 
 		DataSourcesMap: withDeprecatedPolarisAlias(map[string]*schema.Resource{
-			keyPolarisSLADomain: dataSourceSLADomain(),
-			keyPolarisTagRule:   dataSourceTagRule(),
+			shared.KeyPolarisSLADomain: dataSourceSLADomain(),
+			shared.KeyPolarisTagRule:   dataSourceTagRule(),
 		}),
 
 		ConfigureContextFunc: providerConfigure,
@@ -106,12 +99,12 @@ func Provider() *schema.Provider {
 // providerConfigure configures the RSC provider.
 func providerConfigure(ctx context.Context, d *schema.ResourceData) (any, diag.Diagnostics) {
 	cacheParams := polaris.CacheParams{
-		Enable: d.Get(keyTokenCache).(bool),
-		Dir:    d.Get(keyTokenCacheDir).(string),
-		Secret: d.Get(keyTokenCacheSecret).(string),
+		Enable: d.Get(shared.KeyTokenCache).(bool),
+		Dir:    d.Get(shared.KeyTokenCacheDir).(string),
+		Secret: d.Get(shared.KeyTokenCacheSecret).(string),
 	}
 
-	client, err := newClient(ctx, d.Get("credentials").(string), cacheParams)
+	client, err := shared.NewClient(ctx, d.Get("credentials").(string), cacheParams)
 	if err != nil {
 		return nil, diag.FromErr(err)
 	}
@@ -135,69 +128,4 @@ func withDeprecatedPolarisAlias(m map[string]*schema.Resource) map[string]*schem
 	}
 
 	return resources
-}
-
-type client struct {
-	logger        log.Logger
-	polarisClient *polaris.Client
-	polarisErr    error
-}
-
-func newClient(ctx context.Context, credentials string, cacheParams polaris.CacheParams) (*client, error) {
-	logger := newAPILogger(ctx)
-	account, err := polaris.FindAccount(credentials, true)
-	if err != nil && !errors.Is(err, polaris.ErrAccountNotFound) {
-		return nil, err
-	}
-	var polarisClient *polaris.Client
-	var accountErr error
-	if err == nil {
-		polarisClient, err = polaris.NewClientWithLoggerAndCacheParams(account, cacheParams, logger)
-		if err != nil {
-			return nil, err
-		}
-	} else {
-		accountErr = err
-	}
-
-	return &client{
-		logger:        logger,
-		polarisClient: polarisClient,
-		polarisErr:    accountErr,
-	}, nil
-}
-
-func (c *client) flag(ctx context.Context, name core.FeatureFlagName) bool {
-	ff, err := core.Wrap(c.polarisClient.GQL).FeatureFlag(ctx, name)
-	return err == nil && ff.Enabled
-}
-
-func (c *client) polaris() (*polaris.Client, error) {
-	// The client is nil when the Framework calls a resource, e.g. a state
-	// upgrader, before the provider has been configured.
-	if c == nil {
-		return nil, errors.New("RSC functionality has not been configured: the provider has not been configured")
-	}
-	if c.polarisClient == nil {
-		err := errors.New("RSC functionality has not been configured")
-		if c.polarisErr != nil {
-			err = fmt.Errorf("%s: %s", err, c.polarisErr)
-		}
-		return nil, err
-	}
-
-	return c.polarisClient, nil
-}
-
-// description returns the description string with all shared snippets expanded
-// and all acute accents replaced with grave accents (backticks).
-func description(description string) string {
-	tmpl := template.Must(template.Must(docSnippets.Clone()).New("description").Parse(description))
-
-	var buf strings.Builder
-	if err := tmpl.Execute(&buf, nil); err != nil {
-		panic(fmt.Sprintf("failed to render description: %s", err))
-	}
-
-	return strings.ReplaceAll(buf.String(), "´", "`")
 }

@@ -38,6 +38,7 @@ import (
 	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/archival"
 	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/graphql"
 	gqlarchival "github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/graphql/archival"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/shared"
 )
 
 const resourceDataCenterAzureSubscriptionDescription = `
@@ -61,7 +62,7 @@ var (
 )
 
 type dataCenterAzureSubscriptionResource struct {
-	client *client
+	client *shared.Client
 	prefix string
 }
 
@@ -78,55 +79,55 @@ type dataCenterAzureSubscriptionIdentityModel struct {
 }
 
 func newDataCenterAzureSubscriptionResource() resource.Resource {
-	return &dataCenterAzureSubscriptionResource{prefix: keyRubrik}
+	return &dataCenterAzureSubscriptionResource{prefix: shared.KeyRubrik}
 }
 
 func newPolarisDataCenterAzureSubscriptionResource() resource.Resource {
-	return &dataCenterAzureSubscriptionResource{prefix: keyPolaris}
+	return &dataCenterAzureSubscriptionResource{prefix: shared.KeyPolaris}
 }
 
 func (r *dataCenterAzureSubscriptionResource) Metadata(ctx context.Context, req resource.MetadataRequest, res *resource.MetadataResponse) {
 	tflog.Trace(ctx, "dataCenterAzureSubscriptionResource.Metadata")
 
-	res.TypeName = r.prefix + "_" + keyDataCenterAzureSubscription
+	res.TypeName = r.prefix + "_" + shared.KeyDataCenterAzureSubscription
 }
 
 func (r *dataCenterAzureSubscriptionResource) Schema(ctx context.Context, _ resource.SchemaRequest, res *resource.SchemaResponse) {
 	tflog.Trace(ctx, "dataCenterAzureSubscriptionResource.Schema")
 
 	res.Schema = schema.Schema{
-		Description: description(resourceDataCenterAzureSubscriptionDescription),
+		Description: shared.Description(resourceDataCenterAzureSubscriptionDescription),
 		Version:     1,
 		Attributes: map[string]schema.Attribute{
-			keyID: schema.StringAttribute{
+			shared.KeyID: schema.StringAttribute{
 				Computed:    true,
 				Description: "RSC data center cloud account ID (UUID).",
 				PlanModifiers: []planmodifier.String{
 					stringplanmodifier.UseStateForUnknown(),
 				},
 			},
-			keyDescription: schema.StringAttribute{
+			shared.KeyDescription: schema.StringAttribute{
 				Optional:    true,
 				Description: "Data center subscription description.",
 				Validators: []validator.String{
-					isNotWhiteSpace(),
+					shared.IsNotWhiteSpace(),
 				},
 			},
-			keyName: schema.StringAttribute{
+			shared.KeyName: schema.StringAttribute{
 				Required:    true,
 				Description: "Data center subscription name.",
 				Validators: []validator.String{
-					isNotWhiteSpace(),
+					shared.IsNotWhiteSpace(),
 				},
 			},
-			keySubscriptionID: schema.StringAttribute{
+			shared.KeySubscriptionID: schema.StringAttribute{
 				Required:    true,
 				Description: "Azure subscription ID (UUID).",
 				Validators: []validator.String{
-					isUUID(),
+					shared.IsUUID(),
 				},
 			},
-			keyTenantID: schema.StringAttribute{
+			shared.KeyTenantID: schema.StringAttribute{
 				Computed:    true,
 				Description: "Azure tenant ID (UUID).",
 				PlanModifiers: []planmodifier.String{
@@ -136,7 +137,7 @@ func (r *dataCenterAzureSubscriptionResource) Schema(ctx context.Context, _ reso
 		},
 	}
 
-	if r.prefix == keyPolaris {
+	if r.prefix == shared.KeyPolaris {
 		res.Schema.DeprecationMessage = "use `rubrik_data_center_azure_subscription` instead."
 	}
 }
@@ -146,7 +147,7 @@ func (r *dataCenterAzureSubscriptionResource) IdentitySchema(ctx context.Context
 
 	res.IdentitySchema = identityschema.Schema{
 		Attributes: map[string]identityschema.Attribute{
-			keyID: identityschema.StringAttribute{
+			shared.KeyID: identityschema.StringAttribute{
 				RequiredForImport: true,
 				Description:       "RSC data center cloud account ID (UUID).",
 			},
@@ -160,7 +161,7 @@ func (r *dataCenterAzureSubscriptionResource) Configure(ctx context.Context, req
 	if req.ProviderData == nil {
 		return
 	}
-	r.client = req.ProviderData.(*client)
+	r.client = req.ProviderData.(*shared.Client)
 }
 
 func (r *dataCenterAzureSubscriptionResource) Create(ctx context.Context, req resource.CreateRequest, res *resource.CreateResponse) {
@@ -172,7 +173,7 @@ func (r *dataCenterAzureSubscriptionResource) Create(ctx context.Context, req re
 		return
 	}
 
-	polarisClient, err := r.client.polaris()
+	polarisClient, err := r.client.Polaris()
 	if err != nil {
 		res.Diagnostics.AddError("RSC client error", err.Error())
 		return
@@ -225,7 +226,7 @@ func (r *dataCenterAzureSubscriptionResource) Read(ctx context.Context, req reso
 		return
 	}
 
-	polarisClient, err := r.client.polaris()
+	polarisClient, err := r.client.Polaris()
 	if err != nil {
 		res.Diagnostics.AddError("RSC client error", err.Error())
 		return
@@ -279,7 +280,7 @@ func (r *dataCenterAzureSubscriptionResource) Update(ctx context.Context, req re
 		return
 	}
 
-	polarisClient, err := r.client.polaris()
+	polarisClient, err := r.client.Polaris()
 	if err != nil {
 		res.Diagnostics.AddError("RSC client error", err.Error())
 		return
@@ -322,7 +323,7 @@ func (r *dataCenterAzureSubscriptionResource) Delete(ctx context.Context, req re
 		return
 	}
 
-	polarisClient, err := r.client.polaris()
+	polarisClient, err := r.client.Polaris()
 	if err != nil {
 		res.Diagnostics.AddError("RSC client error", err.Error())
 		return
@@ -344,5 +345,5 @@ func (r *dataCenterAzureSubscriptionResource) Delete(ctx context.Context, req re
 func (r *dataCenterAzureSubscriptionResource) ImportState(ctx context.Context, req resource.ImportStateRequest, res *resource.ImportStateResponse) {
 	tflog.Trace(ctx, "dataCenterAzureSubscriptionResource.ImportState")
 
-	resource.ImportStatePassthroughWithIdentity(ctx, path.Root(keyID), path.Root(keyID), req, res)
+	resource.ImportStatePassthroughWithIdentity(ctx, path.Root(shared.KeyID), path.Root(shared.KeyID), req, res)
 }

@@ -30,6 +30,8 @@ import (
 	"github.com/hashicorp/terraform-plugin-testing/knownvalue"
 	"github.com/hashicorp/terraform-plugin-testing/statecheck"
 	"github.com/hashicorp/terraform-plugin-testing/tfjsonpath"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/acctest"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/shared"
 )
 
 // TestAccAzureRCVArchivalLocationDataSource creates an RCV Azure archival
@@ -37,9 +39,9 @@ import (
 // verifies that the customer hosted rubrik_azure_archival_location data source
 // doesn't find the location, and that its error points to the RCV data source.
 func TestAccAzureRCVArchivalLocationDataSource(t *testing.T) {
-	skipUnlessAzureRCVDefined(t)
+	acctest.SkipUnlessAzureRCVDefined(t)
 
-	name := testUniqueName(t)
+	name := acctest.UniqueName(t)
 
 	const conf = `
 		variable "name" {
@@ -59,12 +61,12 @@ func TestAccAzureRCVArchivalLocationDataSource(t *testing.T) {
 
 	vars := config.Variables{
 		"name":   config.StringVariable(name),
-		"region": config.StringVariable(testAzureRCVRegion(t)),
+		"region": config.StringVariable(acctest.AzureRCVRegion(t)),
 	}
 
 	resource.Test(t, resource.TestCase{
 		ProtoV6ProviderFactories: protoV6ProviderFactories,
-		CheckDestroy:             azureRCVArchivalLocationCheckDestroy(t),
+		CheckDestroy:             acctest.AzureRCVArchivalLocationCheckDestroy(t),
 		Steps: []resource.TestStep{{
 			// Verify that the data source can look up the archival location
 			// by ID and by name.
@@ -81,81 +83,81 @@ func TestAccAzureRCVArchivalLocationDataSource(t *testing.T) {
 			ConfigStateChecks: []statecheck.StateCheck{
 				// By ID.
 				statecheck.CompareValuePairs(
-					"rubrik_azure_rcv_archival_location.location", tfjsonpath.New(keyID),
-					"data.rubrik_azure_rcv_archival_location.by_id", tfjsonpath.New(keyID),
+					"rubrik_azure_rcv_archival_location.location", tfjsonpath.New(shared.KeyID),
+					"data.rubrik_azure_rcv_archival_location.by_id", tfjsonpath.New(shared.KeyID),
 					compare.ValuesSame()),
-				statecheck.ExpectKnownValue("data.rubrik_azure_rcv_archival_location.by_id", tfjsonpath.New(keyName),
+				statecheck.ExpectKnownValue("data.rubrik_azure_rcv_archival_location.by_id", tfjsonpath.New(shared.KeyName),
 					knownvalue.StringExact(name)),
-				statecheck.ExpectKnownValue("data.rubrik_azure_rcv_archival_location.by_id", tfjsonpath.New(keyRegion),
-					knownvalue.StringExact(testAzureRCVRegion(t))),
-				statecheck.ExpectKnownValue("data.rubrik_azure_rcv_archival_location.by_id", tfjsonpath.New(keyTier),
+				statecheck.ExpectKnownValue("data.rubrik_azure_rcv_archival_location.by_id", tfjsonpath.New(shared.KeyRegion),
+					knownvalue.StringExact(acctest.AzureRCVRegion(t))),
+				statecheck.ExpectKnownValue("data.rubrik_azure_rcv_archival_location.by_id", tfjsonpath.New(shared.KeyTier),
 					knownvalue.StringExact("BACKUP")),
 				statecheck.ExpectKnownValue("data.rubrik_azure_rcv_archival_location.by_id",
-					tfjsonpath.New(keyRedundancy), knownvalue.StringExact("SINGLE_ZONE")),
+					tfjsonpath.New(shared.KeyRedundancy), knownvalue.StringExact("SINGLE_ZONE")),
 				statecheck.ExpectKnownValue("data.rubrik_azure_rcv_archival_location.by_id",
-					tfjsonpath.New(keyLocationTemplate), knownvalue.StringExact("SPECIFIC_REGION")),
+					tfjsonpath.New(shared.KeyLocationTemplate), knownvalue.StringExact("SPECIFIC_REGION")),
 				statecheck.ExpectKnownValue("data.rubrik_azure_rcv_archival_location.by_id",
-					tfjsonpath.New(keyKeyVaultKey), knownvalue.ListSizeExact(0)),
+					tfjsonpath.New(shared.KeyKeyVaultKey), knownvalue.ListSizeExact(0)),
 				statecheck.CompareValuePairs(
-					"rubrik_azure_rcv_archival_location.location", tfjsonpath.New(keySourceWorkloadCloud),
-					"data.rubrik_azure_rcv_archival_location.by_id", tfjsonpath.New(keySourceWorkloadCloud),
+					"rubrik_azure_rcv_archival_location.location", tfjsonpath.New(shared.KeySourceWorkloadCloud),
+					"data.rubrik_azure_rcv_archival_location.by_id", tfjsonpath.New(shared.KeySourceWorkloadCloud),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"rubrik_azure_rcv_archival_location.location", tfjsonpath.New(keyLockDurationDays),
-					"data.rubrik_azure_rcv_archival_location.by_id", tfjsonpath.New(keyLockDurationDays),
+					"rubrik_azure_rcv_archival_location.location", tfjsonpath.New(shared.KeyLockDurationDays),
+					"data.rubrik_azure_rcv_archival_location.by_id", tfjsonpath.New(shared.KeyLockDurationDays),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"rubrik_azure_rcv_archival_location.location", tfjsonpath.New(keyConnectionStatus),
-					"data.rubrik_azure_rcv_archival_location.by_id", tfjsonpath.New(keyConnectionStatus),
+					"rubrik_azure_rcv_archival_location.location", tfjsonpath.New(shared.KeyConnectionStatus),
+					"data.rubrik_azure_rcv_archival_location.by_id", tfjsonpath.New(shared.KeyConnectionStatus),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"rubrik_azure_rcv_archival_location.location", tfjsonpath.New(keyEncryptionType),
-					"data.rubrik_azure_rcv_archival_location.by_id", tfjsonpath.New(keyEncryptionType),
+					"rubrik_azure_rcv_archival_location.location", tfjsonpath.New(shared.KeyEncryptionType),
+					"data.rubrik_azure_rcv_archival_location.by_id", tfjsonpath.New(shared.KeyEncryptionType),
 					compare.ValuesSame()),
 				// By name.
 				statecheck.CompareValuePairs(
-					"data.rubrik_azure_rcv_archival_location.by_id", tfjsonpath.New(keyID),
-					"data.rubrik_azure_rcv_archival_location.by_name", tfjsonpath.New(keyID),
+					"data.rubrik_azure_rcv_archival_location.by_id", tfjsonpath.New(shared.KeyID),
+					"data.rubrik_azure_rcv_archival_location.by_name", tfjsonpath.New(shared.KeyID),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.rubrik_azure_rcv_archival_location.by_id", tfjsonpath.New(keyName),
-					"data.rubrik_azure_rcv_archival_location.by_name", tfjsonpath.New(keyName),
+					"data.rubrik_azure_rcv_archival_location.by_id", tfjsonpath.New(shared.KeyName),
+					"data.rubrik_azure_rcv_archival_location.by_name", tfjsonpath.New(shared.KeyName),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.rubrik_azure_rcv_archival_location.by_id", tfjsonpath.New(keyRegion),
-					"data.rubrik_azure_rcv_archival_location.by_name", tfjsonpath.New(keyRegion),
+					"data.rubrik_azure_rcv_archival_location.by_id", tfjsonpath.New(shared.KeyRegion),
+					"data.rubrik_azure_rcv_archival_location.by_name", tfjsonpath.New(shared.KeyRegion),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.rubrik_azure_rcv_archival_location.by_id", tfjsonpath.New(keyTier),
-					"data.rubrik_azure_rcv_archival_location.by_name", tfjsonpath.New(keyTier),
+					"data.rubrik_azure_rcv_archival_location.by_id", tfjsonpath.New(shared.KeyTier),
+					"data.rubrik_azure_rcv_archival_location.by_name", tfjsonpath.New(shared.KeyTier),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.rubrik_azure_rcv_archival_location.by_id", tfjsonpath.New(keyRedundancy),
-					"data.rubrik_azure_rcv_archival_location.by_name", tfjsonpath.New(keyRedundancy),
+					"data.rubrik_azure_rcv_archival_location.by_id", tfjsonpath.New(shared.KeyRedundancy),
+					"data.rubrik_azure_rcv_archival_location.by_name", tfjsonpath.New(shared.KeyRedundancy),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.rubrik_azure_rcv_archival_location.by_id", tfjsonpath.New(keySourceWorkloadCloud),
-					"data.rubrik_azure_rcv_archival_location.by_name", tfjsonpath.New(keySourceWorkloadCloud),
+					"data.rubrik_azure_rcv_archival_location.by_id", tfjsonpath.New(shared.KeySourceWorkloadCloud),
+					"data.rubrik_azure_rcv_archival_location.by_name", tfjsonpath.New(shared.KeySourceWorkloadCloud),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.rubrik_azure_rcv_archival_location.by_id", tfjsonpath.New(keyLockDurationDays),
-					"data.rubrik_azure_rcv_archival_location.by_name", tfjsonpath.New(keyLockDurationDays),
+					"data.rubrik_azure_rcv_archival_location.by_id", tfjsonpath.New(shared.KeyLockDurationDays),
+					"data.rubrik_azure_rcv_archival_location.by_name", tfjsonpath.New(shared.KeyLockDurationDays),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.rubrik_azure_rcv_archival_location.by_id", tfjsonpath.New(keyConnectionStatus),
-					"data.rubrik_azure_rcv_archival_location.by_name", tfjsonpath.New(keyConnectionStatus),
+					"data.rubrik_azure_rcv_archival_location.by_id", tfjsonpath.New(shared.KeyConnectionStatus),
+					"data.rubrik_azure_rcv_archival_location.by_name", tfjsonpath.New(shared.KeyConnectionStatus),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.rubrik_azure_rcv_archival_location.by_id", tfjsonpath.New(keyLocationTemplate),
-					"data.rubrik_azure_rcv_archival_location.by_name", tfjsonpath.New(keyLocationTemplate),
+					"data.rubrik_azure_rcv_archival_location.by_id", tfjsonpath.New(shared.KeyLocationTemplate),
+					"data.rubrik_azure_rcv_archival_location.by_name", tfjsonpath.New(shared.KeyLocationTemplate),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.rubrik_azure_rcv_archival_location.by_id", tfjsonpath.New(keyEncryptionType),
-					"data.rubrik_azure_rcv_archival_location.by_name", tfjsonpath.New(keyEncryptionType),
+					"data.rubrik_azure_rcv_archival_location.by_id", tfjsonpath.New(shared.KeyEncryptionType),
+					"data.rubrik_azure_rcv_archival_location.by_name", tfjsonpath.New(shared.KeyEncryptionType),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.rubrik_azure_rcv_archival_location.by_id", tfjsonpath.New(keyKeyVaultKey),
-					"data.rubrik_azure_rcv_archival_location.by_name", tfjsonpath.New(keyKeyVaultKey),
+					"data.rubrik_azure_rcv_archival_location.by_id", tfjsonpath.New(shared.KeyKeyVaultKey),
+					"data.rubrik_azure_rcv_archival_location.by_name", tfjsonpath.New(shared.KeyKeyVaultKey),
 					compare.ValuesSame()),
 			},
 		}, {
@@ -170,11 +172,11 @@ func TestAccAzureRCVArchivalLocationDataSource(t *testing.T) {
 			ConfigVariables: vars,
 			ConfigStateChecks: []statecheck.StateCheck{
 				statecheck.CompareValuePairs(
-					"rubrik_azure_rcv_archival_location.location", tfjsonpath.New(keyID),
-					"data.rubrik_azure_rcv_archival_location.by_upper_name", tfjsonpath.New(keyID),
+					"rubrik_azure_rcv_archival_location.location", tfjsonpath.New(shared.KeyID),
+					"data.rubrik_azure_rcv_archival_location.by_upper_name", tfjsonpath.New(shared.KeyID),
 					compare.ValuesSame()),
 				statecheck.ExpectKnownValue("data.rubrik_azure_rcv_archival_location.by_upper_name",
-					tfjsonpath.New(keyName), knownvalue.StringExact(name)),
+					tfjsonpath.New(shared.KeyName), knownvalue.StringExact(name)),
 			},
 		}, {
 			// Verify that the customer hosted data source doesn't find the RCV

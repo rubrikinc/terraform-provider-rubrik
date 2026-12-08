@@ -37,6 +37,7 @@ import (
 	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/devops"
 	gqldevops "github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/graphql/devops"
 	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/graphql/hierarchy"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/shared"
 )
 
 const dataSourceAzureDevOpsOrganizationDescription = `
@@ -54,7 +55,7 @@ var (
 )
 
 type azureDevOpsOrganizationDataSource struct {
-	client *client
+	client *shared.Client
 	prefix string
 }
 
@@ -77,65 +78,65 @@ type azureDevOpsOrganizationDataSourceModel struct {
 }
 
 func newAzureDevOpsOrganizationDataSource() datasource.DataSource {
-	return &azureDevOpsOrganizationDataSource{prefix: keyRubrik}
+	return &azureDevOpsOrganizationDataSource{prefix: shared.KeyRubrik}
 }
 
 func newPolarisAzureDevOpsOrganizationDataSource() datasource.DataSource {
-	return &azureDevOpsOrganizationDataSource{prefix: keyPolaris}
+	return &azureDevOpsOrganizationDataSource{prefix: shared.KeyPolaris}
 }
 
 func (d *azureDevOpsOrganizationDataSource) Metadata(ctx context.Context, req datasource.MetadataRequest, res *datasource.MetadataResponse) {
 	tflog.Trace(ctx, "azureDevOpsOrganizationDataSource.Metadata")
 
-	res.TypeName = d.prefix + "_" + keyAzureDevOpsOrganization
+	res.TypeName = d.prefix + "_" + shared.KeyAzureDevOpsOrganization
 }
 
 func (d *azureDevOpsOrganizationDataSource) Schema(ctx context.Context, _ datasource.SchemaRequest, res *datasource.SchemaResponse) {
 	tflog.Trace(ctx, "azureDevOpsOrganizationDataSource.Schema")
 
 	res.Schema = schema.Schema{
-		Description: description(dataSourceAzureDevOpsOrganizationDescription),
+		Description: shared.Description(dataSourceAzureDevOpsOrganizationDescription),
 		Attributes: map[string]schema.Attribute{
-			keyID: schema.StringAttribute{
+			shared.KeyID: schema.StringAttribute{
 				Optional:    true,
 				Computed:    true,
 				Description: "RSC organization ID (UUID). Exactly one of `id`, `name`, or `native_id` must be set.",
 			},
-			keyName: schema.StringAttribute{
+			shared.KeyName: schema.StringAttribute{
 				Optional: true,
 				Computed: true,
 				Validators: []validator.String{
-					stringvalidator.ExactlyOneOf(path.MatchRoot(keyID), path.MatchRoot(keyNativeID)),
+					stringvalidator.ExactlyOneOf(path.MatchRoot(shared.KeyID), path.MatchRoot(shared.KeyNativeID)),
 				},
 				Description: "Azure DevOps organization name. This is the organization name visible in the " +
 					"Azure DevOps URL (e.g., `my-org` from https://dev.azure.com/my-org). Exactly one of `id`, " +
 					"`name`, or `native_id` must be set.",
 			},
-			keyNativeID: schema.StringAttribute{
+			shared.KeyNativeID: schema.StringAttribute{
 				Optional: true,
 				Computed: true,
 				Description: "Azure DevOps organization native identifier. This is the organization name " +
 					"visible in the Azure DevOps URL (e.g., `my-org` from https://dev.azure.com/my-org). " +
 					"Exactly one of `id`, `name`, or `native_id` must be set.",
 			},
-			keyTenantDomain: schema.StringAttribute{
+			shared.KeyTenantDomain: schema.StringAttribute{
 				Computed:    true,
 				Description: "Azure AD tenant primary domain.",
 			},
-			keyCloud: schema.StringAttribute{
+			shared.KeyCloud: schema.StringAttribute{
 				Computed:    true,
 				Description: "Azure cloud type.",
 			},
-			keyFeature: schema.SetNestedAttribute{
+			shared.KeyFeature: schema.SetNestedAttribute{
 				Computed:    true,
 				Description: "RSC features enabled for the organization, with their permission groups.",
 				NestedObject: schema.NestedAttributeObject{
 					Attributes: map[string]schema.Attribute{
-						keyName: schema.StringAttribute{
+						shared.KeyName: schema.StringAttribute{
 							Computed:    true,
 							Description: "RSC feature name.",
 						},
-						keyPermissionGroups: schema.SetAttribute{
+						shared.KeyPermissionGroups: schema.SetAttribute{
 							Computed:    true,
 							ElementType: types.StringType,
 							Description: "Permission groups enabled for the feature.",
@@ -143,46 +144,46 @@ func (d *azureDevOpsOrganizationDataSource) Schema(ctx context.Context, _ dataso
 					},
 				},
 			},
-			keyExocomputeHostType: schema.StringAttribute{
+			shared.KeyExocomputeHostType: schema.StringAttribute{
 				Computed:    true,
 				Description: "Type of exocompute host.",
 			},
-			keyStorageType: schema.StringAttribute{
+			shared.KeyStorageType: schema.StringAttribute{
 				Computed:    true,
 				Description: "Type of backup storage.",
 			},
-			keyArchivalLocationID: schema.StringAttribute{
+			shared.KeyArchivalLocationID: schema.StringAttribute{
 				Computed:    true,
 				Description: "Archival location ID for backups. Set when `storage_type` is `BYOS`.",
 			},
-			keyExocomputeHostCloudAccountID: schema.StringAttribute{
+			shared.KeyExocomputeHostCloudAccountID: schema.StringAttribute{
 				Computed:    true,
 				Description: "RSC cloud account ID providing exocompute. Set when `exocompute_host_type` is `CUSTOMER_HOST`.",
 			},
-			keyExocomputeRegion: schema.StringAttribute{
+			shared.KeyExocomputeRegion: schema.StringAttribute{
 				Computed:    true,
 				Description: "Azure region for Rubrik-hosted exocompute. Set when `exocompute_host_type` is `RUBRIK_HOST`.",
 			},
-			keyConnectionStatus: schema.StringAttribute{
+			shared.KeyConnectionStatus: schema.StringAttribute{
 				Computed:    true,
 				Description: "Connection status of the organization.",
 			},
-			keyProjectCount: schema.Int64Attribute{
+			shared.KeyProjectCount: schema.Int64Attribute{
 				Computed:    true,
 				Description: "Number of projects in the organization.",
 			},
-			keyRepoCount: schema.Int64Attribute{
+			shared.KeyRepoCount: schema.Int64Attribute{
 				Computed:    true,
 				Description: "Number of repositories in the organization.",
 			},
-			keyLastRefreshTime: schema.StringAttribute{
+			shared.KeyLastRefreshTime: schema.StringAttribute{
 				Computed:    true,
 				Description: "Time the organization was last refreshed (RFC3339).",
 			},
 		},
 	}
 
-	if d.prefix == keyPolaris {
+	if d.prefix == shared.KeyPolaris {
 		res.Schema.DeprecationMessage = "use the `rubrik_azure_devops_organization` data source instead."
 	}
 }
@@ -193,7 +194,7 @@ func (d *azureDevOpsOrganizationDataSource) Configure(ctx context.Context, req d
 	if req.ProviderData == nil {
 		return
 	}
-	d.client = req.ProviderData.(*client)
+	d.client = req.ProviderData.(*shared.Client)
 }
 
 func (d *azureDevOpsOrganizationDataSource) Read(ctx context.Context, req datasource.ReadRequest, res *datasource.ReadResponse) {
@@ -205,7 +206,7 @@ func (d *azureDevOpsOrganizationDataSource) Read(ctx context.Context, req dataso
 		return
 	}
 
-	polarisClient, err := d.client.polaris()
+	polarisClient, err := d.client.Polaris()
 	if err != nil {
 		res.Diagnostics.AddError("RSC client error", err.Error())
 		return

@@ -31,6 +31,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-log/tflog"
 	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/devops"
 	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/graphql/hierarchy"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/shared"
 )
 
 const listResourceAzureDevOpsOrganizationDescription = `
@@ -52,7 +53,7 @@ var (
 )
 
 type azureDevOpsOrganizationListResource struct {
-	client *client
+	client *shared.Client
 	prefix string
 }
 
@@ -61,26 +62,26 @@ type azureDevOpsOrganizationListConfigModel struct {
 }
 
 func newAzureDevOpsOrganizationListResource() list.ListResource {
-	return &azureDevOpsOrganizationListResource{prefix: keyRubrik}
+	return &azureDevOpsOrganizationListResource{prefix: shared.KeyRubrik}
 }
 
 func newPolarisAzureDevOpsOrganizationListResource() list.ListResource {
-	return &azureDevOpsOrganizationListResource{prefix: keyPolaris}
+	return &azureDevOpsOrganizationListResource{prefix: shared.KeyPolaris}
 }
 
 func (r *azureDevOpsOrganizationListResource) Metadata(ctx context.Context, req resource.MetadataRequest, res *resource.MetadataResponse) {
 	tflog.Trace(ctx, "azureDevOpsOrganizationListResource.Metadata")
 
-	res.TypeName = r.prefix + "_" + keyAzureDevOpsOrganization
+	res.TypeName = r.prefix + "_" + shared.KeyAzureDevOpsOrganization
 }
 
 func (r *azureDevOpsOrganizationListResource) ListResourceConfigSchema(ctx context.Context, _ list.ListResourceSchemaRequest, res *list.ListResourceSchemaResponse) {
 	tflog.Trace(ctx, "azureDevOpsOrganizationListResource.ListResourceConfigSchema")
 
 	res.Schema = listschema.Schema{
-		Description: description(listResourceAzureDevOpsOrganizationDescription),
+		Description: shared.Description(listResourceAzureDevOpsOrganizationDescription),
 		Attributes: map[string]listschema.Attribute{
-			keyNativeID: listschema.StringAttribute{
+			shared.KeyNativeID: listschema.StringAttribute{
 				Optional: true,
 				Description: "Filter organizations by native ID. The native ID is the Azure DevOps " +
 					"organization name shown in the organization's URL (e.g., `my-org` from " +
@@ -90,7 +91,7 @@ func (r *azureDevOpsOrganizationListResource) ListResourceConfigSchema(ctx conte
 		},
 	}
 
-	if r.prefix == keyPolaris {
+	if r.prefix == shared.KeyPolaris {
 		res.Schema.DeprecationMessage = "use the `rubrik_azure_devops_organization` list resource instead."
 	}
 }
@@ -101,7 +102,7 @@ func (r *azureDevOpsOrganizationListResource) Configure(ctx context.Context, req
 	if req.ProviderData == nil {
 		return
 	}
-	r.client = req.ProviderData.(*client)
+	r.client = req.ProviderData.(*shared.Client)
 }
 
 func (r *azureDevOpsOrganizationListResource) List(ctx context.Context, req list.ListRequest, stream *list.ListResultsStream) {
@@ -114,7 +115,7 @@ func (r *azureDevOpsOrganizationListResource) List(ctx context.Context, req list
 		return
 	}
 
-	polarisClient, err := r.client.polaris()
+	polarisClient, err := r.client.Polaris()
 	if err != nil {
 		diags.AddError("RSC client error", err.Error())
 		stream.Results = list.ListResultsStreamDiagnostics(diags)

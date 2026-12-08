@@ -27,6 +27,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-log/tflog"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/shared"
 )
 
 func (r *azurePrivateContainerRegistryResource) MoveState(ctx context.Context) []resource.StateMover {
@@ -44,16 +45,16 @@ func (r *azurePrivateContainerRegistryResource) moveStateV0() resource.StateMove
 	return resource.StateMover{
 		SourceSchema: &schema.Schema{
 			Attributes: map[string]schema.Attribute{
-				keyID: schema.StringAttribute{
+				shared.KeyID: schema.StringAttribute{
 					Computed: true,
 				},
-				keyCloudAccountID: schema.StringAttribute{
+				shared.KeyCloudAccountID: schema.StringAttribute{
 					Required: true,
 				},
-				keyAppID: schema.StringAttribute{
+				shared.KeyAppID: schema.StringAttribute{
 					Required: true,
 				},
-				keyURL: schema.StringAttribute{
+				shared.KeyURL: schema.StringAttribute{
 					Required: true,
 				},
 			},
@@ -65,7 +66,7 @@ func (r *azurePrivateContainerRegistryResource) moveStateV0() resource.StateMove
 				!strings.HasSuffix(req.SourceProviderAddress, "rubrikinc/rubrik") {
 				return
 			}
-			if req.SourceTypeName != keyPolaris+"_"+keyAzurePrivateContainerRegistry {
+			if req.SourceTypeName != shared.KeyPolaris+"_"+shared.KeyAzurePrivateContainerRegistry {
 				return
 			}
 			if req.SourceSchemaVersion != 0 {

@@ -51,6 +51,7 @@ import (
 	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/graphql/core"
 	gqlexocompute "github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/graphql/exocompute"
 	gqlazure "github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/graphql/regions/azure"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/shared"
 )
 
 const resourceAzureExocomputeDescription = `
@@ -124,7 +125,7 @@ var (
 )
 
 type azureExocomputeResource struct {
-	client *client
+	client *shared.Client
 	prefix string
 }
 
@@ -167,17 +168,17 @@ type azureExocomputeIdentityModel struct {
 }
 
 func newAzureExocomputeResource() resource.Resource {
-	return &azureExocomputeResource{prefix: keyRubrik}
+	return &azureExocomputeResource{prefix: shared.KeyRubrik}
 }
 
 func newPolarisAzureExocomputeResource() resource.Resource {
-	return &azureExocomputeResource{prefix: keyPolaris}
+	return &azureExocomputeResource{prefix: shared.KeyPolaris}
 }
 
 func (r *azureExocomputeResource) Metadata(ctx context.Context, _ resource.MetadataRequest, res *resource.MetadataResponse) {
 	tflog.Trace(ctx, "azureExocomputeResource.Metadata")
 
-	res.TypeName = r.prefix + "_" + keyAzureExocompute
+	res.TypeName = r.prefix + "_" + shared.KeyAzureExocompute
 }
 
 func (r *azureExocomputeResource) Schema(ctx context.Context, _ resource.SchemaRequest, res *resource.SchemaResponse) {
@@ -185,16 +186,16 @@ func (r *azureExocomputeResource) Schema(ctx context.Context, _ resource.SchemaR
 
 	res.Schema = schema.Schema{
 		Version:     2,
-		Description: description(resourceAzureExocomputeDescription),
+		Description: shared.Description(resourceAzureExocomputeDescription),
 		Attributes: map[string]schema.Attribute{
-			keyID: schema.StringAttribute{
+			shared.KeyID: schema.StringAttribute{
 				Computed:    true,
 				Description: "Exocompute configuration ID (UUID).",
 				PlanModifiers: []planmodifier.String{
 					stringplanmodifier.UseStateForUnknown(),
 				},
 			},
-			keyCloudAccountID: schema.StringAttribute{
+			shared.KeyCloudAccountID: schema.StringAttribute{
 				Optional: true,
 				Description: "RSC cloud account ID. This is the ID of the `rubrik_azure_subscription` resource for " +
 					"which the Exocompute service runs. Changing this forces a new resource to be created.",
@@ -202,10 +203,10 @@ func (r *azureExocomputeResource) Schema(ctx context.Context, _ resource.SchemaR
 					stringplanmodifier.RequiresReplace(),
 				},
 				Validators: []validator.String{
-					isUUID(),
+					shared.IsUUID(),
 				},
 			},
-			keyHostCloudAccountID: schema.StringAttribute{
+			shared.KeyHostCloudAccountID: schema.StringAttribute{
 				Optional: true,
 				Description: "RSC cloud account ID of the shared exocompute host account. Changing this forces a new " +
 					"resource to be created.",
@@ -213,14 +214,14 @@ func (r *azureExocomputeResource) Schema(ctx context.Context, _ resource.SchemaR
 					stringplanmodifier.RequiresReplace(),
 				},
 				Validators: []validator.String{
-					isUUID(),
+					shared.IsUUID(),
 					stringvalidator.ConflictsWith(
-						path.MatchRoot(keyPodOverlayNetworkCIDR),
-						path.MatchRoot(keySubnet),
+						path.MatchRoot(shared.KeyPodOverlayNetworkCIDR),
+						path.MatchRoot(shared.KeySubnet),
 					),
 				},
 			},
-			keyPodOverlayNetworkCIDR: schema.StringAttribute{
+			shared.KeyPodOverlayNetworkCIDR: schema.StringAttribute{
 				Optional: true,
 				Description: "The CIDR range assigned to pods when launching Exocompute with the CNI overlay network " +
 					"plugin mode. Rubrik recommends a size of /18 or larger. The pod CIDR must not overlap with the " +
@@ -231,10 +232,10 @@ func (r *azureExocomputeResource) Schema(ctx context.Context, _ resource.SchemaR
 					stringplanmodifier.RequiresReplace(),
 				},
 				Validators: []validator.String{
-					isNotWhiteSpace(),
+					shared.IsNotWhiteSpace(),
 				},
 			},
-			keyRegion: schema.StringAttribute{
+			shared.KeyRegion: schema.StringAttribute{
 				Optional: true,
 				Description: "Azure region to run the exocompute service in. Should be specified in the standard " +
 					"Azure style, e.g. `eastus`. Changing this forces a new resource to be created.",
@@ -245,7 +246,7 @@ func (r *azureExocomputeResource) Schema(ctx context.Context, _ resource.SchemaR
 					stringvalidator.OneOf(gqlazure.AllRegionNames()...),
 				},
 			},
-			keySubnet: schema.StringAttribute{
+			shared.KeySubnet: schema.StringAttribute{
 				Optional: true,
 				Description: "Azure subnet ID of the cluster subnet corresponding to the Exocompute configuration. " +
 					"This subnet will be used to allocate IP addresses to the nodes of the cluster. Changing this " +
@@ -254,10 +255,10 @@ func (r *azureExocomputeResource) Schema(ctx context.Context, _ resource.SchemaR
 					stringplanmodifier.RequiresReplace(),
 				},
 				Validators: []validator.String{
-					isNotWhiteSpace(),
+					shared.IsNotWhiteSpace(),
 				},
 			},
-			keySubscriptionID: schema.StringAttribute{
+			shared.KeySubscriptionID: schema.StringAttribute{
 				Optional: true,
 				Description: "RSC cloud account ID. This is the ID of the `rubrik_azure_subscription` resource for " +
 					"which the Exocompute service runs. Changing this forces a new resource to be created. " +
@@ -267,10 +268,10 @@ func (r *azureExocomputeResource) Schema(ctx context.Context, _ resource.SchemaR
 					stringplanmodifier.RequiresReplace(),
 				},
 				Validators: []validator.String{
-					isUUID(),
+					shared.IsUUID(),
 				},
 			},
-			keyTriggerHealthCheck: schema.BoolAttribute{
+			shared.KeyTriggerHealthCheck: schema.BoolAttribute{
 				Optional: true,
 				Description: "Trigger a health check of the Exocompute configuration when it's created, or when the " +
 					"field is changed to `true`, and wait for the result. A health check which fails or doesn't " +
@@ -278,16 +279,16 @@ func (r *azureExocomputeResource) Schema(ctx context.Context, _ resource.SchemaR
 			},
 		},
 		Blocks: map[string]schema.Block{
-			keyOptionalConfig: schema.ListNestedBlock{
+			shared.KeyOptionalConfig: schema.ListNestedBlock{
 				Validators: []validator.List{
 					listvalidator.SizeAtMost(1),
 				},
 				PlanModifiers: []planmodifier.List{
-					requiresReplaceOnAddOrRemove(),
+					shared.RequiresReplaceOnAddOrRemove(),
 				},
 				NestedObject: schema.NestedBlockObject{
 					Attributes: map[string]schema.Attribute{
-						keyAllowlistAdditionalIPs: schema.SetAttribute{
+						shared.KeyAllowlistAdditionalIPs: schema.SetAttribute{
 							ElementType: types.StringType,
 							Optional:    true,
 							Description: "Allowlist additional IP addresses for the API server on the Kubernetes " +
@@ -299,10 +300,10 @@ func (r *azureExocomputeResource) Schema(ctx context.Context, _ resource.SchemaR
 							Validators: []validator.Set{
 								setvalidator.SizeAtLeast(1),
 								setvalidator.ValueStringsAre(isIPAddress()),
-								setvalidator.AlsoRequires(path.MatchRelative().AtParent().AtName(keyAllowlistRubrikIPs)),
+								setvalidator.AlsoRequires(path.MatchRelative().AtParent().AtName(shared.KeyAllowlistRubrikIPs)),
 							},
 						},
-						keyAllowlistRubrikIPs: schema.BoolAttribute{
+						shared.KeyAllowlistRubrikIPs: schema.BoolAttribute{
 							Optional: true,
 							Computed: true,
 							Default:  booldefault.StaticBool(false),
@@ -312,7 +313,7 @@ func (r *azureExocomputeResource) Schema(ctx context.Context, _ resource.SchemaR
 								boolplanmodifier.RequiresReplace(),
 							},
 						},
-						keyClusterAccess: schema.StringAttribute{
+						shared.KeyClusterAccess: schema.StringAttribute{
 							Optional: true,
 							Computed: true,
 							Default:  stringdefault.StaticString(string(gqlexocompute.AzureClusterAccessPrivate)),
@@ -329,7 +330,7 @@ func (r *azureExocomputeResource) Schema(ctx context.Context, _ resource.SchemaR
 								),
 							},
 						},
-						keyClusterTier: schema.StringAttribute{
+						shared.KeyClusterTier: schema.StringAttribute{
 							Optional: true,
 							Computed: true,
 							Default:  stringdefault.StaticString(string(gqlexocompute.AzureClusterTierFree)),
@@ -346,7 +347,7 @@ func (r *azureExocomputeResource) Schema(ctx context.Context, _ resource.SchemaR
 								),
 							},
 						},
-						keyDiskEncryptionAtHost: schema.BoolAttribute{
+						shared.KeyDiskEncryptionAtHost: schema.BoolAttribute{
 							Optional: true,
 							Computed: true,
 							Default:  booldefault.StaticBool(false),
@@ -359,7 +360,7 @@ func (r *azureExocomputeResource) Schema(ctx context.Context, _ resource.SchemaR
 						// The fields added after v1.11.2 are computed, so a value configured
 						// in RSC, e.g. using the RSC UI, does not replace the resource when
 						// the field is not set.
-						keyDiskEncryptionSetID: schema.StringAttribute{
+						shared.KeyDiskEncryptionSetID: schema.StringAttribute{
 							Optional: true,
 							Computed: true,
 							Description: "Azure resource ID of the disk encryption set used to encrypt the disks of " +
@@ -376,13 +377,13 @@ func (r *azureExocomputeResource) Schema(ctx context.Context, _ resource.SchemaR
 								stringplanmodifier.RequiresReplaceIfConfigured(),
 							},
 							Validators: []validator.String{
-								isNotWhiteSpace(),
+								shared.IsNotWhiteSpace(),
 							},
 						},
 						// RSC can change the prefix in place, but only with a mutation which
 						// replaces all Exocompute configurations of the cloud account, which
 						// races with changes to the other configurations in the same apply.
-						keyHealthCheckVMNamePrefix: schema.StringAttribute{
+						shared.KeyHealthCheckVMNamePrefix: schema.StringAttribute{
 							Optional: true,
 							Computed: true,
 							Description: "Name prefix of the virtual machine RSC launches for the Exocompute health " +
@@ -402,7 +403,7 @@ func (r *azureExocomputeResource) Schema(ctx context.Context, _ resource.SchemaR
 										"letter or a digit"),
 							},
 						},
-						keyMaxNodeCount: schema.StringAttribute{
+						shared.KeyMaxNodeCount: schema.StringAttribute{
 							Optional: true,
 							Computed: true,
 							Default:  stringdefault.StaticString(string(gqlexocompute.AzureClusterNodeCountMedium)),
@@ -424,7 +425,7 @@ func (r *azureExocomputeResource) Schema(ctx context.Context, _ resource.SchemaR
 								),
 							},
 						},
-						keyPostgresPrivateDNSZoneID: schema.StringAttribute{
+						shared.KeyPostgresPrivateDNSZoneID: schema.StringAttribute{
 							Optional: true,
 							Computed: true,
 							Description: "Azure resource ID of the private DNS zone used to resolve the FQDNs of " +
@@ -439,11 +440,11 @@ func (r *azureExocomputeResource) Schema(ctx context.Context, _ resource.SchemaR
 								stringplanmodifier.RequiresReplaceIfConfigured(),
 							},
 							Validators: []validator.String{
-								isNotWhiteSpace(),
-								stringvalidator.AlsoRequires(path.MatchRelative().AtParent().AtName(keyPostgresSubnetID)),
+								shared.IsNotWhiteSpace(),
+								stringvalidator.AlsoRequires(path.MatchRelative().AtParent().AtName(shared.KeyPostgresSubnetID)),
 							},
 						},
-						keyPostgresSubnetID: schema.StringAttribute{
+						shared.KeyPostgresSubnetID: schema.StringAttribute{
 							Optional: true,
 							Computed: true,
 							Description: "Azure resource ID of the subnet used for VNet integration of RSC managed " +
@@ -459,11 +460,11 @@ func (r *azureExocomputeResource) Schema(ctx context.Context, _ resource.SchemaR
 								stringplanmodifier.RequiresReplaceIfConfigured(),
 							},
 							Validators: []validator.String{
-								isNotWhiteSpace(),
-								stringvalidator.AlsoRequires(path.MatchRelative().AtParent().AtName(keyPostgresPrivateDNSZoneID)),
+								shared.IsNotWhiteSpace(),
+								stringvalidator.AlsoRequires(path.MatchRelative().AtParent().AtName(shared.KeyPostgresPrivateDNSZoneID)),
 							},
 						},
-						keyPrivateExocomputeDNSZoneID: schema.StringAttribute{
+						shared.KeyPrivateExocomputeDNSZoneID: schema.StringAttribute{
 							Optional: true,
 							Description: "Azure resource ID of the private DNS zone which will resolve the API " +
 								"server URL for a private cluster. If empty, Azure will automatically create a " +
@@ -473,10 +474,10 @@ func (r *azureExocomputeResource) Schema(ctx context.Context, _ resource.SchemaR
 								stringplanmodifier.RequiresReplace(),
 							},
 							Validators: []validator.String{
-								isNotWhiteSpace(),
+								shared.IsNotWhiteSpace(),
 							},
 						},
-						keyResourceGroupPrefix: schema.StringAttribute{
+						shared.KeyResourceGroupPrefix: schema.StringAttribute{
 							Optional: true,
 							Description: "Prefix of resource groups associated with the cluster, such as cluster " +
 								"nodes. Changing this forces a new resource to be created.",
@@ -484,10 +485,10 @@ func (r *azureExocomputeResource) Schema(ctx context.Context, _ resource.SchemaR
 								stringplanmodifier.RequiresReplace(),
 							},
 							Validators: []validator.String{
-								isNotWhiteSpace(),
+								shared.IsNotWhiteSpace(),
 							},
 						},
-						keySnapshotPrivateAccessDNSZoneID: schema.StringAttribute{
+						shared.KeySnapshotPrivateAccessDNSZoneID: schema.StringAttribute{
 							Optional: true,
 							Description: "Azure resource ID of the private DNS zone linked to the exocompute VNet, " +
 								"which will resolve private endpoints linked to snapshots. If empty, a new private " +
@@ -497,10 +498,10 @@ func (r *azureExocomputeResource) Schema(ctx context.Context, _ resource.SchemaR
 								stringplanmodifier.RequiresReplace(),
 							},
 							Validators: []validator.String{
-								isNotWhiteSpace(),
+								shared.IsNotWhiteSpace(),
 							},
 						},
-						keySQLPrivateDNSZoneID: schema.StringAttribute{
+						shared.KeySQLPrivateDNSZoneID: schema.StringAttribute{
 							Optional: true,
 							Computed: true,
 							Description: "Azure resource ID of the private DNS zone used to resolve the private " +
@@ -516,10 +517,10 @@ func (r *azureExocomputeResource) Schema(ctx context.Context, _ resource.SchemaR
 								stringplanmodifier.RequiresReplaceIfConfigured(),
 							},
 							Validators: []validator.String{
-								isNotWhiteSpace(),
+								shared.IsNotWhiteSpace(),
 							},
 						},
-						keyUserDefinedRouting: schema.BoolAttribute{
+						shared.KeyUserDefinedRouting: schema.BoolAttribute{
 							Optional: true,
 							Computed: true,
 							Default:  booldefault.StaticBool(false),
@@ -533,14 +534,14 @@ func (r *azureExocomputeResource) Schema(ctx context.Context, _ resource.SchemaR
 					},
 				},
 			},
-			keyTimeouts: timeouts.Block(ctx, timeouts.Opts{
+			shared.KeyTimeouts: timeouts.Block(ctx, timeouts.Opts{
 				Create: true,
 				Update: true,
 			}),
 		},
 	}
 
-	if r.prefix == keyPolaris {
+	if r.prefix == shared.KeyPolaris {
 		res.Schema.DeprecationMessage = "use `rubrik_azure_exocompute` instead."
 	}
 }
@@ -550,7 +551,7 @@ func (r *azureExocomputeResource) IdentitySchema(ctx context.Context, _ resource
 
 	res.IdentitySchema = identityschema.Schema{
 		Attributes: map[string]identityschema.Attribute{
-			keyID: identityschema.StringAttribute{
+			shared.KeyID: identityschema.StringAttribute{
 				RequiredForImport: true,
 				Description:       "Exocompute configuration ID (UUID), prefixed with `app-` for an application configuration.",
 			},
@@ -563,16 +564,16 @@ func (r *azureExocomputeResource) ConfigValidators(ctx context.Context) []resour
 
 	return []resource.ConfigValidator{
 		resourcevalidator.ExactlyOneOf(
-			path.MatchRoot(keyCloudAccountID),
-			path.MatchRoot(keySubscriptionID),
+			path.MatchRoot(shared.KeyCloudAccountID),
+			path.MatchRoot(shared.KeySubscriptionID),
 		),
 		resourcevalidator.ExactlyOneOf(
-			path.MatchRoot(keyHostCloudAccountID),
-			path.MatchRoot(keyRegion),
+			path.MatchRoot(shared.KeyHostCloudAccountID),
+			path.MatchRoot(shared.KeyRegion),
 		),
 		resourcevalidator.Conflicting(
-			path.MatchRoot(keyHostCloudAccountID),
-			path.MatchRoot(keyTriggerHealthCheck),
+			path.MatchRoot(shared.KeyHostCloudAccountID),
+			path.MatchRoot(shared.KeyTriggerHealthCheck),
 		),
 	}
 }
@@ -584,11 +585,11 @@ func (r *azureExocomputeResource) ValidateConfig(ctx context.Context, req resour
 	// allowlist_additional_ips set can be unknown in config.
 	var hostCloudAccountID, podOverlayNetworkCIDR, region, subnet types.String
 	var optionalConfig types.List
-	res.Diagnostics.Append(req.Config.GetAttribute(ctx, path.Root(keyHostCloudAccountID), &hostCloudAccountID)...)
-	res.Diagnostics.Append(req.Config.GetAttribute(ctx, path.Root(keyPodOverlayNetworkCIDR), &podOverlayNetworkCIDR)...)
-	res.Diagnostics.Append(req.Config.GetAttribute(ctx, path.Root(keyRegion), &region)...)
-	res.Diagnostics.Append(req.Config.GetAttribute(ctx, path.Root(keySubnet), &subnet)...)
-	res.Diagnostics.Append(req.Config.GetAttribute(ctx, path.Root(keyOptionalConfig), &optionalConfig)...)
+	res.Diagnostics.Append(req.Config.GetAttribute(ctx, path.Root(shared.KeyHostCloudAccountID), &hostCloudAccountID)...)
+	res.Diagnostics.Append(req.Config.GetAttribute(ctx, path.Root(shared.KeyPodOverlayNetworkCIDR), &podOverlayNetworkCIDR)...)
+	res.Diagnostics.Append(req.Config.GetAttribute(ctx, path.Root(shared.KeyRegion), &region)...)
+	res.Diagnostics.Append(req.Config.GetAttribute(ctx, path.Root(shared.KeySubnet), &subnet)...)
+	res.Diagnostics.Append(req.Config.GetAttribute(ctx, path.Root(shared.KeyOptionalConfig), &optionalConfig)...)
 	if res.Diagnostics.HasError() {
 		return
 	}
@@ -597,7 +598,7 @@ func (r *azureExocomputeResource) ValidateConfig(ctx context.Context, req resour
 	// conflict can't use a path based validator.
 	if !hostCloudAccountID.IsNull() && !optionalConfig.IsNull() &&
 		(optionalConfig.IsUnknown() || len(optionalConfig.Elements()) > 0) {
-		res.Diagnostics.AddAttributeError(path.Root(keyOptionalConfig), "Invalid Attribute Combination",
+		res.Diagnostics.AddAttributeError(path.Root(shared.KeyOptionalConfig), "Invalid Attribute Combination",
 			"The optional_config block can't be used together with host_cloud_account_id.")
 	}
 
@@ -606,7 +607,7 @@ func (r *azureExocomputeResource) ValidateConfig(ctx context.Context, req resour
 	// supports.
 	if hostCloudAccountID.IsNull() && !region.IsNull() && !region.IsUnknown() && subnet.IsNull() &&
 		podOverlayNetworkCIDR.IsNull() {
-		res.Diagnostics.AddAttributeWarning(path.Root(keyRegion), "Customer managed Exocompute is deprecated",
+		res.Diagnostics.AddAttributeWarning(path.Root(shared.KeyRegion), "Customer managed Exocompute is deprecated",
 			"Customer managed Exocompute is no longer supported by RSC. Set the subnet field to create an RSC "+
 				"managed Exocompute configuration.")
 	}
@@ -618,13 +619,13 @@ func (r *azureExocomputeResource) Configure(ctx context.Context, req resource.Co
 	if req.ProviderData == nil {
 		return
 	}
-	r.client = req.ProviderData.(*client)
+	r.client = req.ProviderData.(*shared.Client)
 }
 
 func (r *azureExocomputeResource) Create(ctx context.Context, req resource.CreateRequest, res *resource.CreateResponse) {
 	tflog.Trace(ctx, "azureExocomputeResource.Create")
 
-	polarisClient, err := r.client.polaris()
+	polarisClient, err := r.client.Polaris()
 	if err != nil {
 		res.Diagnostics.AddError("RSC client error", err.Error())
 		return
@@ -657,7 +658,7 @@ func (r *azureExocomputeResource) Create(ctx context.Context, req resource.Creat
 	if !plan.HostCloudAccountID.IsNull() {
 		hostCloudAccountID, err := uuid.Parse(plan.HostCloudAccountID.ValueString())
 		if err != nil {
-			res.Diagnostics.AddAttributeError(path.Root(keyHostCloudAccountID), "Invalid host cloud account ID",
+			res.Diagnostics.AddAttributeError(path.Root(shared.KeyHostCloudAccountID), "Invalid host cloud account ID",
 				err.Error())
 			return
 		}
@@ -668,7 +669,7 @@ func (r *azureExocomputeResource) Create(ctx context.Context, req resource.Creat
 			return
 		}
 
-		plan.ID = types.StringValue(appCloudAccountPrefix + accountID.String())
+		plan.ID = types.StringValue(shared.AppCloudAccountPrefix + accountID.String())
 	} else {
 		var exoConfig exocompute.AzureConfigurationFunc
 		region := gqlazure.RegionFromName(plan.Region.ValueString())
@@ -760,7 +761,7 @@ func (r *azureExocomputeResource) Create(ctx context.Context, req resource.Creat
 	}
 
 	if plan.TriggerHealthCheck.ValueBool() {
-		res.Diagnostics.Append(exocomputeRunHealthCheck(ctx, polarisClient, core.CloudVendorAzure, plan.ID.ValueString(),
+		res.Diagnostics.Append(shared.ExocomputeRunHealthCheck(ctx, polarisClient, core.CloudVendorAzure, plan.ID.ValueString(),
 			plan.Subnet.ValueString() == "")...)
 	}
 }
@@ -768,7 +769,7 @@ func (r *azureExocomputeResource) Create(ctx context.Context, req resource.Creat
 func (r *azureExocomputeResource) Read(ctx context.Context, req resource.ReadRequest, res *resource.ReadResponse) {
 	tflog.Trace(ctx, "azureExocomputeResource.Read")
 
-	polarisClient, err := r.client.polaris()
+	polarisClient, err := r.client.Polaris()
 	if err != nil {
 		res.Diagnostics.AddError("RSC client error", err.Error())
 		return
@@ -781,8 +782,8 @@ func (r *azureExocomputeResource) Read(ctx context.Context, req resource.ReadReq
 	}
 
 	id := state.ID.ValueString()
-	if strings.HasPrefix(id, appCloudAccountPrefix) {
-		appID, err := uuid.Parse(strings.TrimPrefix(id, appCloudAccountPrefix))
+	if strings.HasPrefix(id, shared.AppCloudAccountPrefix) {
+		appID, err := uuid.Parse(strings.TrimPrefix(id, shared.AppCloudAccountPrefix))
 		if err != nil {
 			res.Diagnostics.AddError("Invalid Exocompute configuration ID", err.Error())
 			return
@@ -903,7 +904,7 @@ func (r *azureExocomputeResource) Read(ctx context.Context, req resource.ReadReq
 func (r *azureExocomputeResource) Update(ctx context.Context, req resource.UpdateRequest, res *resource.UpdateResponse) {
 	tflog.Trace(ctx, "azureExocomputeResource.Update")
 
-	polarisClient, err := r.client.polaris()
+	polarisClient, err := r.client.Polaris()
 	if err != nil {
 		res.Diagnostics.AddError("RSC client error", err.Error())
 		return
@@ -942,7 +943,7 @@ func (r *azureExocomputeResource) Update(ctx context.Context, req resource.Updat
 	defer cancel()
 
 	if plan.TriggerHealthCheck.ValueBool() && !state.TriggerHealthCheck.ValueBool() {
-		res.Diagnostics.Append(exocomputeRunHealthCheck(ctx, polarisClient, core.CloudVendorAzure, plan.ID.ValueString(),
+		res.Diagnostics.Append(shared.ExocomputeRunHealthCheck(ctx, polarisClient, core.CloudVendorAzure, plan.ID.ValueString(),
 			plan.Subnet.ValueString() == "")...)
 	}
 }
@@ -950,7 +951,7 @@ func (r *azureExocomputeResource) Update(ctx context.Context, req resource.Updat
 func (r *azureExocomputeResource) Delete(ctx context.Context, req resource.DeleteRequest, res *resource.DeleteResponse) {
 	tflog.Trace(ctx, "azureExocomputeResource.Delete")
 
-	polarisClient, err := r.client.polaris()
+	polarisClient, err := r.client.Polaris()
 	if err != nil {
 		res.Diagnostics.AddError("RSC client error", err.Error())
 		return
@@ -963,8 +964,8 @@ func (r *azureExocomputeResource) Delete(ctx context.Context, req resource.Delet
 	}
 
 	id := state.ID.ValueString()
-	if strings.HasPrefix(id, appCloudAccountPrefix) {
-		appID, err := uuid.Parse(strings.TrimPrefix(id, appCloudAccountPrefix))
+	if strings.HasPrefix(id, shared.AppCloudAccountPrefix) {
+		appID, err := uuid.Parse(strings.TrimPrefix(id, shared.AppCloudAccountPrefix))
 		if err != nil {
 			res.Diagnostics.AddError("Invalid Exocompute configuration ID", err.Error())
 			return
@@ -992,5 +993,5 @@ func (r *azureExocomputeResource) Delete(ctx context.Context, req resource.Delet
 func (r *azureExocomputeResource) ImportState(ctx context.Context, req resource.ImportStateRequest, res *resource.ImportStateResponse) {
 	tflog.Trace(ctx, "azureExocomputeResource.ImportState")
 
-	resource.ImportStatePassthroughWithIdentity(ctx, path.Root(keyID), path.Root(keyID), req, res)
+	resource.ImportStatePassthroughWithIdentity(ctx, path.Root(shared.KeyID), path.Root(shared.KeyID), req, res)
 }

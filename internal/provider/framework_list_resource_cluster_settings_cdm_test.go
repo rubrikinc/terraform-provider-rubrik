@@ -30,6 +30,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-testing/knownvalue"
 	"github.com/hashicorp/terraform-plugin-testing/querycheck"
 	"github.com/hashicorp/terraform-plugin-testing/tfversion"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/shared"
 )
 
 func TestAccCDMClusterSettingsListResource(t *testing.T) {
@@ -38,7 +39,7 @@ func TestAccCDMClusterSettingsListResource(t *testing.T) {
 	expectCluster := func(addr string) []querycheck.QueryResultCheck {
 		return []querycheck.QueryResultCheck{
 			querycheck.ExpectIdentity(addr, map[string]knownvalue.Check{
-				keyClusterID: knownvalue.StringExact(clusterID),
+				shared.KeyClusterID: knownvalue.StringExact(clusterID),
 			}),
 		}
 	}

@@ -31,6 +31,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-log/tflog"
 	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/access"
 	gqlaccess "github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/graphql/access"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/shared"
 )
 
 func (r *userResource) MoveState(ctx context.Context) []resource.StateMover {
@@ -49,20 +50,20 @@ func (r *userResource) moveStateV0() resource.StateMover {
 	return resource.StateMover{
 		SourceSchema: &schema.Schema{
 			Attributes: map[string]schema.Attribute{
-				keyID: schema.StringAttribute{
+				shared.KeyID: schema.StringAttribute{
 					Computed: true,
 				},
-				keyEmail: schema.StringAttribute{
+				shared.KeyEmail: schema.StringAttribute{
 					Required: true,
 				},
-				keyIsAccountOwner: schema.BoolAttribute{
+				shared.KeyIsAccountOwner: schema.BoolAttribute{
 					Computed: true,
 				},
-				keyRoleIDs: schema.SetAttribute{
+				shared.KeyRoleIDs: schema.SetAttribute{
 					ElementType: types.StringType,
 					Required:    true,
 				},
-				keyStatus: schema.StringAttribute{
+				shared.KeyStatus: schema.StringAttribute{
 					Computed: true,
 				},
 			},
@@ -74,7 +75,7 @@ func (r *userResource) moveStateV0() resource.StateMover {
 				!strings.HasSuffix(req.SourceProviderAddress, "rubrikinc/rubrik") {
 				return
 			}
-			if req.SourceTypeName != keyPolaris+"_"+keyUser {
+			if req.SourceTypeName != shared.KeyPolaris+"_"+shared.KeyUser {
 				return
 			}
 			if req.SourceSchemaVersion != 0 {
@@ -94,7 +95,7 @@ func (r *userResource) moveStateV0() resource.StateMover {
 				return
 			}
 
-			polarisClient, err := r.client.polaris()
+			polarisClient, err := r.client.Polaris()
 			if err != nil {
 				res.Diagnostics.AddError("RSC client error", err.Error())
 				return
@@ -124,23 +125,23 @@ func (r *userResource) moveStateV1() resource.StateMover {
 	return resource.StateMover{
 		SourceSchema: &schema.Schema{
 			Attributes: map[string]schema.Attribute{
-				keyID: schema.StringAttribute{
+				shared.KeyID: schema.StringAttribute{
 					Computed: true,
 				},
-				keyDomain: schema.StringAttribute{
+				shared.KeyDomain: schema.StringAttribute{
 					Computed: true,
 				},
-				keyEmail: schema.StringAttribute{
+				shared.KeyEmail: schema.StringAttribute{
 					Required: true,
 				},
-				keyIsAccountOwner: schema.BoolAttribute{
+				shared.KeyIsAccountOwner: schema.BoolAttribute{
 					Computed: true,
 				},
-				keyRoleIDs: schema.SetAttribute{
+				shared.KeyRoleIDs: schema.SetAttribute{
 					ElementType: types.StringType,
 					Required:    true,
 				},
-				keyStatus: schema.StringAttribute{
+				shared.KeyStatus: schema.StringAttribute{
 					Computed: true,
 				},
 			},
@@ -152,7 +153,7 @@ func (r *userResource) moveStateV1() resource.StateMover {
 				!strings.HasSuffix(req.SourceProviderAddress, "rubrikinc/rubrik") {
 				return
 			}
-			if req.SourceTypeName != keyPolaris+"_"+keyUser {
+			if req.SourceTypeName != shared.KeyPolaris+"_"+shared.KeyUser {
 				return
 			}
 			if req.SourceSchemaVersion != 1 {

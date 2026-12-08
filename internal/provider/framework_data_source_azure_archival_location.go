@@ -36,6 +36,7 @@ import (
 	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/archival"
 	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/graphql"
 	gqlarchival "github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/graphql/archival"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/shared"
 )
 
 const dataSourceAzureArchivalLocationDescription = `
@@ -55,7 +56,7 @@ the ID or the name.
 var _ datasource.DataSource = &azureArchivalLocationDataSource{}
 
 type azureArchivalLocationDataSource struct {
-	client *client
+	client *shared.Client
 	prefix string
 }
 
@@ -78,56 +79,56 @@ type azureArchivalLocationModel struct {
 }
 
 func newAzureArchivalLocationDataSource() datasource.DataSource {
-	return &azureArchivalLocationDataSource{prefix: keyRubrik}
+	return &azureArchivalLocationDataSource{prefix: shared.KeyRubrik}
 }
 
 func newPolarisAzureArchivalLocationDataSource() datasource.DataSource {
-	return &azureArchivalLocationDataSource{prefix: keyPolaris}
+	return &azureArchivalLocationDataSource{prefix: shared.KeyPolaris}
 }
 
 func (d *azureArchivalLocationDataSource) Metadata(ctx context.Context, req datasource.MetadataRequest, res *datasource.MetadataResponse) {
 	tflog.Trace(ctx, "azureArchivalLocationDataSource.Metadata")
 
-	res.TypeName = d.prefix + "_" + keyAzureArchivalLocation
+	res.TypeName = d.prefix + "_" + shared.KeyAzureArchivalLocation
 }
 
 func (d *azureArchivalLocationDataSource) Schema(ctx context.Context, _ datasource.SchemaRequest, res *datasource.SchemaResponse) {
 	tflog.Trace(ctx, "azureArchivalLocationDataSource.Schema")
 
 	res.Schema = schema.Schema{
-		Description: description(dataSourceAzureArchivalLocationDescription),
+		Description: shared.Description(dataSourceAzureArchivalLocationDescription),
 		Attributes: map[string]schema.Attribute{
-			keyID: schema.StringAttribute{
+			shared.KeyID: schema.StringAttribute{
 				Optional:    true,
 				Computed:    true,
 				Description: "Cloud native archival location ID (UUID).",
 				Validators: []validator.String{
-					stringvalidator.ExactlyOneOf(path.MatchRoot(keyArchivalLocationID), path.MatchRoot(keyName)),
-					isUUID(),
+					stringvalidator.ExactlyOneOf(path.MatchRoot(shared.KeyArchivalLocationID), path.MatchRoot(shared.KeyName)),
+					shared.IsUUID(),
 				},
 			},
-			keyArchivalLocationID: schema.StringAttribute{
+			shared.KeyArchivalLocationID: schema.StringAttribute{
 				Optional:           true,
 				Computed:           true,
 				Description:        "Cloud native archival location ID (UUID). **Deprecated:** use `id` instead.",
 				DeprecationMessage: "Use `id` instead.",
 				Validators: []validator.String{
-					isUUID(),
+					shared.IsUUID(),
 				},
 			},
-			keyCloudAccountID: schema.StringAttribute{
+			shared.KeyCloudAccountID: schema.StringAttribute{
 				Computed:    true,
 				Description: "RSC cloud account ID (UUID).",
 			},
-			keyConnectionStatus: schema.StringAttribute{
+			shared.KeyConnectionStatus: schema.StringAttribute{
 				Computed:    true,
 				Description: "Connection status of the cloud native archival location.",
 			},
-			keyContainerName: schema.StringAttribute{
+			shared.KeyContainerName: schema.StringAttribute{
 				Computed:    true,
 				Description: "Azure storage container name.",
 			},
-			keyCustomerManagedKey: schema.SetNestedAttribute{
+			shared.KeyCustomerManagedKey: schema.SetNestedAttribute{
 				Computed: true,
 				Description: "Customer managed storage encryption. For `SPECIFIC_REGION`, a customer managed key " +
 					"for the specific region will be returned. For `SOURCE_REGION`, a customer managed key for each " +
@@ -135,90 +136,90 @@ func (d *azureArchivalLocationDataSource) Schema(ctx context.Context, _ datasour
 					"managed keys. Empty when the archival location is encrypted with a key vault key.",
 				NestedObject: schema.NestedAttributeObject{
 					Attributes: map[string]schema.Attribute{
-						keyName: schema.StringAttribute{
+						shared.KeyName: schema.StringAttribute{
 							Computed:    true,
 							Description: "Key name.",
 						},
-						keyRegion: schema.StringAttribute{
+						shared.KeyRegion: schema.StringAttribute{
 							Computed:    true,
 							Description: "The region in which the key will be used.",
 						},
-						keyVaultName: schema.StringAttribute{
+						shared.KeyVaultName: schema.StringAttribute{
 							Computed:    true,
 							Description: "Key vault name.",
 						},
 					},
 				},
 			},
-			keyKeyVaultKey: schema.ListNestedAttribute{
+			shared.KeyKeyVaultKey: schema.ListNestedAttribute{
 				Computed: true,
 				Description: "Azure Key Vault key used for client-side encryption of the archived data. Empty " +
 					"when the archival location isn't encrypted with a key from a key manager.",
 				NestedObject: schema.NestedAttributeObject{
 					Attributes: map[string]schema.Attribute{
-						keyKeyManagerID: schema.StringAttribute{
+						shared.KeyKeyManagerID: schema.StringAttribute{
 							Computed:    true,
 							Description: "RSC key manager ID (UUID).",
 						},
-						keyKeyName: schema.StringAttribute{
+						shared.KeyKeyName: schema.StringAttribute{
 							Computed:    true,
 							Description: "Key Vault key name.",
 						},
-						keyKeyVersion: schema.StringAttribute{
+						shared.KeyKeyVersion: schema.StringAttribute{
 							Computed:    true,
 							Description: "Key Vault key version.",
 						},
 					},
 				},
 			},
-			keyLocationTemplate: schema.StringAttribute{
+			shared.KeyLocationTemplate: schema.StringAttribute{
 				Computed: true,
 				Description: "RSC location template. If a storage account region was specified, it will be " +
 					"`SPECIFIC_REGION`, otherwise `SOURCE_REGION`.",
 			},
-			keyName: schema.StringAttribute{
+			shared.KeyName: schema.StringAttribute{
 				Optional:    true,
 				Computed:    true,
 				Description: "Cloud native archival location name.",
 				Validators: []validator.String{
-					isNotWhiteSpace(),
+					shared.IsNotWhiteSpace(),
 				},
 			},
-			keyNetworkAccessType: schema.StringAttribute{
+			shared.KeyNetworkAccessType: schema.StringAttribute{
 				Computed: true,
 				Description: "Azure storage account network access type. Possible values are `PRIVATE`, `PUBLIC` and " +
 					"`SELECTED_NETWORKS`.",
 			},
-			keyRedundancy: schema.StringAttribute{
+			shared.KeyRedundancy: schema.StringAttribute{
 				Computed: true,
 				Description: "Azure storage redundancy. Possible values are `GRS`, `GZRS`, `LRS`, `RA_GRS`, " +
 					"`RA_GZRS` and `ZRS`. Default value is `LRS`.",
 			},
-			keyStorageAccountNamePrefix: schema.StringAttribute{
+			shared.KeyStorageAccountNamePrefix: schema.StringAttribute{
 				Computed: true,
 				Description: "Azure storage account name prefix. For `SOURCE_REGION`, the prefix cannot be " +
 					"longer than 16 characters. For `SPECIFIC_REGION`, the name cannot be longer than 24 " +
 					"characters. The value can only consist of numbers and lower case letters.",
 			},
-			keyStorageAccountRegion: schema.StringAttribute{
+			shared.KeyStorageAccountRegion: schema.StringAttribute{
 				Computed: true,
 				Description: "Azure region to store the snapshots in (`SPECIFIC_REGION`). If not specified, the " +
 					"snapshots will be stored in the same region as the workload (`SOURCE_REGION`).",
 			},
-			keyStorageAccountTags: schema.MapAttribute{
+			shared.KeyStorageAccountTags: schema.MapAttribute{
 				ElementType: types.StringType,
 				Computed:    true,
 				Description: "Azure storage account tags. Each tag will be added to the storage account created by " +
 					"RSC.",
 			},
-			keyStorageTier: schema.StringAttribute{
+			shared.KeyStorageTier: schema.StringAttribute{
 				Computed:    true,
 				Description: "Azure storage tier. Possible values are `ARCHIVE`, `COLD`, `COOL` and `HOT`.",
 			},
 		},
 	}
 
-	if d.prefix == keyPolaris {
+	if d.prefix == shared.KeyPolaris {
 		res.Schema.DeprecationMessage = "use the `rubrik_azure_archival_location` data source instead."
 	}
 }
@@ -229,7 +230,7 @@ func (d *azureArchivalLocationDataSource) Configure(ctx context.Context, req dat
 	if req.ProviderData == nil {
 		return
 	}
-	d.client = req.ProviderData.(*client)
+	d.client = req.ProviderData.(*shared.Client)
 }
 
 func (d *azureArchivalLocationDataSource) Read(ctx context.Context, req datasource.ReadRequest, res *datasource.ReadResponse) {
@@ -241,7 +242,7 @@ func (d *azureArchivalLocationDataSource) Read(ctx context.Context, req datasour
 		return
 	}
 
-	polarisClient, err := d.client.polaris()
+	polarisClient, err := d.client.Polaris()
 	if err != nil {
 		res.Diagnostics.AddError("RSC client error", err.Error())
 		return

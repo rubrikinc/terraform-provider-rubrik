@@ -26,70 +26,9 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/types"
-	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/aws"
 	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/graphql/core"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/shared"
 )
-
-func awsFeatureAttrTypes() map[string]attr.Type {
-	return map[string]attr.Type{
-		keyName:             types.StringType,
-		keyPermissionGroups: types.SetType{ElemType: types.StringType},
-	}
-}
-
-func awsFromFeatures(ctx context.Context, features []aws.Feature) (types.Set, diag.Diagnostics) {
-	featureValues := make([]attr.Value, 0, len(features))
-	for _, feature := range features {
-		groupValues := make([]attr.Value, 0, len(feature.PermissionGroups))
-		for _, group := range feature.PermissionGroups {
-			groupValues = append(groupValues, types.StringValue(string(group)))
-		}
-
-		groupSet, d := types.SetValue(types.StringType, groupValues)
-		if d.HasError() {
-			return types.SetNull(types.ObjectType{AttrTypes: awsFeatureAttrTypes()}), d
-		}
-
-		object, d := types.ObjectValue(awsFeatureAttrTypes(), map[string]attr.Value{
-			keyName:             types.StringValue(feature.Name),
-			keyPermissionGroups: groupSet,
-		})
-		if d.HasError() {
-			return types.SetNull(types.ObjectType{AttrTypes: awsFeatureAttrTypes()}), d
-		}
-		featureValues = append(featureValues, object)
-	}
-
-	return types.SetValue(types.ObjectType{AttrTypes: awsFeatureAttrTypes()}, featureValues)
-}
-
-func awsToFeatures(ctx context.Context, featureSet types.Set) ([]core.Feature, diag.Diagnostics) {
-	var featureModels []struct {
-		Name             types.String `tfsdk:"name"`
-		PermissionGroups types.Set    `tfsdk:"permission_groups"`
-	}
-	diags := featureSet.ElementsAs(ctx, &featureModels, false)
-	if diags.HasError() {
-		return nil, diags
-	}
-
-	features := make([]core.Feature, 0, len(featureModels))
-	for _, model := range featureModels {
-		var groups []string
-		diags.Append(model.PermissionGroups.ElementsAs(ctx, &groups, false)...)
-		if diags.HasError() {
-			return nil, diags
-		}
-
-		feature := core.Feature{Name: model.Name.ValueString()}
-		for _, g := range groups {
-			feature = feature.WithPermissionGroups(core.PermissionGroup(g))
-		}
-		features = append(features, feature)
-	}
-
-	return features, diags
-}
 
 type featureModel struct {
 	Name             types.String `tfsdk:"name"`
@@ -98,8 +37,8 @@ type featureModel struct {
 
 func featureAttrTypes() map[string]attr.Type {
 	return map[string]attr.Type{
-		keyName:             types.StringType,
-		keyPermissionGroups: types.SetType{ElemType: types.StringType},
+		shared.KeyName:             types.StringType,
+		shared.KeyPermissionGroups: types.SetType{ElemType: types.StringType},
 	}
 }
 
@@ -118,8 +57,8 @@ func fromFeatures(features []core.Feature) (types.Set, diag.Diagnostics) {
 		}
 
 		object, diags := types.ObjectValue(featureAttrTypes(), map[string]attr.Value{
-			keyName:             types.StringValue(feature.Name),
-			keyPermissionGroups: groupSet,
+			shared.KeyName:             types.StringValue(feature.Name),
+			shared.KeyPermissionGroups: groupSet,
 		})
 		if diags.HasError() {
 			return nullSet, diags
@@ -211,9 +150,9 @@ type featureWithPermissionsModel struct {
 
 func featureWithPermissionsAttrTypes() map[string]attr.Type {
 	return map[string]attr.Type{
-		keyName:             types.StringType,
-		keyPermissionGroups: types.SetType{ElemType: types.StringType},
-		keyPermissions:      types.StringType,
+		shared.KeyName:             types.StringType,
+		shared.KeyPermissionGroups: types.SetType{ElemType: types.StringType},
+		shared.KeyPermissions:      types.StringType,
 	}
 }
 
@@ -236,9 +175,9 @@ func fromFeaturesWithPermissions(features []featureWithPermissions) (types.Set, 
 			permissions = types.StringValue(feature.permissions)
 		}
 		object, d := types.ObjectValue(featureWithPermissionsAttrTypes(), map[string]attr.Value{
-			keyName:             types.StringValue(feature.Name),
-			keyPermissionGroups: groupSet,
-			keyPermissions:      permissions,
+			shared.KeyName:             types.StringValue(feature.Name),
+			shared.KeyPermissionGroups: groupSet,
+			shared.KeyPermissions:      permissions,
 		})
 		if d.HasError() {
 			return nullSet, d

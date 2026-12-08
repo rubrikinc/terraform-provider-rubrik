@@ -31,6 +31,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-log/tflog"
 	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/cluster"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/shared"
 )
 
 const resourceSelfServeRollingUpgradeDescription = `
@@ -54,7 +55,7 @@ var (
 )
 
 type selfServeRollingUpgradeResource struct {
-	client *client
+	client *shared.Client
 }
 
 type selfServeRollingUpgradeModel struct {
@@ -69,23 +70,23 @@ func newSelfServeRollingUpgradeResource() resource.Resource {
 func (r *selfServeRollingUpgradeResource) Metadata(ctx context.Context, req resource.MetadataRequest, res *resource.MetadataResponse) {
 	tflog.Trace(ctx, "selfServeRollingUpgradeResource.Metadata")
 
-	res.TypeName = keyRubrik + "_" + keySelfServeRollingUpgrade
+	res.TypeName = shared.KeyRubrik + "_" + shared.KeySelfServeRollingUpgrade
 }
 
 func (r *selfServeRollingUpgradeResource) Schema(ctx context.Context, _ resource.SchemaRequest, res *resource.SchemaResponse) {
 	tflog.Trace(ctx, "selfServeRollingUpgradeResource.Schema")
 
 	res.Schema = schema.Schema{
-		Description: description(resourceSelfServeRollingUpgradeDescription),
+		Description: shared.Description(resourceSelfServeRollingUpgradeDescription),
 		Attributes: map[string]schema.Attribute{
-			keyID: schema.StringAttribute{
+			shared.KeyID: schema.StringAttribute{
 				Computed:    true,
 				Description: "Singleton ID. Always `self_serve_rolling_upgrade`.",
 				PlanModifiers: []planmodifier.String{
 					stringplanmodifier.UseStateForUnknown(),
 				},
 			},
-			keyEnabled: schema.BoolAttribute{
+			shared.KeyEnabled: schema.BoolAttribute{
 				Required:    true,
 				Description: "Whether self-serve rolling upgrade is enabled for the account.",
 			},
@@ -99,7 +100,7 @@ func (r *selfServeRollingUpgradeResource) Configure(ctx context.Context, req res
 	if req.ProviderData == nil {
 		return
 	}
-	r.client = req.ProviderData.(*client)
+	r.client = req.ProviderData.(*shared.Client)
 }
 
 func (r *selfServeRollingUpgradeResource) Create(ctx context.Context, req resource.CreateRequest, res *resource.CreateResponse) {
@@ -111,7 +112,7 @@ func (r *selfServeRollingUpgradeResource) Create(ctx context.Context, req resour
 		return
 	}
 
-	polarisClient, err := r.client.polaris()
+	polarisClient, err := r.client.Polaris()
 	if err != nil {
 		res.Diagnostics.AddError("RSC client error", err.Error())
 		return
@@ -132,7 +133,7 @@ func (r *selfServeRollingUpgradeResource) Create(ctx context.Context, req resour
 func (r *selfServeRollingUpgradeResource) Read(ctx context.Context, req resource.ReadRequest, res *resource.ReadResponse) {
 	tflog.Trace(ctx, "selfServeRollingUpgradeResource.Read")
 
-	polarisClient, err := r.client.polaris()
+	polarisClient, err := r.client.Polaris()
 	if err != nil {
 		res.Diagnostics.AddError("RSC client error", err.Error())
 		return
@@ -160,7 +161,7 @@ func (r *selfServeRollingUpgradeResource) Update(ctx context.Context, req resour
 		return
 	}
 
-	polarisClient, err := r.client.polaris()
+	polarisClient, err := r.client.Polaris()
 	if err != nil {
 		res.Diagnostics.AddError("RSC client error", err.Error())
 		return
@@ -187,5 +188,5 @@ func (r *selfServeRollingUpgradeResource) ImportState(ctx context.Context, req r
 
 	// Singleton resource: the import ID is ignored and replaced with the
 	// constant ID. Read populates enabled.
-	res.Diagnostics.Append(res.State.SetAttribute(ctx, path.Root(keyID), selfServeRollingUpgradeID)...)
+	res.Diagnostics.Append(res.State.SetAttribute(ctx, path.Root(shared.KeyID), selfServeRollingUpgradeID)...)
 }

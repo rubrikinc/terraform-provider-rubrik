@@ -29,6 +29,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-log/tflog"
 	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/cluster"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/shared"
 )
 
 const dataSourceClusterSettingsDescription = `
@@ -39,7 +40,7 @@ single Rubrik cluster registered with RSC.
 var _ datasource.DataSource = &clusterSettingsDataSource{}
 
 type clusterSettingsDataSource struct {
-	client *client
+	client *shared.Client
 }
 
 func newClusterSettingsDataSource() datasource.DataSource {
@@ -49,67 +50,67 @@ func newClusterSettingsDataSource() datasource.DataSource {
 func (d *clusterSettingsDataSource) Metadata(ctx context.Context, req datasource.MetadataRequest, res *datasource.MetadataResponse) {
 	tflog.Trace(ctx, "clusterSettingsDataSource.Metadata")
 
-	res.TypeName = keyRubrik + "_" + keyClusterSettings
+	res.TypeName = shared.KeyRubrik + "_" + shared.KeyClusterSettings
 }
 
 func (d *clusterSettingsDataSource) Schema(ctx context.Context, _ datasource.SchemaRequest, res *datasource.SchemaResponse) {
 	tflog.Trace(ctx, "clusterSettingsDataSource.Schema")
 
 	res.Schema = schema.Schema{
-		Description: description(dataSourceClusterSettingsDescription),
+		Description: shared.Description(dataSourceClusterSettingsDescription),
 		Attributes: map[string]schema.Attribute{
-			keyClusterID: schema.StringAttribute{
+			shared.KeyClusterID: schema.StringAttribute{
 				Required:    true,
 				Description: "Cluster UUID to look up.",
 				Validators: []validator.String{
-					isUUID(),
+					shared.IsUUID(),
 				},
 			},
-			keyName: schema.StringAttribute{
+			shared.KeyName: schema.StringAttribute{
 				Computed:    true,
 				Description: "Cluster name.",
 			},
-			keyVersion: schema.StringAttribute{
+			shared.KeyVersion: schema.StringAttribute{
 				Computed:    true,
 				Description: "Currently installed CDM version.",
 			},
-			keyFastUpgradePreferred: schema.BoolAttribute{
+			shared.KeyFastUpgradePreferred: schema.BoolAttribute{
 				Computed:    true,
 				Description: "True if the cluster is configured for FAST upgrades; false for ROLLING.",
 			},
-			keyRollingUpgradeSupported: schema.BoolAttribute{
+			shared.KeyRollingUpgradeSupported: schema.BoolAttribute{
 				Computed:    true,
 				Description: "True if the cluster supports rolling upgrades.",
 			},
-			keyUpgradeStatusV2: schema.SingleNestedAttribute{
+			shared.KeyUpgradeStatusV2: schema.SingleNestedAttribute{
 				Computed:    true,
 				Description: "Authoritative upgrade status of the cluster.",
 				Attributes: map[string]schema.Attribute{
-					keyRSCClusterUpgradeStatus: schema.StringAttribute{
+					shared.KeyRSCClusterUpgradeStatus: schema.StringAttribute{
 						Computed:    true,
 						Description: "RSC cluster upgrade status.",
 					},
-					keyUIStatusAttributes: schema.SingleNestedAttribute{
+					shared.KeyUIStatusAttributes: schema.SingleNestedAttribute{
 						Computed:    true,
 						Description: "Detailed attributes of the current upgrade status.",
 						Attributes: map[string]schema.Attribute{
-							keySourceVersion: schema.StringAttribute{
+							shared.KeySourceVersion: schema.StringAttribute{
 								Computed:    true,
 								Description: "Version being upgraded from.",
 							},
-							keyTargetVersion: schema.StringAttribute{
+							shared.KeyTargetVersion: schema.StringAttribute{
 								Computed:    true,
 								Description: "Version being upgraded to.",
 							},
-							keyProgress: schema.Float64Attribute{
+							shared.KeyProgress: schema.Float64Attribute{
 								Computed:    true,
 								Description: "Upgrade progress percentage.",
 							},
-							keyErrorMsg: schema.StringAttribute{
+							shared.KeyErrorMsg: schema.StringAttribute{
 								Computed:    true,
 								Description: "Error message for the current upgrade status, if any.",
 							},
-							keyUpgradeMode: schema.StringAttribute{
+							shared.KeyUpgradeMode: schema.StringAttribute{
 								Computed:    true,
 								Description: "Upgrade mode (FAST or ROLLING).",
 							},
@@ -117,15 +118,15 @@ func (d *clusterSettingsDataSource) Schema(ctx context.Context, _ datasource.Sch
 					},
 				},
 			},
-			keyLastUpgradeDuration: schema.SingleNestedAttribute{
+			shared.KeyLastUpgradeDuration: schema.SingleNestedAttribute{
 				Computed:    true,
 				Description: "Duration in seconds of the last successful upgrade, by mode.",
 				Attributes: map[string]schema.Attribute{
-					keyFastUpgradeDuration: schema.Int64Attribute{
+					shared.KeyFastUpgradeDuration: schema.Int64Attribute{
 						Computed:    true,
 						Description: "Last successful FAST upgrade duration, in seconds.",
 					},
-					keyRollingUpgradeDuration: schema.Int64Attribute{
+					shared.KeyRollingUpgradeDuration: schema.Int64Attribute{
 						Computed:    true,
 						Description: "Last successful ROLLING upgrade duration, in seconds.",
 					},
@@ -141,7 +142,7 @@ func (d *clusterSettingsDataSource) Configure(ctx context.Context, req datasourc
 	if req.ProviderData == nil {
 		return
 	}
-	d.client = req.ProviderData.(*client)
+	d.client = req.ProviderData.(*shared.Client)
 }
 
 func (d *clusterSettingsDataSource) Read(ctx context.Context, req datasource.ReadRequest, res *datasource.ReadResponse) {
@@ -159,7 +160,7 @@ func (d *clusterSettingsDataSource) Read(ctx context.Context, req datasource.Rea
 		return
 	}
 
-	polarisClient, err := d.client.polaris()
+	polarisClient, err := d.client.Polaris()
 	if err != nil {
 		res.Diagnostics.AddError("RSC client error", err.Error())
 		return

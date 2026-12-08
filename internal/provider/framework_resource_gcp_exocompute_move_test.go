@@ -28,13 +28,14 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-go/tftypes"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/shared"
 )
 
 // TestGCPExocomputeMoveStateV0 moves hand-built v0 source states and checks
 // the resulting target state.
 func TestGCPExocomputeMoveStateV0(t *testing.T) {
 	ctx := t.Context()
-	r := &gcpExocomputeResource{prefix: keyRubrik}
+	r := &gcpExocomputeResource{prefix: shared.KeyRubrik}
 
 	var schemaRes resource.SchemaResponse
 	r.Schema(ctx, resource.SchemaRequest{}, &schemaRes)
@@ -44,7 +45,7 @@ func TestGCPExocomputeMoveStateV0(t *testing.T) {
 
 	mover := r.moveStateV0()
 	sourceType := mover.SourceSchema.Type().TerraformType(ctx).(tftypes.Object)
-	configSetType := sourceType.AttributeTypes[keyRegionalConfig].(tftypes.Set)
+	configSetType := sourceType.AttributeTypes[shared.KeyRegionalConfig].(tftypes.Set)
 	configType := configSetType.ElementType.(tftypes.Object)
 
 	const id = "8d8f7d2a-0f6e-4b0c-8e2f-9b9e4c6f1a2b"
@@ -62,10 +63,10 @@ func TestGCPExocomputeMoveStateV0(t *testing.T) {
 	}
 	sourceState := func(configs ...tftypes.Value) tfsdk.State {
 		return tfsdk.State{Schema: mover.SourceSchema, Raw: tftypes.NewValue(sourceType, map[string]tftypes.Value{
-			keyID:                 str(id),
-			keyCloudAccountID:     str(id),
-			keyTriggerHealthCheck: tftypes.NewValue(tftypes.Bool, nil),
-			keyRegionalConfig:     tftypes.NewValue(configSetType, configs),
+			shared.KeyID:                 str(id),
+			shared.KeyCloudAccountID:     str(id),
+			shared.KeyTriggerHealthCheck: tftypes.NewValue(tftypes.Bool, nil),
+			shared.KeyRegionalConfig:     tftypes.NewValue(configSetType, configs),
 		})}
 	}
 	wantConfig := func(hostProjectID, secondaryRangeName string) attr.Value {
@@ -74,11 +75,11 @@ func TestGCPExocomputeMoveStateV0(t *testing.T) {
 			hostProject = types.StringValue(hostProjectID)
 		}
 		return types.ObjectValueMust(gcpExocomputeRegionalConfigType.AttrTypes, map[string]attr.Value{
-			keyHostProjectID:      hostProject,
-			keyRegion:             types.StringValue("us-east1"),
-			keySecondaryRangeName: types.StringValue(secondaryRangeName),
-			keySubnetName:         types.StringValue("subnet"),
-			keyVPCName:            types.StringValue("vpc"),
+			shared.KeyHostProjectID:      hostProject,
+			shared.KeyRegion:             types.StringValue("us-east1"),
+			shared.KeySecondaryRangeName: types.StringValue(secondaryRangeName),
+			shared.KeySubnetName:         types.StringValue("subnet"),
+			shared.KeyVPCName:            types.StringValue("vpc"),
 		})
 	}
 
@@ -95,11 +96,11 @@ func TestGCPExocomputeMoveStateV0(t *testing.T) {
 		address:  "registry.terraform.io/rubrikinc/polaris",
 		typeName: "polaris_gcp_exocompute",
 		source: sourceState(regionalConfig(map[string]tftypes.Value{
-			keyHostProjectID:      str(""),
-			keyRegion:             str("us-east1"),
-			keySecondaryRangeName: str(gcpDefaultSecondaryRangeName),
-			keySubnetName:         str("subnet"),
-			keyVPCName:            str("vpc"),
+			shared.KeyHostProjectID:      str(""),
+			shared.KeyRegion:             str("us-east1"),
+			shared.KeySecondaryRangeName: str(gcpDefaultSecondaryRangeName),
+			shared.KeySubnetName:         str("subnet"),
+			shared.KeyVPCName:            str("vpc"),
 		})),
 		want: types.SetValueMust(gcpExocomputeRegionalConfigType, []attr.Value{
 			wantConfig("", gcpDefaultSecondaryRangeName),
@@ -111,9 +112,9 @@ func TestGCPExocomputeMoveStateV0(t *testing.T) {
 		address:  "registry.terraform.io/rubrikinc/polaris",
 		typeName: "polaris_gcp_exocompute",
 		source: sourceState(regionalConfig(map[string]tftypes.Value{
-			keyRegion:     str("us-east1"),
-			keySubnetName: str("subnet"),
-			keyVPCName:    str("vpc"),
+			shared.KeyRegion:     str("us-east1"),
+			shared.KeySubnetName: str("subnet"),
+			shared.KeyVPCName:    str("vpc"),
 		})),
 		want: types.SetValueMust(gcpExocomputeRegionalConfigType, []attr.Value{
 			wantConfig("", gcpDefaultSecondaryRangeName),
@@ -124,19 +125,19 @@ func TestGCPExocomputeMoveStateV0(t *testing.T) {
 		address:  "registry.terraform.io/rubrikinc/polaris",
 		typeName: "polaris_gcp_exocompute",
 		source: sourceState(regionalConfig(map[string]tftypes.Value{
-			keyHostProjectID:      str(""),
-			keyRegion:             str(""),
-			keySecondaryRangeName: str(""),
-			keySubnetName:         str(""),
-			keyVPCName:            str(""),
+			shared.KeyHostProjectID:      str(""),
+			shared.KeyRegion:             str(""),
+			shared.KeySecondaryRangeName: str(""),
+			shared.KeySubnetName:         str(""),
+			shared.KeyVPCName:            str(""),
 		})),
 		want: types.SetValueMust(gcpExocomputeRegionalConfigType, []attr.Value{
 			types.ObjectValueMust(gcpExocomputeRegionalConfigType.AttrTypes, map[string]attr.Value{
-				keyHostProjectID:      types.StringNull(),
-				keyRegion:             types.StringNull(),
-				keySecondaryRangeName: types.StringValue(gcpDefaultSecondaryRangeName),
-				keySubnetName:         types.StringNull(),
-				keyVPCName:            types.StringNull(),
+				shared.KeyHostProjectID:      types.StringNull(),
+				shared.KeyRegion:             types.StringNull(),
+				shared.KeySecondaryRangeName: types.StringValue(gcpDefaultSecondaryRangeName),
+				shared.KeySubnetName:         types.StringNull(),
+				shared.KeyVPCName:            types.StringNull(),
 			}),
 		}),
 	}, {
@@ -144,11 +145,11 @@ func TestGCPExocomputeMoveStateV0(t *testing.T) {
 		address:  "registry.terraform.io/rubrikinc/rubrik",
 		typeName: "polaris_gcp_exocompute",
 		source: sourceState(regionalConfig(map[string]tftypes.Value{
-			keyHostProjectID:      str("host-project"),
-			keyRegion:             str("us-east1"),
-			keySecondaryRangeName: str("pods"),
-			keySubnetName:         str("subnet"),
-			keyVPCName:            str("vpc"),
+			shared.KeyHostProjectID:      str("host-project"),
+			shared.KeyRegion:             str("us-east1"),
+			shared.KeySecondaryRangeName: str("pods"),
+			shared.KeySubnetName:         str("subnet"),
+			shared.KeyVPCName:            str("vpc"),
 		})),
 		want: types.SetValueMust(gcpExocomputeRegionalConfigType, []attr.Value{
 			wantConfig("host-project", "pods"),

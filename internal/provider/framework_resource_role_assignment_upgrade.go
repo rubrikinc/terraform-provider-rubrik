@@ -31,6 +31,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-log/tflog"
 	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/access"
 	gqlaccess "github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/graphql/access"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/shared"
 )
 
 type roleAssignmentModelV0 struct {
@@ -57,15 +58,15 @@ func (r *roleAssignmentResource) upgradeStateV0() resource.StateUpgrader {
 	return resource.StateUpgrader{
 		PriorSchema: &schema.Schema{
 			Attributes: map[string]schema.Attribute{
-				keyID: schema.StringAttribute{
+				shared.KeyID: schema.StringAttribute{
 					Computed:    true,
 					Description: "SHA-256 hash of the user email and the role ID.",
 				},
-				keyRoleID: schema.StringAttribute{
+				shared.KeyRoleID: schema.StringAttribute{
 					Required:    true,
 					Description: "Role ID (UUID).",
 				},
-				keyUserEmail: schema.StringAttribute{
+				shared.KeyUserEmail: schema.StringAttribute{
 					Required:    true,
 					Description: "User email address.",
 				},
@@ -89,7 +90,7 @@ func (r *roleAssignmentResource) upgradeStateV0() resource.StateUpgrader {
 				return
 			}
 
-			polarisClient, err := r.client.polaris()
+			polarisClient, err := r.client.Polaris()
 			if err != nil {
 				res.Diagnostics.AddError("RSC client error", err.Error())
 				return

@@ -29,12 +29,14 @@ import (
 	"github.com/hashicorp/terraform-plugin-testing/knownvalue"
 	"github.com/hashicorp/terraform-plugin-testing/statecheck"
 	"github.com/hashicorp/terraform-plugin-testing/tfjsonpath"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/acctest"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/shared"
 )
 
 func TestAccRoleDataSource(t *testing.T) {
 	resource.Test(t, resource.TestCase{
 		ProtoV6ProviderFactories: protoV6ProviderFactories,
-		CheckDestroy:             customRoleCheckDestroy(t),
+		CheckDestroy:             acctest.CustomRoleCheckDestroy(t),
 		Steps: []resource.TestStep{{
 			// Verify that the data source can look up the role by ID and name.
 			Config: `
@@ -82,53 +84,53 @@ func TestAccRoleDataSource(t *testing.T) {
 			`,
 			ConfigStateChecks: []statecheck.StateCheck{
 				// Role.
-				statecheck.ExpectKnownValue("rubrik_custom_role.role", tfjsonpath.New(keyID),
-					NonNullUUID()),
+				statecheck.ExpectKnownValue("rubrik_custom_role.role", tfjsonpath.New(shared.KeyID),
+					acctest.NonNullUUID()),
 				// By ID.
 				statecheck.CompareValuePairs(
-					"rubrik_custom_role.role", tfjsonpath.New(keyID),
-					"data.rubrik_role.by_id", tfjsonpath.New(keyID),
+					"rubrik_custom_role.role", tfjsonpath.New(shared.KeyID),
+					"data.rubrik_role.by_id", tfjsonpath.New(shared.KeyID),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"rubrik_custom_role.role", tfjsonpath.New(keyID),
-					"data.rubrik_role.by_id", tfjsonpath.New(keyRoleID),
+					"rubrik_custom_role.role", tfjsonpath.New(shared.KeyID),
+					"data.rubrik_role.by_id", tfjsonpath.New(shared.KeyRoleID),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"rubrik_custom_role.role", tfjsonpath.New(keyName),
-					"data.rubrik_role.by_id", tfjsonpath.New(keyName),
+					"rubrik_custom_role.role", tfjsonpath.New(shared.KeyName),
+					"data.rubrik_role.by_id", tfjsonpath.New(shared.KeyName),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"rubrik_custom_role.role", tfjsonpath.New(keyDescription),
-					"data.rubrik_role.by_id", tfjsonpath.New(keyDescription),
+					"rubrik_custom_role.role", tfjsonpath.New(shared.KeyDescription),
+					"data.rubrik_role.by_id", tfjsonpath.New(shared.KeyDescription),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"rubrik_custom_role.role", tfjsonpath.New(keyPermission),
-					"data.rubrik_role.by_id", tfjsonpath.New(keyPermission),
+					"rubrik_custom_role.role", tfjsonpath.New(shared.KeyPermission),
+					"data.rubrik_role.by_id", tfjsonpath.New(shared.KeyPermission),
 					compare.ValuesSame()),
-				statecheck.ExpectKnownValue("data.rubrik_role.by_id", tfjsonpath.New(keyIsOrgAdmin),
+				statecheck.ExpectKnownValue("data.rubrik_role.by_id", tfjsonpath.New(shared.KeyIsOrgAdmin),
 					knownvalue.Bool(false)),
 				// By Name.
 				statecheck.CompareValuePairs(
-					"rubrik_custom_role.role", tfjsonpath.New(keyID),
-					"data.rubrik_role.by_name", tfjsonpath.New(keyID),
+					"rubrik_custom_role.role", tfjsonpath.New(shared.KeyID),
+					"data.rubrik_role.by_name", tfjsonpath.New(shared.KeyID),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"rubrik_custom_role.role", tfjsonpath.New(keyID),
-					"data.rubrik_role.by_name", tfjsonpath.New(keyRoleID),
+					"rubrik_custom_role.role", tfjsonpath.New(shared.KeyID),
+					"data.rubrik_role.by_name", tfjsonpath.New(shared.KeyRoleID),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"rubrik_custom_role.role", tfjsonpath.New(keyName),
-					"data.rubrik_role.by_name", tfjsonpath.New(keyName),
+					"rubrik_custom_role.role", tfjsonpath.New(shared.KeyName),
+					"data.rubrik_role.by_name", tfjsonpath.New(shared.KeyName),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"rubrik_custom_role.role", tfjsonpath.New(keyDescription),
-					"data.rubrik_role.by_name", tfjsonpath.New(keyDescription),
+					"rubrik_custom_role.role", tfjsonpath.New(shared.KeyDescription),
+					"data.rubrik_role.by_name", tfjsonpath.New(shared.KeyDescription),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"rubrik_custom_role.role", tfjsonpath.New(keyPermission),
-					"data.rubrik_role.by_name", tfjsonpath.New(keyPermission),
+					"rubrik_custom_role.role", tfjsonpath.New(shared.KeyPermission),
+					"data.rubrik_role.by_name", tfjsonpath.New(shared.KeyPermission),
 					compare.ValuesSame()),
-				statecheck.ExpectKnownValue("data.rubrik_role.by_name", tfjsonpath.New(keyIsOrgAdmin),
+				statecheck.ExpectKnownValue("data.rubrik_role.by_name", tfjsonpath.New(shared.KeyIsOrgAdmin),
 					knownvalue.Bool(false)),
 			},
 		}},
@@ -146,7 +148,7 @@ func TestAccRoleDataSource_FrameworkMigration(t *testing.T) {
 			},
 		},
 		ProtoV6ProviderFactories: protoV6ProviderFactories,
-		CheckDestroy:             customRoleCheckDestroy(t),
+		CheckDestroy:             acctest.CustomRoleCheckDestroy(t),
 		Steps: []resource.TestStep{{
 			// Verify that the two data sources are equal.
 			Config: `
@@ -203,32 +205,32 @@ func TestAccRoleDataSource_FrameworkMigration(t *testing.T) {
 				}
 			`,
 			ConfigVariables: config.Variables{
-				"credentials": config.StringVariable(testCredentials(t)),
+				"credentials": config.StringVariable(acctest.Credentials(t)),
 			},
 			ConfigStateChecks: []statecheck.StateCheck{
 				statecheck.CompareValuePairs(
-					"data.polaris_role.old", tfjsonpath.New(keyID),
-					"data.polaris_role.new", tfjsonpath.New(keyID),
+					"data.polaris_role.old", tfjsonpath.New(shared.KeyID),
+					"data.polaris_role.new", tfjsonpath.New(shared.KeyID),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.polaris_role.old", tfjsonpath.New(keyRoleID),
-					"data.polaris_role.new", tfjsonpath.New(keyRoleID),
+					"data.polaris_role.old", tfjsonpath.New(shared.KeyRoleID),
+					"data.polaris_role.new", tfjsonpath.New(shared.KeyRoleID),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.polaris_role.old", tfjsonpath.New(keyName),
-					"data.polaris_role.new", tfjsonpath.New(keyName),
+					"data.polaris_role.old", tfjsonpath.New(shared.KeyName),
+					"data.polaris_role.new", tfjsonpath.New(shared.KeyName),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.polaris_role.old", tfjsonpath.New(keyDescription),
-					"data.polaris_role.new", tfjsonpath.New(keyDescription),
+					"data.polaris_role.old", tfjsonpath.New(shared.KeyDescription),
+					"data.polaris_role.new", tfjsonpath.New(shared.KeyDescription),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.polaris_role.old", tfjsonpath.New(keyIsOrgAdmin),
-					"data.polaris_role.new", tfjsonpath.New(keyIsOrgAdmin),
+					"data.polaris_role.old", tfjsonpath.New(shared.KeyIsOrgAdmin),
+					"data.polaris_role.new", tfjsonpath.New(shared.KeyIsOrgAdmin),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.polaris_role.old", tfjsonpath.New(keyPermission),
-					"data.polaris_role.new", tfjsonpath.New(keyPermission),
+					"data.polaris_role.old", tfjsonpath.New(shared.KeyPermission),
+					"data.polaris_role.new", tfjsonpath.New(shared.KeyPermission),
 					compare.ValuesSame()),
 			},
 		}},

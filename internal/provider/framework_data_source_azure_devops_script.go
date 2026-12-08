@@ -37,6 +37,7 @@ import (
 	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/devops"
 	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/graphql/core"
 	gqldevops "github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/graphql/devops"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/shared"
 )
 
 const dataSourceAzureDevOpsScriptDescription = `
@@ -73,7 +74,7 @@ var (
 )
 
 type azureDevOpsScriptDataSource struct {
-	client *client
+	client *shared.Client
 	prefix string
 }
 
@@ -88,45 +89,45 @@ type azureDevOpsScriptModel struct {
 }
 
 func newAzureDevOpsScriptDataSource() datasource.DataSource {
-	return &azureDevOpsScriptDataSource{prefix: keyRubrik}
+	return &azureDevOpsScriptDataSource{prefix: shared.KeyRubrik}
 }
 
 func newPolarisAzureDevOpsScriptDataSource() datasource.DataSource {
-	return &azureDevOpsScriptDataSource{prefix: keyPolaris}
+	return &azureDevOpsScriptDataSource{prefix: shared.KeyPolaris}
 }
 
 func (d *azureDevOpsScriptDataSource) Metadata(ctx context.Context, req datasource.MetadataRequest, res *datasource.MetadataResponse) {
 	tflog.Trace(ctx, "azureDevOpsScriptDataSource.Metadata")
 
-	res.TypeName = d.prefix + "_" + keyAzureDevOpsScript
+	res.TypeName = d.prefix + "_" + shared.KeyAzureDevOpsScript
 }
 
 func (d *azureDevOpsScriptDataSource) Schema(ctx context.Context, _ datasource.SchemaRequest, res *datasource.SchemaResponse) {
 	tflog.Trace(ctx, "azureDevOpsScriptDataSource.Schema")
 
 	res.Schema = schema.Schema{
-		Description: description(dataSourceAzureDevOpsScriptDescription),
+		Description: shared.Description(dataSourceAzureDevOpsScriptDescription),
 		Attributes: map[string]schema.Attribute{
-			keyID: schema.StringAttribute{
+			shared.KeyID: schema.StringAttribute{
 				Computed:    true,
 				Description: "SHA-256 hash of the generated scripts.",
 			},
-			keyTenantDomain: schema.StringAttribute{
+			shared.KeyTenantDomain: schema.StringAttribute{
 				Required:    true,
 				Description: "Azure AD tenant primary domain.",
 				Validators: []validator.String{
-					isNotWhiteSpace(),
+					shared.IsNotWhiteSpace(),
 				},
 			},
-			keyCloud: schema.StringAttribute{
+			shared.KeyCloud: schema.StringAttribute{
 				Optional: true,
 				Description: fmt.Sprintf("Azure cloud type. %s. Default value is `PUBLIC`.",
-					possibleValues([]string{cloudTypePublic, cloudTypeChina, cloudTypeUSGov})),
+					shared.PossibleValues([]string{cloudTypePublic, cloudTypeChina, cloudTypeUSGov})),
 				Validators: []validator.String{
 					stringvalidator.OneOf(cloudTypePublic, cloudTypeChina, cloudTypeUSGov),
 				},
 			},
-			keyOrgNativeIDs: schema.SetAttribute{
+			shared.KeyOrgNativeIDs: schema.SetAttribute{
 				Required:    true,
 				ElementType: types.StringType,
 				Description: "Azure DevOps organization native identifiers, i.e. the organization names visible " +
@@ -136,36 +137,36 @@ func (d *azureDevOpsScriptDataSource) Schema(ctx context.Context, _ datasource.S
 					setvalidator.SizeAtLeast(1),
 				},
 			},
-			keyBashScript: schema.StringAttribute{
+			shared.KeyBashScript: schema.StringAttribute{
 				Computed:    true,
 				Description: "The generated bash onboarding script (decoded).",
 			},
-			keyPowershellScript: schema.StringAttribute{
+			shared.KeyPowershellScript: schema.StringAttribute{
 				Computed:    true,
 				Description: "The generated PowerShell onboarding script (decoded).",
 			},
 		},
 		Blocks: map[string]schema.Block{
-			keyFeature: schema.SetNestedBlock{
+			shared.KeyFeature: schema.SetNestedBlock{
 				Description: "RSC features to include in the generated script. At least one is required.",
 				Validators: []validator.Set{
 					setvalidator.SizeAtLeast(1),
 				},
 				NestedObject: schema.NestedBlockObject{
 					Attributes: map[string]schema.Attribute{
-						keyName: schema.StringAttribute{
+						shared.KeyName: schema.StringAttribute{
 							Required: true,
 							Description: fmt.Sprintf("RSC feature name. %s.",
-								possibleValues(core.AzureDevOpsOrganizationFeatureNames())),
+								shared.PossibleValues(core.AzureDevOpsOrganizationFeatureNames())),
 							Validators: []validator.String{
 								stringvalidator.OneOf(core.AzureDevOpsOrganizationFeatureNames()...),
 							},
 						},
-						keyPermissionGroups: schema.SetAttribute{
+						shared.KeyPermissionGroups: schema.SetAttribute{
 							Required:    true,
 							ElementType: types.StringType,
 							Description: fmt.Sprintf("Permission groups for the RSC feature. %s. At least one is "+
-								"required.", possibleValues(core.AzureDevOpsOrganizationPermissionGroupNames())),
+								"required.", shared.PossibleValues(core.AzureDevOpsOrganizationPermissionGroupNames())),
 							Validators: []validator.Set{
 								setvalidator.SizeAtLeast(1),
 								setvalidator.ValueStringsAre(stringvalidator.OneOf(core.AzureDevOpsOrganizationPermissionGroupNames()...)),
@@ -173,14 +174,14 @@ func (d *azureDevOpsScriptDataSource) Schema(ctx context.Context, _ datasource.S
 						},
 					},
 					Validators: []validator.Object{
-						featurePermissionGroupsValidator(core.AzureDevOpsOrganizationFeatures()),
+						shared.FeaturePermissionGroupsValidator(core.AzureDevOpsOrganizationFeatures()),
 					},
 				},
 			},
 		},
 	}
 
-	if d.prefix == keyPolaris {
+	if d.prefix == shared.KeyPolaris {
 		res.Schema.DeprecationMessage = "use the `rubrik_azure_devops_script` data source instead."
 	}
 }
@@ -191,7 +192,7 @@ func (d *azureDevOpsScriptDataSource) Configure(ctx context.Context, req datasou
 	if req.ProviderData == nil {
 		return
 	}
-	d.client = req.ProviderData.(*client)
+	d.client = req.ProviderData.(*shared.Client)
 }
 
 func (d *azureDevOpsScriptDataSource) Read(ctx context.Context, req datasource.ReadRequest, res *datasource.ReadResponse) {
@@ -203,7 +204,7 @@ func (d *azureDevOpsScriptDataSource) Read(ctx context.Context, req datasource.R
 		return
 	}
 
-	polarisClient, err := d.client.polaris()
+	polarisClient, err := d.client.Polaris()
 	if err != nil {
 		res.Diagnostics.AddError("RSC client error", err.Error())
 		return

@@ -35,6 +35,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-log/tflog"
 	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/azure"
 	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/graphql/core"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/shared"
 )
 
 const dataSourceAzureManagementGroupHierarchyDescription = `
@@ -55,7 +56,7 @@ when permissions change. ´all_subscription_ids´ includes subscriptions that ca
 var _ datasource.DataSource = &azureManagementGroupHierarchyDataSource{}
 
 type azureManagementGroupHierarchyDataSource struct {
-	client *client
+	client *shared.Client
 	prefix string
 }
 
@@ -87,68 +88,68 @@ type azureManagementGroupHierarchyGroupModel struct {
 }
 
 var azureManagementGroupHierarchySubscriptionAttrTypes = map[string]attr.Type{
-	keyNativeID:            types.StringType,
-	keyName:                types.StringType,
-	keyEligible:            types.BoolType,
-	keyIneligibilityReason: types.StringType,
+	shared.KeyNativeID:            types.StringType,
+	shared.KeyName:                types.StringType,
+	shared.KeyEligible:            types.BoolType,
+	shared.KeyIneligibilityReason: types.StringType,
 }
 
 var azureManagementGroupHierarchyGroupAttrTypes = map[string]attr.Type{
-	keyNativeID: types.StringType,
-	keyName:     types.StringType,
+	shared.KeyNativeID: types.StringType,
+	shared.KeyName:     types.StringType,
 }
 
 func newAzureManagementGroupHierarchyDataSource() datasource.DataSource {
-	return &azureManagementGroupHierarchyDataSource{prefix: keyRubrik}
+	return &azureManagementGroupHierarchyDataSource{prefix: shared.KeyRubrik}
 }
 
 func newPolarisAzureManagementGroupHierarchyDataSource() datasource.DataSource {
-	return &azureManagementGroupHierarchyDataSource{prefix: keyPolaris}
+	return &azureManagementGroupHierarchyDataSource{prefix: shared.KeyPolaris}
 }
 
 func (d *azureManagementGroupHierarchyDataSource) Metadata(ctx context.Context, req datasource.MetadataRequest, res *datasource.MetadataResponse) {
 	tflog.Trace(ctx, "azureManagementGroupHierarchyDataSource.Metadata")
 
-	res.TypeName = d.prefix + "_" + keyAzureManagementGroupHierarchy
+	res.TypeName = d.prefix + "_" + shared.KeyAzureManagementGroupHierarchy
 }
 
 func (d *azureManagementGroupHierarchyDataSource) Schema(ctx context.Context, _ datasource.SchemaRequest, res *datasource.SchemaResponse) {
 	tflog.Trace(ctx, "azureManagementGroupHierarchyDataSource.Schema")
 
 	res.Schema = schema.Schema{
-		Description: description(dataSourceAzureManagementGroupHierarchyDescription),
+		Description: shared.Description(dataSourceAzureManagementGroupHierarchyDescription),
 		Attributes: map[string]schema.Attribute{
-			keyID: schema.StringAttribute{
+			shared.KeyID: schema.StringAttribute{
 				Computed:    true,
 				Description: "Data source ID, in the format `<tenant_domain>/<management_group_id>`.",
 			},
-			keyTenantDomain: schema.StringAttribute{
+			shared.KeyTenantDomain: schema.StringAttribute{
 				Required:    true,
 				Description: "Azure tenant primary domain.",
-				Validators:  []validator.String{isNotWhiteSpace()},
+				Validators:  []validator.String{shared.IsNotWhiteSpace()},
 			},
-			keyAppID: schema.StringAttribute{
+			shared.KeyAppID: schema.StringAttribute{
 				Required:    true,
 				Description: "Azure app registration application ID (UUID) of the customer app.",
-				Validators:  []validator.String{isUUID()},
+				Validators:  []validator.String{shared.IsUUID()},
 			},
-			keyManagementGroupID: schema.StringAttribute{
+			shared.KeyManagementGroupID: schema.StringAttribute{
 				Required:    true,
 				Description: "Azure management group ID.",
-				Validators:  []validator.String{isNotWhiteSpace()},
+				Validators:  []validator.String{shared.IsNotWhiteSpace()},
 			},
-			keyScopedManagementGroupIDs: schema.SetAttribute{
+			shared.KeyScopedManagementGroupIDs: schema.SetAttribute{
 				ElementType: types.StringType,
 				Optional:    true,
 				Description: "Child management group IDs to limit the hierarchy to. They must be descendants of " +
 					"`management_group_id`.",
 			},
-			keyRecurse: schema.BoolAttribute{
+			shared.KeyRecurse: schema.BoolAttribute{
 				Optional: true,
 				Description: "Include the child management groups recursively. When `false`, only the immediate " +
 					"children are included. Default value is `true`.",
 			},
-			keyFeatures: schema.SetAttribute{
+			shared.KeyFeatures: schema.SetAttribute{
 				ElementType: types.StringType,
 				Optional:    true,
 				Description: "RSC features to check subscription eligibility for. Defaults to `CLOUD_DISCOVERY` for this " +
@@ -157,24 +158,24 @@ func (d *azureManagementGroupHierarchyDataSource) Schema(ctx context.Context, _ 
 					setvalidator.ValueStringsAre(stringvalidator.OneOf(core.AzureSubscriptionFeatureNames()...)),
 				},
 			},
-			keySubscriptions: schema.ListNestedAttribute{
+			shared.KeySubscriptions: schema.ListNestedAttribute{
 				Computed:    true,
 				Description: "Subscriptions in the hierarchy.",
 				NestedObject: schema.NestedAttributeObject{
 					Attributes: map[string]schema.Attribute{
-						keyNativeID: schema.StringAttribute{
+						shared.KeyNativeID: schema.StringAttribute{
 							Computed:    true,
 							Description: "Azure subscription ID (UUID).",
 						},
-						keyName: schema.StringAttribute{
+						shared.KeyName: schema.StringAttribute{
 							Computed:    true,
 							Description: "Azure subscription name.",
 						},
-						keyEligible: schema.BoolAttribute{
+						shared.KeyEligible: schema.BoolAttribute{
 							Computed:    true,
 							Description: "Whether the subscription can be onboarded through the management group.",
 						},
-						keyIneligibilityReason: schema.StringAttribute{
+						shared.KeyIneligibilityReason: schema.StringAttribute{
 							Computed: true,
 							Description: "Why the subscription cannot be onboarded, or `AZURE_ONBOARDING_INELIGIBILITY_REASON_UNSPECIFIED` " +
 								"when it is eligible.",
@@ -182,35 +183,35 @@ func (d *azureManagementGroupHierarchyDataSource) Schema(ctx context.Context, _ 
 					},
 				},
 			},
-			keyManagementGroups: schema.ListNestedAttribute{
+			shared.KeyManagementGroups: schema.ListNestedAttribute{
 				Computed:    true,
 				Description: "Management groups in the hierarchy.",
 				NestedObject: schema.NestedAttributeObject{
 					Attributes: map[string]schema.Attribute{
-						keyNativeID: schema.StringAttribute{
+						shared.KeyNativeID: schema.StringAttribute{
 							Computed:    true,
 							Description: "Azure management group ID.",
 						},
-						keyName: schema.StringAttribute{
+						shared.KeyName: schema.StringAttribute{
 							Computed:    true,
 							Description: "Azure management group display name.",
 						},
 					},
 				},
 			},
-			keyAllSubscriptionIDs: schema.SetAttribute{
+			shared.KeyAllSubscriptionIDs: schema.SetAttribute{
 				ElementType: types.StringType,
 				Computed:    true,
 				Description: "Azure IDs of all subscriptions in the hierarchy, eligible or not.",
 			},
-			keyEligibleSubscriptionIDs: schema.SetAttribute{
+			shared.KeyEligibleSubscriptionIDs: schema.SetAttribute{
 				ElementType: types.StringType,
 				Computed:    true,
 				Description: "Azure IDs of the subscriptions in the hierarchy that are eligible for onboarding.",
 			},
 		},
 	}
-	if d.prefix == keyPolaris {
+	if d.prefix == shared.KeyPolaris {
 		res.Schema.DeprecationMessage = "use the `rubrik_azure_management_group_hierarchy` data source instead."
 	}
 }
@@ -221,7 +222,7 @@ func (d *azureManagementGroupHierarchyDataSource) Configure(ctx context.Context,
 	if req.ProviderData == nil {
 		return
 	}
-	d.client = req.ProviderData.(*client)
+	d.client = req.ProviderData.(*shared.Client)
 }
 
 func (d *azureManagementGroupHierarchyDataSource) Read(ctx context.Context, req datasource.ReadRequest, res *datasource.ReadResponse) {
@@ -233,7 +234,7 @@ func (d *azureManagementGroupHierarchyDataSource) Read(ctx context.Context, req 
 		return
 	}
 
-	polarisClient, err := d.client.polaris()
+	polarisClient, err := d.client.Polaris()
 	if err != nil {
 		res.Diagnostics.AddError("RSC client error", err.Error())
 		return

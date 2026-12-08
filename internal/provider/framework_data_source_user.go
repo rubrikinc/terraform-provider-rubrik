@@ -32,6 +32,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-log/tflog"
 	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/access"
 	gqlaccess "github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/graphql/access"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/shared"
 )
 
 const dataSourceUserDescription = `
@@ -49,7 +50,7 @@ using either the ID or the email address.
 var _ datasource.DataSource = &userDataSource{}
 
 type userDataSource struct {
-	client *client
+	client *shared.Client
 	prefix string
 }
 
@@ -64,81 +65,81 @@ type userModel struct {
 }
 
 func newUserDataSource() datasource.DataSource {
-	return &userDataSource{prefix: keyRubrik}
+	return &userDataSource{prefix: shared.KeyRubrik}
 }
 
 func newPolarisUserDataSource() datasource.DataSource {
-	return &userDataSource{prefix: keyPolaris}
+	return &userDataSource{prefix: shared.KeyPolaris}
 }
 
 func (d *userDataSource) Metadata(ctx context.Context, req datasource.MetadataRequest, res *datasource.MetadataResponse) {
 	tflog.Trace(ctx, "userDataSource.Metadata")
 
-	res.TypeName = d.prefix + "_" + keyUser
+	res.TypeName = d.prefix + "_" + shared.KeyUser
 }
 
 func (d *userDataSource) Schema(ctx context.Context, _ datasource.SchemaRequest, res *datasource.SchemaResponse) {
 	tflog.Trace(ctx, "userDataSource.Schema")
 
 	res.Schema = schema.Schema{
-		Description: description(dataSourceUserDescription),
+		Description: shared.Description(dataSourceUserDescription),
 		Attributes: map[string]schema.Attribute{
-			keyID: schema.StringAttribute{
+			shared.KeyID: schema.StringAttribute{
 				Computed:    true,
 				Description: "User ID.",
 			},
-			keyDomain: schema.StringAttribute{
+			shared.KeyDomain: schema.StringAttribute{
 				Optional: true,
 				Description: "The domain in which to look for a user when an email address is specified. " +
 					"Possible values are `LOCAL` and `SSO`.",
 				Validators: []validator.String{
 					stringvalidator.OneOf("LOCAL", "SSO"),
-					stringvalidator.ConflictsWith(path.MatchRoot(keyUserID)),
+					stringvalidator.ConflictsWith(path.MatchRoot(shared.KeyUserID)),
 				},
 			},
-			keyEmail: schema.StringAttribute{
+			shared.KeyEmail: schema.StringAttribute{
 				Optional:    true,
 				Description: "User email address.",
 				Validators: []validator.String{
-					stringvalidator.ExactlyOneOf(path.MatchRoot(keyUserID)),
-					isNotWhiteSpace(),
+					stringvalidator.ExactlyOneOf(path.MatchRoot(shared.KeyUserID)),
+					shared.IsNotWhiteSpace(),
 				},
 			},
-			keyIsAccountOwner: schema.BoolAttribute{
+			shared.KeyIsAccountOwner: schema.BoolAttribute{
 				Computed:    true,
 				Description: "True if the user is the account owner.",
 			},
-			keyRoles: schema.SetNestedAttribute{
+			shared.KeyRoles: schema.SetNestedAttribute{
 				Computed:    true,
 				Description: "Roles assigned to the user.",
 				NestedObject: schema.NestedAttributeObject{
 					Attributes: map[string]schema.Attribute{
-						keyID: schema.StringAttribute{
+						shared.KeyID: schema.StringAttribute{
 							Computed:    true,
 							Description: "Role ID (UUID).",
 						},
-						keyName: schema.StringAttribute{
+						shared.KeyName: schema.StringAttribute{
 							Computed:    true,
 							Description: "Role name.",
 						},
 					},
 				},
 			},
-			keyStatus: schema.StringAttribute{
+			shared.KeyStatus: schema.StringAttribute{
 				Computed:    true,
 				Description: "User status.",
 			},
-			keyUserID: schema.StringAttribute{
+			shared.KeyUserID: schema.StringAttribute{
 				Optional:    true,
 				Description: "User ID.",
 				Validators: []validator.String{
-					isNotWhiteSpace(),
+					shared.IsNotWhiteSpace(),
 				},
 			},
 		},
 	}
 
-	if d.prefix == keyPolaris {
+	if d.prefix == shared.KeyPolaris {
 		res.Schema.DeprecationMessage = "use the `rubrik_user` data source instead."
 	}
 }
@@ -149,7 +150,7 @@ func (d *userDataSource) Configure(ctx context.Context, req datasource.Configure
 	if req.ProviderData == nil {
 		return
 	}
-	d.client = req.ProviderData.(*client)
+	d.client = req.ProviderData.(*shared.Client)
 }
 
 func (d *userDataSource) Read(ctx context.Context, req datasource.ReadRequest, res *datasource.ReadResponse) {
@@ -161,7 +162,7 @@ func (d *userDataSource) Read(ctx context.Context, req datasource.ReadRequest, r
 		return
 	}
 
-	polarisClient, err := d.client.polaris()
+	polarisClient, err := d.client.Polaris()
 	if err != nil {
 		res.Diagnostics.AddError("RSC client error", err.Error())
 		return

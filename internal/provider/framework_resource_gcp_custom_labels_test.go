@@ -33,20 +33,22 @@ import (
 	"github.com/hashicorp/terraform-plugin-testing/tfjsonpath"
 	"github.com/hashicorp/terraform-plugin-testing/tfversion"
 	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/graphql/core"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/acctest"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/shared"
 )
 
 func TestAccGcpCustomLabelsResource(t *testing.T) {
-	tagKey1 := testUniqueTagKey(t)
-	tagKey2 := testUniqueTagKey(t)
-	tagKey3 := testUniqueTagKey(t)
+	tagKey1 := acctest.UniqueTagKey(t)
+	tagKey2 := acctest.UniqueTagKey(t)
+	tagKey3 := acctest.UniqueTagKey(t)
 
-	exKey1 := testUniqueTagKey(t)
-	exKey2 := testUniqueTagKey(t)
-	exKey3 := testUniqueTagKey(t)
+	exKey1 := acctest.UniqueTagKey(t)
+	exKey2 := acctest.UniqueTagKey(t)
+	exKey3 := acctest.UniqueTagKey(t)
 
 	resource.Test(t, resource.TestCase{
 		ProtoV6ProviderFactories: protoV6ProviderFactories,
-		CheckDestroy:             customTagsCheckDestroy(t, core.CloudVendorGCP),
+		CheckDestroy:             acctest.CustomTagsCheckDestroy(t, core.CloudVendorGCP),
 		Steps: []resource.TestStep{{
 			// Verify that the resource can be created without excluded labels.
 			Config: `
@@ -68,19 +70,19 @@ func TestAccGcpCustomLabelsResource(t *testing.T) {
 				"key2": config.StringVariable(tagKey2),
 			},
 			ConfigStateChecks: []statecheck.StateCheck{
-				statecheck.ExpectKnownValue("rubrik_gcp_custom_labels.tags", tfjsonpath.New(keyID),
-					knownvalue.StringExact(gcpCustomLabelsID)),
-				statecheck.ExpectKnownValue("rubrik_gcp_custom_labels.tags", tfjsonpath.New(keyCloudAccountID),
+				statecheck.ExpectKnownValue("rubrik_gcp_custom_labels.tags", tfjsonpath.New(shared.KeyID),
+					knownvalue.StringExact(shared.GCPCustomLabelsID)),
+				statecheck.ExpectKnownValue("rubrik_gcp_custom_labels.tags", tfjsonpath.New(shared.KeyCloudAccountID),
 					knownvalue.Null()),
-				statecheck.ExpectKnownValue("rubrik_gcp_custom_labels.tags", tfjsonpath.New(keyCustomLabels),
+				statecheck.ExpectKnownValue("rubrik_gcp_custom_labels.tags", tfjsonpath.New(shared.KeyCustomLabels),
 					knownvalue.MapExact(map[string]knownvalue.Check{
 						tagKey1: knownvalue.StringExact("value1"),
 						tagKey2: knownvalue.StringExact("value2"),
 					})),
-				statecheck.ExpectKnownValue("rubrik_gcp_custom_labels.tags", tfjsonpath.New(keyExcludedLabels),
+				statecheck.ExpectKnownValue("rubrik_gcp_custom_labels.tags", tfjsonpath.New(shared.KeyExcludedLabels),
 					knownvalue.Null()),
 				// The override_resource_tags field defaults to true.
-				statecheck.ExpectKnownValue("rubrik_gcp_custom_labels.tags", tfjsonpath.New(keyOverrideResourceLabels),
+				statecheck.ExpectKnownValue("rubrik_gcp_custom_labels.tags", tfjsonpath.New(shared.KeyOverrideResourceLabels),
 					knownvalue.Bool(true)),
 			},
 		}, {
@@ -118,22 +120,22 @@ func TestAccGcpCustomLabelsResource(t *testing.T) {
 				"exKey2": config.StringVariable(exKey2),
 			},
 			ConfigStateChecks: []statecheck.StateCheck{
-				statecheck.ExpectKnownValue("rubrik_gcp_custom_labels.tags", tfjsonpath.New(keyID),
-					knownvalue.StringExact(gcpCustomLabelsID)),
-				statecheck.ExpectKnownValue("rubrik_gcp_custom_labels.tags", tfjsonpath.New(keyCloudAccountID),
+				statecheck.ExpectKnownValue("rubrik_gcp_custom_labels.tags", tfjsonpath.New(shared.KeyID),
+					knownvalue.StringExact(shared.GCPCustomLabelsID)),
+				statecheck.ExpectKnownValue("rubrik_gcp_custom_labels.tags", tfjsonpath.New(shared.KeyCloudAccountID),
 					knownvalue.Null()),
-				statecheck.ExpectKnownValue("rubrik_gcp_custom_labels.tags", tfjsonpath.New(keyCustomLabels),
+				statecheck.ExpectKnownValue("rubrik_gcp_custom_labels.tags", tfjsonpath.New(shared.KeyCustomLabels),
 					knownvalue.MapExact(map[string]knownvalue.Check{
 						tagKey1: knownvalue.StringExact("value1"),
 						tagKey2: knownvalue.StringExact("value2"),
 					})),
-				statecheck.ExpectKnownValue("rubrik_gcp_custom_labels.tags", tfjsonpath.New(keyExcludedLabels),
+				statecheck.ExpectKnownValue("rubrik_gcp_custom_labels.tags", tfjsonpath.New(shared.KeyExcludedLabels),
 					knownvalue.SetExact([]knownvalue.Check{
 						knownvalue.StringExact(exKey1),
 						knownvalue.StringExact(exKey2),
 					})),
 				// The override_resource_tags field defaults to true.
-				statecheck.ExpectKnownValue("rubrik_gcp_custom_labels.tags", tfjsonpath.New(keyOverrideResourceLabels),
+				statecheck.ExpectKnownValue("rubrik_gcp_custom_labels.tags", tfjsonpath.New(shared.KeyOverrideResourceLabels),
 					knownvalue.Bool(true)),
 			},
 		}, {
@@ -172,17 +174,17 @@ func TestAccGcpCustomLabelsResource(t *testing.T) {
 				"exKey2": config.StringVariable(exKey3),
 			},
 			ConfigStateChecks: []statecheck.StateCheck{
-				statecheck.ExpectKnownValue("rubrik_gcp_custom_labels.tags", tfjsonpath.New(keyCustomLabels),
+				statecheck.ExpectKnownValue("rubrik_gcp_custom_labels.tags", tfjsonpath.New(shared.KeyCustomLabels),
 					knownvalue.MapExact(map[string]knownvalue.Check{
 						tagKey1: knownvalue.StringExact("updated1"),
 						tagKey3: knownvalue.StringExact("value3"),
 					})),
-				statecheck.ExpectKnownValue("rubrik_gcp_custom_labels.tags", tfjsonpath.New(keyExcludedLabels),
+				statecheck.ExpectKnownValue("rubrik_gcp_custom_labels.tags", tfjsonpath.New(shared.KeyExcludedLabels),
 					knownvalue.SetExact([]knownvalue.Check{
 						knownvalue.StringExact(exKey1),
 						knownvalue.StringExact(exKey3),
 					})),
-				statecheck.ExpectKnownValue("rubrik_gcp_custom_labels.tags", tfjsonpath.New(keyOverrideResourceLabels),
+				statecheck.ExpectKnownValue("rubrik_gcp_custom_labels.tags", tfjsonpath.New(shared.KeyOverrideResourceLabels),
 					knownvalue.Bool(false)),
 			},
 		}, {
@@ -221,12 +223,12 @@ func TestAccGcpCustomLabelsResource(t *testing.T) {
 				"exKey2": config.StringVariable(exKey3),
 			},
 			ConfigStateChecks: []statecheck.StateCheck{
-				statecheck.ExpectKnownValue("rubrik_gcp_custom_labels.tags", tfjsonpath.New(keyExcludedLabels),
+				statecheck.ExpectKnownValue("rubrik_gcp_custom_labels.tags", tfjsonpath.New(shared.KeyExcludedLabels),
 					knownvalue.SetExact([]knownvalue.Check{
 						knownvalue.StringExact(exKey1),
 						knownvalue.StringExact(exKey3),
 					})),
-				statecheck.ExpectKnownValue("rubrik_gcp_custom_labels.tags", tfjsonpath.New(keyOverrideResourceLabels),
+				statecheck.ExpectKnownValue("rubrik_gcp_custom_labels.tags", tfjsonpath.New(shared.KeyOverrideResourceLabels),
 					knownvalue.Bool(true)),
 			},
 		}, {
@@ -235,7 +237,7 @@ func TestAccGcpCustomLabelsResource(t *testing.T) {
 			// so the test will fail if there are existing tags.
 			ResourceName:      "rubrik_gcp_custom_labels.tags",
 			ImportStateKind:   resource.ImportCommandWithID,
-			ImportStateId:     keyGlobal,
+			ImportStateId:     shared.KeyGlobal,
 			ImportState:       true,
 			ImportStateVerify: true,
 			ConfigVariables: config.Variables{
@@ -251,7 +253,7 @@ func TestAccGcpCustomLabelsResource(t *testing.T) {
 			// existing tags.
 			ResourceName:    "rubrik_gcp_custom_labels.tags",
 			ImportStateKind: resource.ImportBlockWithID,
-			ImportStateId:   keyGlobal,
+			ImportStateId:   shared.KeyGlobal,
 			ImportState:     true,
 			ConfigVariables: config.Variables{
 				"key1":   config.StringVariable(tagKey1),
@@ -281,13 +283,13 @@ func TestAccGcpCustomLabelsResource(t *testing.T) {
 // TestAccGcpCustomLabelsResource_ExcludedLabelsOnly verifies that a resource
 // can manage excluded labels without any custom labels.
 func TestAccGcpCustomLabelsResource_ExcludedLabelsOnly(t *testing.T) {
-	exKey1 := testUniqueTagKey(t)
-	exKey2 := testUniqueTagKey(t)
-	exKey3 := testUniqueTagKey(t)
+	exKey1 := acctest.UniqueTagKey(t)
+	exKey2 := acctest.UniqueTagKey(t)
+	exKey3 := acctest.UniqueTagKey(t)
 
 	resource.Test(t, resource.TestCase{
 		ProtoV6ProviderFactories: protoV6ProviderFactories,
-		CheckDestroy:             customTagsCheckDestroy(t, core.CloudVendorGCP),
+		CheckDestroy:             acctest.CustomTagsCheckDestroy(t, core.CloudVendorGCP),
 		Steps: []resource.TestStep{{
 			// Verify that the resource can be created with only excluded
 			// labels.
@@ -310,18 +312,18 @@ func TestAccGcpCustomLabelsResource_ExcludedLabelsOnly(t *testing.T) {
 				"exKey2": config.StringVariable(exKey2),
 			},
 			ConfigStateChecks: []statecheck.StateCheck{
-				statecheck.ExpectKnownValue("rubrik_gcp_custom_labels.tags", tfjsonpath.New(keyID),
-					knownvalue.StringExact(gcpCustomLabelsID)),
-				statecheck.ExpectKnownValue("rubrik_gcp_custom_labels.tags", tfjsonpath.New(keyCloudAccountID),
+				statecheck.ExpectKnownValue("rubrik_gcp_custom_labels.tags", tfjsonpath.New(shared.KeyID),
+					knownvalue.StringExact(shared.GCPCustomLabelsID)),
+				statecheck.ExpectKnownValue("rubrik_gcp_custom_labels.tags", tfjsonpath.New(shared.KeyCloudAccountID),
 					knownvalue.Null()),
-				statecheck.ExpectKnownValue("rubrik_gcp_custom_labels.tags", tfjsonpath.New(keyCustomLabels),
+				statecheck.ExpectKnownValue("rubrik_gcp_custom_labels.tags", tfjsonpath.New(shared.KeyCustomLabels),
 					knownvalue.Null()),
-				statecheck.ExpectKnownValue("rubrik_gcp_custom_labels.tags", tfjsonpath.New(keyExcludedLabels),
+				statecheck.ExpectKnownValue("rubrik_gcp_custom_labels.tags", tfjsonpath.New(shared.KeyExcludedLabels),
 					knownvalue.SetExact([]knownvalue.Check{
 						knownvalue.StringExact(exKey1),
 						knownvalue.StringExact(exKey2),
 					})),
-				statecheck.ExpectKnownValue("rubrik_gcp_custom_labels.tags", tfjsonpath.New(keyOverrideResourceLabels),
+				statecheck.ExpectKnownValue("rubrik_gcp_custom_labels.tags", tfjsonpath.New(shared.KeyOverrideResourceLabels),
 					knownvalue.Bool(true)),
 			},
 		}, {
@@ -346,9 +348,9 @@ func TestAccGcpCustomLabelsResource_ExcludedLabelsOnly(t *testing.T) {
 				"exKey2": config.StringVariable(exKey3),
 			},
 			ConfigStateChecks: []statecheck.StateCheck{
-				statecheck.ExpectKnownValue("rubrik_gcp_custom_labels.tags", tfjsonpath.New(keyCustomLabels),
+				statecheck.ExpectKnownValue("rubrik_gcp_custom_labels.tags", tfjsonpath.New(shared.KeyCustomLabels),
 					knownvalue.Null()),
-				statecheck.ExpectKnownValue("rubrik_gcp_custom_labels.tags", tfjsonpath.New(keyExcludedLabels),
+				statecheck.ExpectKnownValue("rubrik_gcp_custom_labels.tags", tfjsonpath.New(shared.KeyExcludedLabels),
 					knownvalue.SetExact([]knownvalue.Check{
 						knownvalue.StringExact(exKey1),
 						knownvalue.StringExact(exKey3),
@@ -362,15 +364,15 @@ func TestAccGcpCustomLabelsResource_ExcludedLabelsOnly(t *testing.T) {
 // and excluded labels can be scoped to a single cloud account, and that the
 // scoped and the global configurations are independent of each other.
 func TestAccGcpCustomLabelsResource_CloudAccountScoped(t *testing.T) {
-	labelKey := testUniqueTagKey(t)
-	exKey1 := testUniqueTagKey(t)
-	exKey2 := testUniqueTagKey(t)
+	labelKey := acctest.UniqueTagKey(t)
+	exKey1 := acctest.UniqueTagKey(t)
+	exKey2 := acctest.UniqueTagKey(t)
 
 	resource.Test(t, resource.TestCase{
 		ProtoV6ProviderFactories: protoV6ProviderFactories,
 		CheckDestroy: resource.ComposeAggregateTestCheckFunc(
-			gcpProjectCheckDestroy(t),
-			customTagsCheckDestroy(t, core.CloudVendorGCP),
+			acctest.GCPProjectCheckDestroy(t),
+			acctest.CustomTagsCheckDestroy(t, core.CloudVendorGCP),
 		),
 		Steps: []resource.TestStep{{
 			// Verify that a scoped resource can be created alongside a global
@@ -433,40 +435,40 @@ func TestAccGcpCustomLabelsResource_CloudAccountScoped(t *testing.T) {
 				}
 			`,
 			ConfigVariables: config.Variables{
-				"gcp_credentials":   config.StringVariable(testGCPCredentials(t)),
-				"project_id":        config.StringVariable(testGCPProjectID(t)),
-				"project_name":      config.StringVariable(testGCPProjectName(t)),
-				"project_number":    config.StringVariable(testGCPProjectNumber(t)),
-				"organization_name": config.StringVariable(testGCPOrganizationName(t)),
+				"gcp_credentials":   config.StringVariable(acctest.GCPCredentials(t)),
+				"project_id":        config.StringVariable(acctest.GCPProjectID(t)),
+				"project_name":      config.StringVariable(acctest.GCPProjectName(t)),
+				"project_number":    config.StringVariable(acctest.GCPProjectNumber(t)),
+				"organization_name": config.StringVariable(acctest.GCPOrganizationName(t)),
 				"key":               config.StringVariable(labelKey),
 				"exKey1":            config.StringVariable(exKey1),
 				"exKey2":            config.StringVariable(exKey2),
 			},
 			ConfigStateChecks: []statecheck.StateCheck{
 				// The global resource.
-				statecheck.ExpectKnownValue("rubrik_gcp_custom_labels.global", tfjsonpath.New(keyID),
-					knownvalue.StringExact(gcpCustomLabelsID)),
-				statecheck.ExpectKnownValue("rubrik_gcp_custom_labels.global", tfjsonpath.New(keyCustomLabels),
+				statecheck.ExpectKnownValue("rubrik_gcp_custom_labels.global", tfjsonpath.New(shared.KeyID),
+					knownvalue.StringExact(shared.GCPCustomLabelsID)),
+				statecheck.ExpectKnownValue("rubrik_gcp_custom_labels.global", tfjsonpath.New(shared.KeyCustomLabels),
 					knownvalue.MapExact(map[string]knownvalue.Check{
 						labelKey: knownvalue.StringExact("global"),
 					})),
-				statecheck.ExpectKnownValue("rubrik_gcp_custom_labels.global", tfjsonpath.New(keyExcludedLabels),
+				statecheck.ExpectKnownValue("rubrik_gcp_custom_labels.global", tfjsonpath.New(shared.KeyExcludedLabels),
 					knownvalue.SetExact([]knownvalue.Check{
 						knownvalue.StringExact(exKey1),
 					})),
 
 				// The scoped resource.
 				statecheck.CompareValuePairs(
-					"rubrik_gcp_custom_labels.account", tfjsonpath.New(keyID),
-					"rubrik_gcp_custom_labels.account", tfjsonpath.New(keyCloudAccountID),
+					"rubrik_gcp_custom_labels.account", tfjsonpath.New(shared.KeyID),
+					"rubrik_gcp_custom_labels.account", tfjsonpath.New(shared.KeyCloudAccountID),
 					compare.ValuesSame()),
-				statecheck.ExpectKnownValue("rubrik_gcp_custom_labels.account", tfjsonpath.New(keyCloudAccountID),
-					NonNullUUID()),
-				statecheck.ExpectKnownValue("rubrik_gcp_custom_labels.account", tfjsonpath.New(keyCustomLabels),
+				statecheck.ExpectKnownValue("rubrik_gcp_custom_labels.account", tfjsonpath.New(shared.KeyCloudAccountID),
+					acctest.NonNullUUID()),
+				statecheck.ExpectKnownValue("rubrik_gcp_custom_labels.account", tfjsonpath.New(shared.KeyCustomLabels),
 					knownvalue.MapExact(map[string]knownvalue.Check{
 						labelKey: knownvalue.StringExact("account"),
 					})),
-				statecheck.ExpectKnownValue("rubrik_gcp_custom_labels.account", tfjsonpath.New(keyExcludedLabels),
+				statecheck.ExpectKnownValue("rubrik_gcp_custom_labels.account", tfjsonpath.New(shared.KeyExcludedLabels),
 					knownvalue.SetExact([]knownvalue.Check{
 						knownvalue.StringExact(exKey2),
 					})),
@@ -524,21 +526,21 @@ func TestAccGcpCustomLabelsResource_CloudAccountScoped(t *testing.T) {
 				}
 			`,
 			ConfigVariables: config.Variables{
-				"gcp_credentials":   config.StringVariable(testGCPCredentials(t)),
-				"project_id":        config.StringVariable(testGCPProjectID(t)),
-				"project_name":      config.StringVariable(testGCPProjectName(t)),
-				"project_number":    config.StringVariable(testGCPProjectNumber(t)),
-				"organization_name": config.StringVariable(testGCPOrganizationName(t)),
+				"gcp_credentials":   config.StringVariable(acctest.GCPCredentials(t)),
+				"project_id":        config.StringVariable(acctest.GCPProjectID(t)),
+				"project_name":      config.StringVariable(acctest.GCPProjectName(t)),
+				"project_number":    config.StringVariable(acctest.GCPProjectNumber(t)),
+				"organization_name": config.StringVariable(acctest.GCPOrganizationName(t)),
 				"key":               config.StringVariable(labelKey),
 				"exKey1":            config.StringVariable(exKey1),
 				"exKey2":            config.StringVariable(exKey2),
 			},
 			ConfigStateChecks: []statecheck.StateCheck{
-				statecheck.ExpectKnownValue("rubrik_gcp_custom_labels.account", tfjsonpath.New(keyCustomLabels),
+				statecheck.ExpectKnownValue("rubrik_gcp_custom_labels.account", tfjsonpath.New(shared.KeyCustomLabels),
 					knownvalue.MapExact(map[string]knownvalue.Check{
 						labelKey: knownvalue.StringExact("account"),
 					})),
-				statecheck.ExpectKnownValue("rubrik_gcp_custom_labels.account", tfjsonpath.New(keyExcludedLabels),
+				statecheck.ExpectKnownValue("rubrik_gcp_custom_labels.account", tfjsonpath.New(shared.KeyExcludedLabels),
 					knownvalue.SetExact([]knownvalue.Check{
 						knownvalue.StringExact(exKey2),
 					})),
@@ -548,15 +550,15 @@ func TestAccGcpCustomLabelsResource_CloudAccountScoped(t *testing.T) {
 			// ID as the import ID.
 			ResourceName:      "rubrik_gcp_custom_labels.account",
 			ImportStateKind:   resource.ImportCommandWithID,
-			ImportStateIdFunc: customTagsImportID("rubrik_gcp_custom_labels.account"),
+			ImportStateIdFunc: acctest.CustomTagsImportID("rubrik_gcp_custom_labels.account"),
 			ImportState:       true,
 			ImportStateVerify: true,
 			ConfigVariables: config.Variables{
-				"gcp_credentials":   config.StringVariable(testGCPCredentials(t)),
-				"project_id":        config.StringVariable(testGCPProjectID(t)),
-				"project_name":      config.StringVariable(testGCPProjectName(t)),
-				"project_number":    config.StringVariable(testGCPProjectNumber(t)),
-				"organization_name": config.StringVariable(testGCPOrganizationName(t)),
+				"gcp_credentials":   config.StringVariable(acctest.GCPCredentials(t)),
+				"project_id":        config.StringVariable(acctest.GCPProjectID(t)),
+				"project_name":      config.StringVariable(acctest.GCPProjectName(t)),
+				"project_number":    config.StringVariable(acctest.GCPProjectNumber(t)),
+				"organization_name": config.StringVariable(acctest.GCPOrganizationName(t)),
 				"key":               config.StringVariable(labelKey),
 				"exKey1":            config.StringVariable(exKey1),
 				"exKey2":            config.StringVariable(exKey2),
@@ -570,7 +572,7 @@ func TestAccGcpCustomLabelsResource_CloudAccountScoped(t *testing.T) {
 // least one of them must be specified. Terraform distinguishes an unset field
 // from an empty one, and only the unset form is meaningful for these fields.
 func TestAccGcpCustomLabelsResource_InvalidConfigs(t *testing.T) {
-	tagKey := testUniqueTagKey(t)
+	tagKey := acctest.UniqueTagKey(t)
 
 	resource.Test(t, resource.TestCase{
 		ProtoV6ProviderFactories: protoV6ProviderFactories,
@@ -633,10 +635,10 @@ func TestAccGcpCustomLabelsResource_FrameworkMigration(t *testing.T) {
 			}
 		}
 	`
-	tagKey := testUniqueTagKey(t)
+	tagKey := acctest.UniqueTagKey(t)
 
 	resource.Test(t, resource.TestCase{
-		CheckDestroy: customTagsCheckDestroy(t, core.CloudVendorGCP),
+		CheckDestroy: acctest.CustomTagsCheckDestroy(t, core.CloudVendorGCP),
 		Steps: []resource.TestStep{{
 			ExternalProviders: map[string]resource.ExternalProvider{
 				"polaris": {
@@ -646,18 +648,18 @@ func TestAccGcpCustomLabelsResource_FrameworkMigration(t *testing.T) {
 			},
 			Config: conf,
 			ConfigVariables: config.Variables{
-				"credentials": config.StringVariable(testCredentials(t)),
+				"credentials": config.StringVariable(acctest.Credentials(t)),
 				"key":         config.StringVariable(tagKey),
 			},
 			ConfigStateChecks: []statecheck.StateCheck{
-				statecheck.ExpectKnownValue("polaris_gcp_custom_labels.tags", tfjsonpath.New(keyID),
-					knownvalue.StringExact(gcpCustomLabelsID)),
+				statecheck.ExpectKnownValue("polaris_gcp_custom_labels.tags", tfjsonpath.New(shared.KeyID),
+					knownvalue.StringExact(shared.GCPCustomLabelsID)),
 			},
 		}, {
 			ProtoV6ProviderFactories: protoV6ProviderFactories,
 			Config:                   conf,
 			ConfigVariables: config.Variables{
-				"credentials": config.StringVariable(testCredentials(t)),
+				"credentials": config.StringVariable(acctest.Credentials(t)),
 				"key":         config.StringVariable(tagKey),
 			},
 			PlanOnly: true,
@@ -669,13 +671,13 @@ func TestAccGcpCustomLabelsResource_FrameworkMigration(t *testing.T) {
 // polaris_gcp_custom_labels resource created by the rubrikinc/polaris provider
 // can be moved to a rubrik_gcp_custom_labels resource using the moved {} block.
 func TestAccGcpCustomLabelsResource_MoveState(t *testing.T) {
-	tagKey := testUniqueTagKey(t)
+	tagKey := acctest.UniqueTagKey(t)
 
 	resource.Test(t, resource.TestCase{
 		TerraformVersionChecks: []tfversion.TerraformVersionCheck{
 			tfversion.SkipBelow(tfversion.Version1_8_0),
 		},
-		CheckDestroy: customTagsCheckDestroy(t, core.CloudVendorGCP),
+		CheckDestroy: acctest.CustomTagsCheckDestroy(t, core.CloudVendorGCP),
 		Steps: []resource.TestStep{{
 			ExternalProviders: map[string]resource.ExternalProvider{
 				"polaris": {
@@ -702,12 +704,12 @@ func TestAccGcpCustomLabelsResource_MoveState(t *testing.T) {
 				}
 			`,
 			ConfigVariables: config.Variables{
-				"credentials": config.StringVariable(testCredentials(t)),
+				"credentials": config.StringVariable(acctest.Credentials(t)),
 				"key":         config.StringVariable(tagKey),
 			},
 			ConfigStateChecks: []statecheck.StateCheck{
-				statecheck.ExpectKnownValue("polaris_gcp_custom_labels.tags", tfjsonpath.New(keyID),
-					knownvalue.StringExact(gcpCustomLabelsID)),
+				statecheck.ExpectKnownValue("polaris_gcp_custom_labels.tags", tfjsonpath.New(shared.KeyID),
+					knownvalue.StringExact(shared.GCPCustomLabelsID)),
 			},
 		}, {
 			ProtoV6ProviderFactories: protoV6ProviderFactories,
@@ -731,7 +733,7 @@ func TestAccGcpCustomLabelsResource_MoveState(t *testing.T) {
 				}
 			`,
 			ConfigVariables: config.Variables{
-				"credentials": config.StringVariable(testCredentials(t)),
+				"credentials": config.StringVariable(acctest.Credentials(t)),
 				"key":         config.StringVariable(tagKey),
 			},
 			// Verify the plan is empty, move succeeded without drift, and

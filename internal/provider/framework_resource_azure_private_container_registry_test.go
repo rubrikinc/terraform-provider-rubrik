@@ -32,6 +32,8 @@ import (
 	"github.com/hashicorp/terraform-plugin-testing/statecheck"
 	"github.com/hashicorp/terraform-plugin-testing/tfjsonpath"
 	"github.com/hashicorp/terraform-plugin-testing/tfversion"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/acctest"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/shared"
 )
 
 // TestAccAzurePrivateContainerRegistryResource onboards the Azure subscription
@@ -109,16 +111,16 @@ func TestAccAzurePrivateContainerRegistryResource(t *testing.T) {
 	`
 
 	vars := config.Variables{
-		"credentials":                      config.StringVariable(testAzureCredentials(t)),
-		"tenant_domain":                    config.StringVariable(testAzureTenantDomain(t)),
-		"subscription_id":                  config.StringVariable(testAzureSubscriptionID(t)),
-		"subscription_name":                config.StringVariable(testAzureSubscriptionName(t)),
-		"resource_group_name":              config.StringVariable(testAzureResourceGroupName(t)),
-		"resource_group_region":            config.StringVariable(testAzureResourceGroupRegion(t)),
-		"exocompute_region":                config.StringVariable(testAzureExocomputeRegion(t)),
-		"exocompute_resource_group_name":   config.StringVariable(testAzureExocomputeResourceGroupName(t)),
-		"exocompute_resource_group_region": config.StringVariable(testAzureExocomputeResourceGroupRegion(t)),
-		"app_id":                           config.StringVariable(testAzurePrincipalID(t)),
+		"credentials":                      config.StringVariable(acctest.AzureCredentials(t)),
+		"tenant_domain":                    config.StringVariable(acctest.AzureTenantDomain(t)),
+		"subscription_id":                  config.StringVariable(acctest.AzureSubscriptionID(t)),
+		"subscription_name":                config.StringVariable(acctest.AzureSubscriptionName(t)),
+		"resource_group_name":              config.StringVariable(acctest.AzureResourceGroupName(t)),
+		"resource_group_region":            config.StringVariable(acctest.AzureResourceGroupRegion(t)),
+		"exocompute_region":                config.StringVariable(acctest.AzureExocomputeRegion(t)),
+		"exocompute_resource_group_name":   config.StringVariable(acctest.AzureExocomputeResourceGroupName(t)),
+		"exocompute_resource_group_region": config.StringVariable(acctest.AzureExocomputeResourceGroupRegion(t)),
+		"app_id":                           config.StringVariable(acctest.AzurePrincipalID(t)),
 		"url":                              config.StringVariable("terraformtest.azurecr.io"),
 	}
 
@@ -128,8 +130,8 @@ func TestAccAzurePrivateContainerRegistryResource(t *testing.T) {
 		},
 		ProtoV6ProviderFactories: protoV6ProviderFactories,
 		CheckDestroy: resource.ComposeAggregateTestCheckFunc(
-			azurePrivateContainerRegistryCheckDestroy(t),
-			azureSubscriptionCheckDestroy(t),
+			acctest.AzurePrivateContainerRegistryCheckDestroy(t),
+			acctest.AzureSubscriptionCheckDestroy(t),
 		),
 		Steps: []resource.TestStep{{
 			// Verify that the private container registry can be registered for
@@ -138,28 +140,28 @@ func TestAccAzurePrivateContainerRegistryResource(t *testing.T) {
 			ConfigVariables: vars,
 			ConfigStateChecks: []statecheck.StateCheck{
 				statecheck.CompareValuePairs(
-					"rubrik_azure_private_container_registry.registry", tfjsonpath.New(keyID),
-					"rubrik_azure_subscription.subscription", tfjsonpath.New(keyID),
+					"rubrik_azure_private_container_registry.registry", tfjsonpath.New(shared.KeyID),
+					"rubrik_azure_subscription.subscription", tfjsonpath.New(shared.KeyID),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"rubrik_azure_private_container_registry.registry", tfjsonpath.New(keyCloudAccountID),
-					"rubrik_azure_subscription.subscription", tfjsonpath.New(keyID),
+					"rubrik_azure_private_container_registry.registry", tfjsonpath.New(shared.KeyCloudAccountID),
+					"rubrik_azure_subscription.subscription", tfjsonpath.New(shared.KeyID),
 					compare.ValuesSame()),
 				statecheck.ExpectKnownValue("rubrik_azure_private_container_registry.registry",
-					tfjsonpath.New(keyAppID), knownvalue.StringExact(testAzurePrincipalID(t))),
+					tfjsonpath.New(shared.KeyAppID), knownvalue.StringExact(acctest.AzurePrincipalID(t))),
 				statecheck.ExpectKnownValue("rubrik_azure_private_container_registry.registry",
-					tfjsonpath.New(keyURL), knownvalue.StringExact("terraformtest.azurecr.io")),
+					tfjsonpath.New(shared.KeyURL), knownvalue.StringExact("terraformtest.azurecr.io")),
 				statecheck.ExpectIdentity("rubrik_azure_private_container_registry.registry",
 					map[string]knownvalue.Check{
-						keyID: NonNullUUID(),
+						shared.KeyID: acctest.NonNullUUID(),
 					}),
 				statecheck.ExpectIdentityValueMatchesState("rubrik_azure_private_container_registry.registry",
-					tfjsonpath.New(keyID)),
+					tfjsonpath.New(shared.KeyID)),
 			},
 		}, {
 			// Verify that the url is updated in place.
 			Config: conf,
-			ConfigVariables: testVariables(t, vars, config.Variables{
+			ConfigVariables: acctest.Variables(t, vars, config.Variables{
 				"url": config.StringVariable("terraformtestupdated.azurecr.io"),
 			}),
 			ConfigPlanChecks: resource.ConfigPlanChecks{
@@ -170,14 +172,14 @@ func TestAccAzurePrivateContainerRegistryResource(t *testing.T) {
 			},
 			ConfigStateChecks: []statecheck.StateCheck{
 				statecheck.ExpectKnownValue("rubrik_azure_private_container_registry.registry",
-					tfjsonpath.New(keyURL), knownvalue.StringExact("terraformtestupdated.azurecr.io")),
+					tfjsonpath.New(shared.KeyURL), knownvalue.StringExact("terraformtestupdated.azurecr.io")),
 				statecheck.ExpectIdentityValueMatchesState("rubrik_azure_private_container_registry.registry",
-					tfjsonpath.New(keyID)),
+					tfjsonpath.New(shared.KeyID)),
 			},
 		}, {
 			// Terraform import.
 			Config: conf,
-			ConfigVariables: testVariables(t, vars, config.Variables{
+			ConfigVariables: acctest.Variables(t, vars, config.Variables{
 				"url": config.StringVariable("terraformtestupdated.azurecr.io"),
 			}),
 			ResourceName:      "rubrik_azure_private_container_registry.registry",
@@ -187,7 +189,7 @@ func TestAccAzurePrivateContainerRegistryResource(t *testing.T) {
 		}, {
 			// import {} block with id attribute.
 			Config: conf,
-			ConfigVariables: testVariables(t, vars, config.Variables{
+			ConfigVariables: acctest.Variables(t, vars, config.Variables{
 				"url": config.StringVariable("terraformtestupdated.azurecr.io"),
 			}),
 			ResourceName:    "rubrik_azure_private_container_registry.registry",
@@ -201,7 +203,7 @@ func TestAccAzurePrivateContainerRegistryResource(t *testing.T) {
 		}, {
 			// import {} block with identity attribute.
 			Config: conf,
-			ConfigVariables: testVariables(t, vars, config.Variables{
+			ConfigVariables: acctest.Variables(t, vars, config.Variables{
 				"url": config.StringVariable("terraformtestupdated.azurecr.io"),
 			}),
 			ResourceName:    "rubrik_azure_private_container_registry.registry",
@@ -290,23 +292,23 @@ func TestAccAzurePrivateContainerRegistryResource_FrameworkMigration(t *testing.
 	`
 
 	vars := config.Variables{
-		"credentials":                      config.StringVariable(testAzureCredentials(t)),
-		"tenant_domain":                    config.StringVariable(testAzureTenantDomain(t)),
-		"subscription_id":                  config.StringVariable(testAzureSubscriptionID(t)),
-		"subscription_name":                config.StringVariable(testAzureSubscriptionName(t)),
-		"resource_group_name":              config.StringVariable(testAzureResourceGroupName(t)),
-		"resource_group_region":            config.StringVariable(testAzureResourceGroupRegion(t)),
-		"exocompute_region":                config.StringVariable(testAzureExocomputeRegion(t)),
-		"exocompute_resource_group_name":   config.StringVariable(testAzureExocomputeResourceGroupName(t)),
-		"exocompute_resource_group_region": config.StringVariable(testAzureExocomputeResourceGroupRegion(t)),
-		"app_id":                           config.StringVariable(testAzurePrincipalID(t)),
+		"credentials":                      config.StringVariable(acctest.AzureCredentials(t)),
+		"tenant_domain":                    config.StringVariable(acctest.AzureTenantDomain(t)),
+		"subscription_id":                  config.StringVariable(acctest.AzureSubscriptionID(t)),
+		"subscription_name":                config.StringVariable(acctest.AzureSubscriptionName(t)),
+		"resource_group_name":              config.StringVariable(acctest.AzureResourceGroupName(t)),
+		"resource_group_region":            config.StringVariable(acctest.AzureResourceGroupRegion(t)),
+		"exocompute_region":                config.StringVariable(acctest.AzureExocomputeRegion(t)),
+		"exocompute_resource_group_name":   config.StringVariable(acctest.AzureExocomputeResourceGroupName(t)),
+		"exocompute_resource_group_region": config.StringVariable(acctest.AzureExocomputeResourceGroupRegion(t)),
+		"app_id":                           config.StringVariable(acctest.AzurePrincipalID(t)),
 		"url":                              config.StringVariable("terraformtest.azurecr.io"),
 	}
 
 	resource.Test(t, resource.TestCase{
 		CheckDestroy: resource.ComposeAggregateTestCheckFunc(
-			azurePrivateContainerRegistryCheckDestroy(t),
-			azureSubscriptionCheckDestroy(t),
+			acctest.AzurePrivateContainerRegistryCheckDestroy(t),
+			acctest.AzureSubscriptionCheckDestroy(t),
 		),
 		Steps: []resource.TestStep{{
 			// Register the private container registry using the published
@@ -321,7 +323,7 @@ func TestAccAzurePrivateContainerRegistryResource_FrameworkMigration(t *testing.
 			ConfigVariables: vars,
 			ConfigStateChecks: []statecheck.StateCheck{
 				statecheck.ExpectKnownValue("rubrik_azure_private_container_registry.registry",
-					tfjsonpath.New(keyID), NonNullUUID()),
+					tfjsonpath.New(shared.KeyID), acctest.NonNullUUID()),
 			},
 		}, {
 			// Verify that the plan is empty when the provider is upgraded to the
@@ -341,16 +343,16 @@ func TestAccAzurePrivateContainerRegistryResource_FrameworkMigration(t *testing.
 // The service principal and the subscription stay in the polaris provider.
 func TestAccAzurePrivateContainerRegistryResource_MoveState(t *testing.T) {
 	vars := config.Variables{
-		"credentials":                      config.StringVariable(testAzureCredentials(t)),
-		"tenant_domain":                    config.StringVariable(testAzureTenantDomain(t)),
-		"subscription_id":                  config.StringVariable(testAzureSubscriptionID(t)),
-		"subscription_name":                config.StringVariable(testAzureSubscriptionName(t)),
-		"resource_group_name":              config.StringVariable(testAzureResourceGroupName(t)),
-		"resource_group_region":            config.StringVariable(testAzureResourceGroupRegion(t)),
-		"exocompute_region":                config.StringVariable(testAzureExocomputeRegion(t)),
-		"exocompute_resource_group_name":   config.StringVariable(testAzureExocomputeResourceGroupName(t)),
-		"exocompute_resource_group_region": config.StringVariable(testAzureExocomputeResourceGroupRegion(t)),
-		"app_id":                           config.StringVariable(testAzurePrincipalID(t)),
+		"credentials":                      config.StringVariable(acctest.AzureCredentials(t)),
+		"tenant_domain":                    config.StringVariable(acctest.AzureTenantDomain(t)),
+		"subscription_id":                  config.StringVariable(acctest.AzureSubscriptionID(t)),
+		"subscription_name":                config.StringVariable(acctest.AzureSubscriptionName(t)),
+		"resource_group_name":              config.StringVariable(acctest.AzureResourceGroupName(t)),
+		"resource_group_region":            config.StringVariable(acctest.AzureResourceGroupRegion(t)),
+		"exocompute_region":                config.StringVariable(acctest.AzureExocomputeRegion(t)),
+		"exocompute_resource_group_name":   config.StringVariable(acctest.AzureExocomputeResourceGroupName(t)),
+		"exocompute_resource_group_region": config.StringVariable(acctest.AzureExocomputeResourceGroupRegion(t)),
+		"app_id":                           config.StringVariable(acctest.AzurePrincipalID(t)),
 		"url":                              config.StringVariable("terraformtest.azurecr.io"),
 	}
 
@@ -359,8 +361,8 @@ func TestAccAzurePrivateContainerRegistryResource_MoveState(t *testing.T) {
 			tfversion.SkipBelow(tfversion.Version1_8_0),
 		},
 		CheckDestroy: resource.ComposeAggregateTestCheckFunc(
-			azurePrivateContainerRegistryCheckDestroy(t),
-			azureSubscriptionCheckDestroy(t),
+			acctest.AzurePrivateContainerRegistryCheckDestroy(t),
+			acctest.AzureSubscriptionCheckDestroy(t),
 		),
 		Steps: []resource.TestStep{{
 			// Register the private container registry using the polaris
@@ -446,12 +448,12 @@ func TestAccAzurePrivateContainerRegistryResource_MoveState(t *testing.T) {
 					url              = var.url
 				}
 			`,
-			ConfigVariables: testVariables(t, vars, config.Variables{
-				"rsc_credentials": config.StringVariable(testCredentials(t)),
+			ConfigVariables: acctest.Variables(t, vars, config.Variables{
+				"rsc_credentials": config.StringVariable(acctest.Credentials(t)),
 			}),
 			ConfigStateChecks: []statecheck.StateCheck{
 				statecheck.ExpectKnownValue("polaris_azure_private_container_registry.registry",
-					tfjsonpath.New(keyID), NonNullUUID()),
+					tfjsonpath.New(shared.KeyID), acctest.NonNullUUID()),
 			},
 		}, {
 			// Move the private container registry to the local provider and
@@ -465,7 +467,7 @@ func TestAccAzurePrivateContainerRegistryResource_MoveState(t *testing.T) {
 			// The polaris name refers to the external provider, so only the
 			// rubrik name is served locally.
 			ProtoV6ProviderFactories: map[string]func() (tfprotov6.ProviderServer, error){
-				"rubrik": newMuxedProviderServer,
+				"rubrik": protoV6ProviderFactories["rubrik"],
 			},
 			Config: `
 				variable "rsc_credentials" {
@@ -547,8 +549,8 @@ func TestAccAzurePrivateContainerRegistryResource_MoveState(t *testing.T) {
 					url              = var.url
 				}
 			`,
-			ConfigVariables: testVariables(t, vars, config.Variables{
-				"rsc_credentials": config.StringVariable(testCredentials(t)),
+			ConfigVariables: acctest.Variables(t, vars, config.Variables{
+				"rsc_credentials": config.StringVariable(acctest.Credentials(t)),
 			}),
 			ConfigPlanChecks: resource.ConfigPlanChecks{
 				PreApply: []plancheck.PlanCheck{

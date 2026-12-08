@@ -25,6 +25,7 @@ import (
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/graphql/core"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/acctest"
 )
 
 // Test using the new tag block style with a single tag condition.
@@ -127,8 +128,8 @@ data "polaris_tag_rule" "default_by_name" {
 `
 
 func TestAccPolarisTagRule_singleTag(t *testing.T) {
-	config, _ := loadRSCTestConfig(t)
-	tagRule, err := makeTerraformConfig(config, tagRuleSingleTagTmpl)
+	config, _ := acctest.LoadRSCConfig(t)
+	tagRule, err := acctest.MakeTerraformConfig(config, tagRuleSingleTagTmpl)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -166,10 +167,10 @@ func TestAccPolarisTagRule_singleTag(t *testing.T) {
 }
 
 func TestAccPolarisTagRule_multiTag(t *testing.T) {
-	skipUnlessFeatureEnabled(t, core.FeatureFlagMultipleKeyValuePairsInTagRules)
+	acctest.SkipUnlessFeatureEnabled(t, core.FeatureFlagMultipleKeyValuePairsInTagRules)
 
-	config, _ := loadRSCTestConfig(t)
-	tagRule, err := makeTerraformConfig(config, tagRuleMultiTagTmpl)
+	config, _ := acctest.LoadRSCConfig(t)
+	tagRule, err := acctest.MakeTerraformConfig(config, tagRuleMultiTagTmpl)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -207,8 +208,8 @@ func TestAccPolarisTagRule_multiTag(t *testing.T) {
 }
 
 func TestAccPolarisTagRule_deprecatedStyle(t *testing.T) {
-	config, _ := loadRSCTestConfig(t)
-	tagRule, err := makeTerraformConfig(config, tagRuleDeprecatedStyleTmpl)
+	config, _ := acctest.LoadRSCConfig(t)
+	tagRule, err := acctest.MakeTerraformConfig(config, tagRuleDeprecatedStyleTmpl)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -243,8 +244,8 @@ func TestAccPolarisTagRule_deprecatedStyle(t *testing.T) {
 }
 
 func TestAccPolarisTagRule_deprecatedAllValues(t *testing.T) {
-	config, _ := loadRSCTestConfig(t)
-	tagRule, err := makeTerraformConfig(config, tagRuleDeprecatedAllValuesTmpl)
+	config, _ := acctest.LoadRSCConfig(t)
+	tagRule, err := acctest.MakeTerraformConfig(config, tagRuleDeprecatedAllValuesTmpl)
 	if err != nil {
 		t.Fatal(err)
 	}

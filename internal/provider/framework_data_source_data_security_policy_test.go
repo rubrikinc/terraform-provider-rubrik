@@ -29,14 +29,16 @@ import (
 	"github.com/hashicorp/terraform-plugin-testing/statecheck"
 	"github.com/hashicorp/terraform-plugin-testing/tfjsonpath"
 	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/graphql/core"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/acctest"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/shared"
 )
 
 func TestAccDataSecurityPolicyDataSource(t *testing.T) {
-	skipUnlessFeatureEnabled(t, core.FeatureFlagPolicyEngineEnabled)
+	acctest.SkipUnlessFeatureEnabled(t, core.FeatureFlagPolicyEngineEnabled)
 
 	resource.Test(t, resource.TestCase{
 		ProtoV6ProviderFactories: protoV6ProviderFactories,
-		CheckDestroy:             dataSecurityPolicyCheckDestroy(t),
+		CheckDestroy:             acctest.DataSecurityPolicyCheckDestroy(t),
 		Steps: []resource.TestStep{{
 			// Verify that the data source can look up the policy by ID and
 			// name.
@@ -82,87 +84,87 @@ func TestAccDataSecurityPolicyDataSource(t *testing.T) {
 			`,
 			ConfigStateChecks: []statecheck.StateCheck{
 				// Resource.
-				statecheck.ExpectKnownValue("rubrik_data_security_policy.test", tfjsonpath.New(keyID),
-					NonNullUUID()),
+				statecheck.ExpectKnownValue("rubrik_data_security_policy.test", tfjsonpath.New(shared.KeyID),
+					acctest.NonNullUUID()),
 
 				// By ID.
 				statecheck.CompareValuePairs(
-					"rubrik_data_security_policy.test", tfjsonpath.New(keyID),
-					"data.rubrik_data_security_policy.by_id", tfjsonpath.New(keyID),
+					"rubrik_data_security_policy.test", tfjsonpath.New(shared.KeyID),
+					"data.rubrik_data_security_policy.by_id", tfjsonpath.New(shared.KeyID),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"rubrik_data_security_policy.test", tfjsonpath.New(keyID),
-					"data.rubrik_data_security_policy.by_id", tfjsonpath.New(keyPolicyID),
+					"rubrik_data_security_policy.test", tfjsonpath.New(shared.KeyID),
+					"data.rubrik_data_security_policy.by_id", tfjsonpath.New(shared.KeyPolicyID),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"rubrik_data_security_policy.test", tfjsonpath.New(keyName),
-					"data.rubrik_data_security_policy.by_id", tfjsonpath.New(keyName),
+					"rubrik_data_security_policy.test", tfjsonpath.New(shared.KeyName),
+					"data.rubrik_data_security_policy.by_id", tfjsonpath.New(shared.KeyName),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"rubrik_data_security_policy.test", tfjsonpath.New(keyDescription),
-					"data.rubrik_data_security_policy.by_id", tfjsonpath.New(keyDescription),
+					"rubrik_data_security_policy.test", tfjsonpath.New(shared.KeyDescription),
+					"data.rubrik_data_security_policy.by_id", tfjsonpath.New(shared.KeyDescription),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"rubrik_data_security_policy.test", tfjsonpath.New(keyCategory),
-					"data.rubrik_data_security_policy.by_id", tfjsonpath.New(keyCategory),
+					"rubrik_data_security_policy.test", tfjsonpath.New(shared.KeyCategory),
+					"data.rubrik_data_security_policy.by_id", tfjsonpath.New(shared.KeyCategory),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"rubrik_data_security_policy.test", tfjsonpath.New(keySeverity),
-					"data.rubrik_data_security_policy.by_id", tfjsonpath.New(keySeverity),
+					"rubrik_data_security_policy.test", tfjsonpath.New(shared.KeySeverity),
+					"data.rubrik_data_security_policy.by_id", tfjsonpath.New(shared.KeySeverity),
 					compare.ValuesSame()),
-				statecheck.ExpectKnownValue("data.rubrik_data_security_policy.by_id", tfjsonpath.New(keyEnabled),
+				statecheck.ExpectKnownValue("data.rubrik_data_security_policy.by_id", tfjsonpath.New(shared.KeyEnabled),
 					knownvalue.Bool(true)),
-				statecheck.ExpectKnownValue("data.rubrik_data_security_policy.by_id", tfjsonpath.New(keyPredefined),
+				statecheck.ExpectKnownValue("data.rubrik_data_security_policy.by_id", tfjsonpath.New(shared.KeyPredefined),
 					knownvalue.Bool(false)),
 				statecheck.CompareValuePairs(
-					"rubrik_data_security_policy.test", tfjsonpath.New(keyObjectFilter),
-					"data.rubrik_data_security_policy.by_id", tfjsonpath.New(keyObjectFilter),
+					"rubrik_data_security_policy.test", tfjsonpath.New(shared.KeyObjectFilter),
+					"data.rubrik_data_security_policy.by_id", tfjsonpath.New(shared.KeyObjectFilter),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"rubrik_data_security_policy.test", tfjsonpath.New(keyIdentityFilter),
-					"data.rubrik_data_security_policy.by_id", tfjsonpath.New(keyIdentityFilter),
+					"rubrik_data_security_policy.test", tfjsonpath.New(shared.KeyIdentityFilter),
+					"data.rubrik_data_security_policy.by_id", tfjsonpath.New(shared.KeyIdentityFilter),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"rubrik_data_security_policy.test", tfjsonpath.New(keyThresholdFilter),
-					"data.rubrik_data_security_policy.by_id", tfjsonpath.New(keyThresholdFilter),
+					"rubrik_data_security_policy.test", tfjsonpath.New(shared.KeyThresholdFilter),
+					"data.rubrik_data_security_policy.by_id", tfjsonpath.New(shared.KeyThresholdFilter),
 					compare.ValuesSame()),
 
 				// By Name.
 				statecheck.CompareValuePairs(
-					"rubrik_data_security_policy.test", tfjsonpath.New(keyID),
-					"data.rubrik_data_security_policy.by_name", tfjsonpath.New(keyID),
+					"rubrik_data_security_policy.test", tfjsonpath.New(shared.KeyID),
+					"data.rubrik_data_security_policy.by_name", tfjsonpath.New(shared.KeyID),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"rubrik_data_security_policy.test", tfjsonpath.New(keyName),
-					"data.rubrik_data_security_policy.by_name", tfjsonpath.New(keyName),
+					"rubrik_data_security_policy.test", tfjsonpath.New(shared.KeyName),
+					"data.rubrik_data_security_policy.by_name", tfjsonpath.New(shared.KeyName),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"rubrik_data_security_policy.test", tfjsonpath.New(keyDescription),
-					"data.rubrik_data_security_policy.by_name", tfjsonpath.New(keyDescription),
+					"rubrik_data_security_policy.test", tfjsonpath.New(shared.KeyDescription),
+					"data.rubrik_data_security_policy.by_name", tfjsonpath.New(shared.KeyDescription),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"rubrik_data_security_policy.test", tfjsonpath.New(keyCategory),
-					"data.rubrik_data_security_policy.by_name", tfjsonpath.New(keyCategory),
+					"rubrik_data_security_policy.test", tfjsonpath.New(shared.KeyCategory),
+					"data.rubrik_data_security_policy.by_name", tfjsonpath.New(shared.KeyCategory),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"rubrik_data_security_policy.test", tfjsonpath.New(keySeverity),
-					"data.rubrik_data_security_policy.by_name", tfjsonpath.New(keySeverity),
+					"rubrik_data_security_policy.test", tfjsonpath.New(shared.KeySeverity),
+					"data.rubrik_data_security_policy.by_name", tfjsonpath.New(shared.KeySeverity),
 					compare.ValuesSame()),
-				statecheck.ExpectKnownValue("data.rubrik_data_security_policy.by_name", tfjsonpath.New(keyEnabled),
+				statecheck.ExpectKnownValue("data.rubrik_data_security_policy.by_name", tfjsonpath.New(shared.KeyEnabled),
 					knownvalue.Bool(true)),
-				statecheck.ExpectKnownValue("data.rubrik_data_security_policy.by_name", tfjsonpath.New(keyPredefined),
+				statecheck.ExpectKnownValue("data.rubrik_data_security_policy.by_name", tfjsonpath.New(shared.KeyPredefined),
 					knownvalue.Bool(false)),
 				statecheck.CompareValuePairs(
-					"rubrik_data_security_policy.test", tfjsonpath.New(keyObjectFilter),
-					"data.rubrik_data_security_policy.by_name", tfjsonpath.New(keyObjectFilter),
+					"rubrik_data_security_policy.test", tfjsonpath.New(shared.KeyObjectFilter),
+					"data.rubrik_data_security_policy.by_name", tfjsonpath.New(shared.KeyObjectFilter),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"rubrik_data_security_policy.test", tfjsonpath.New(keyIdentityFilter),
-					"data.rubrik_data_security_policy.by_name", tfjsonpath.New(keyIdentityFilter),
+					"rubrik_data_security_policy.test", tfjsonpath.New(shared.KeyIdentityFilter),
+					"data.rubrik_data_security_policy.by_name", tfjsonpath.New(shared.KeyIdentityFilter),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"rubrik_data_security_policy.test", tfjsonpath.New(keyThresholdFilter),
-					"data.rubrik_data_security_policy.by_name", tfjsonpath.New(keyThresholdFilter),
+					"rubrik_data_security_policy.test", tfjsonpath.New(shared.KeyThresholdFilter),
+					"data.rubrik_data_security_policy.by_name", tfjsonpath.New(shared.KeyThresholdFilter),
 					compare.ValuesSame()),
 			},
 		}},

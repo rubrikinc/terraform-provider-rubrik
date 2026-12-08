@@ -30,13 +30,14 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-go/tftypes"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/shared"
 )
 
 // TestGCPServiceAccountMoveState moves hand-built v0 and v1 source states and
 // checks the resulting target state.
 func TestGCPServiceAccountMoveState(t *testing.T) {
 	ctx := context.Background()
-	r := &gcpServiceAccountResource{prefix: keyRubrik}
+	r := &gcpServiceAccountResource{prefix: shared.KeyRubrik}
 
 	var schemaRes resource.SchemaResponse
 	r.Schema(ctx, resource.SchemaRequest{}, &schemaRes)
@@ -53,10 +54,10 @@ func TestGCPServiceAccountMoveState(t *testing.T) {
 		return tfsdk.State{
 			Schema: gcpServiceAccountSourceSchema,
 			Raw: tftypes.NewValue(sourceType, map[string]tftypes.Value{
-				keyID:              tftypes.NewValue(tftypes.String, id),
-				keyCredentials:     tftypes.NewValue(tftypes.String, "key"),
-				keyName:            tftypes.NewValue(tftypes.String, nameValue),
-				keyPermissionsHash: tftypes.NewValue(tftypes.String, nil),
+				shared.KeyID:              tftypes.NewValue(tftypes.String, id),
+				shared.KeyCredentials:     tftypes.NewValue(tftypes.String, "key"),
+				shared.KeyName:            tftypes.NewValue(tftypes.String, nameValue),
+				shared.KeyPermissionsHash: tftypes.NewValue(tftypes.String, nil),
 			}),
 		}
 	}

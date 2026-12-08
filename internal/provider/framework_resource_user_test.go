@@ -32,16 +32,18 @@ import (
 	"github.com/hashicorp/terraform-plugin-testing/statecheck"
 	"github.com/hashicorp/terraform-plugin-testing/tfjsonpath"
 	"github.com/hashicorp/terraform-plugin-testing/tfversion"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/acctest"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/shared"
 )
 
 func TestAccUserResource(t *testing.T) {
 	vars := config.Variables{
-		"user_email": config.StringVariable(testUserEmail(t)),
+		"user_email": config.StringVariable(acctest.UserEmail(t)),
 	}
 
 	resource.Test(t, resource.TestCase{
 		ProtoV6ProviderFactories: protoV6ProviderFactories,
-		CheckDestroy:             userCheckDestroy(t),
+		CheckDestroy:             acctest.UserCheckDestroy(t),
 		Steps: []resource.TestStep{{
 			// Verify that the resource can be created with one role.
 			Config: `
@@ -79,26 +81,26 @@ func TestAccUserResource(t *testing.T) {
 			`,
 			ConfigVariables: vars,
 			ConfigStateChecks: []statecheck.StateCheck{
-				statecheck.ExpectKnownValue("rubrik_user.user", tfjsonpath.New(keyID),
+				statecheck.ExpectKnownValue("rubrik_user.user", tfjsonpath.New(shared.KeyID),
 					knownvalue.NotNull()),
-				statecheck.ExpectKnownValue("rubrik_user.user", tfjsonpath.New(keyEmail),
-					knownvalue.StringExact(testUserEmail(t))),
-				statecheck.ExpectKnownValue("rubrik_user.user", tfjsonpath.New(keyDomain),
+				statecheck.ExpectKnownValue("rubrik_user.user", tfjsonpath.New(shared.KeyEmail),
+					knownvalue.StringExact(acctest.UserEmail(t))),
+				statecheck.ExpectKnownValue("rubrik_user.user", tfjsonpath.New(shared.KeyDomain),
 					knownvalue.StringExact("LOCAL")),
-				statecheck.ExpectKnownValue("rubrik_user.user", tfjsonpath.New(keyStatus),
+				statecheck.ExpectKnownValue("rubrik_user.user", tfjsonpath.New(shared.KeyStatus),
 					knownvalue.StringExact("ACTIVE")),
-				statecheck.ExpectKnownValue("rubrik_user.user", tfjsonpath.New(keyIsAccountOwner),
+				statecheck.ExpectKnownValue("rubrik_user.user", tfjsonpath.New(shared.KeyIsAccountOwner),
 					knownvalue.Bool(false)),
-				statecheck.ExpectKnownValue("rubrik_user.user", tfjsonpath.New(keyRoleIDs),
+				statecheck.ExpectKnownValue("rubrik_user.user", tfjsonpath.New(shared.KeyRoleIDs),
 					knownvalue.SetSizeExact(1)),
 				statecheck.CompareValueCollection(
-					"rubrik_user.user", []tfjsonpath.Path{tfjsonpath.New(keyRoleIDs)},
-					"rubrik_custom_role.auditor", tfjsonpath.New(keyID),
+					"rubrik_user.user", []tfjsonpath.Path{tfjsonpath.New(shared.KeyRoleIDs)},
+					"rubrik_custom_role.auditor", tfjsonpath.New(shared.KeyID),
 					compare.ValuesSame()),
 				statecheck.ExpectIdentity("rubrik_user.user", map[string]knownvalue.Check{
-					keyID: knownvalue.NotNull(),
+					shared.KeyID: knownvalue.NotNull(),
 				}),
-				statecheck.ExpectIdentityValueMatchesState("rubrik_user.user", tfjsonpath.New(keyID)),
+				statecheck.ExpectIdentityValueMatchesState("rubrik_user.user", tfjsonpath.New(shared.KeyID)),
 			},
 		}, {
 			// Verify that the resource can be updated with an additional role.
@@ -158,20 +160,20 @@ func TestAccUserResource(t *testing.T) {
 			`,
 			ConfigVariables: vars,
 			ConfigStateChecks: []statecheck.StateCheck{
-				statecheck.ExpectKnownValue("rubrik_user.user", tfjsonpath.New(keyRoleIDs),
+				statecheck.ExpectKnownValue("rubrik_user.user", tfjsonpath.New(shared.KeyRoleIDs),
 					knownvalue.SetSizeExact(2)),
 				statecheck.CompareValueCollection(
-					"rubrik_user.user", []tfjsonpath.Path{tfjsonpath.New(keyRoleIDs)},
-					"rubrik_custom_role.auditor", tfjsonpath.New(keyID),
+					"rubrik_user.user", []tfjsonpath.Path{tfjsonpath.New(shared.KeyRoleIDs)},
+					"rubrik_custom_role.auditor", tfjsonpath.New(shared.KeyID),
 					compare.ValuesSame()),
 				statecheck.CompareValueCollection(
-					"rubrik_user.user", []tfjsonpath.Path{tfjsonpath.New(keyRoleIDs)},
-					"rubrik_custom_role.cluster_viewer", tfjsonpath.New(keyID),
+					"rubrik_user.user", []tfjsonpath.Path{tfjsonpath.New(shared.KeyRoleIDs)},
+					"rubrik_custom_role.cluster_viewer", tfjsonpath.New(shared.KeyID),
 					compare.ValuesSame()),
 				statecheck.ExpectIdentity("rubrik_user.user", map[string]knownvalue.Check{
-					keyID: knownvalue.NotNull(),
+					shared.KeyID: knownvalue.NotNull(),
 				}),
-				statecheck.ExpectIdentityValueMatchesState("rubrik_user.user", tfjsonpath.New(keyID)),
+				statecheck.ExpectIdentityValueMatchesState("rubrik_user.user", tfjsonpath.New(shared.KeyID)),
 			},
 		}, {
 			// Terraform import.
@@ -253,12 +255,12 @@ func TestAccUserResource_FrameworkMigration(t *testing.T) {
 	`
 
 	vars := config.Variables{
-		"credentials": config.StringVariable(testCredentials(t)),
-		"user_email":  config.StringVariable(testUserEmail(t)),
+		"credentials": config.StringVariable(acctest.Credentials(t)),
+		"user_email":  config.StringVariable(acctest.UserEmail(t)),
 	}
 
 	resource.Test(t, resource.TestCase{
-		CheckDestroy: userCheckDestroy(t),
+		CheckDestroy: acctest.UserCheckDestroy(t),
 		Steps: []resource.TestStep{{
 			ExternalProviders: map[string]resource.ExternalProvider{
 				"polaris": {
@@ -282,8 +284,8 @@ func TestAccUserResource_FrameworkMigration(t *testing.T) {
 // rubrik_user resource using the moved {} block.
 func TestAccUserResource_MoveState(t *testing.T) {
 	vars := config.Variables{
-		"credentials": config.StringVariable(testCredentials(t)),
-		"user_email":  config.StringVariable(testUserEmail(t)),
+		"credentials": config.StringVariable(acctest.Credentials(t)),
+		"user_email":  config.StringVariable(acctest.UserEmail(t)),
 		"role_name":   config.StringVariable("Test MoveState Auditor " + uuid.New().String()),
 	}
 
@@ -291,7 +293,7 @@ func TestAccUserResource_MoveState(t *testing.T) {
 		TerraformVersionChecks: []tfversion.TerraformVersionCheck{
 			tfversion.SkipBelow(tfversion.Version1_8_0),
 		},
-		CheckDestroy: userCheckDestroy(t),
+		CheckDestroy: acctest.UserCheckDestroy(t),
 		Steps: []resource.TestStep{{
 			ExternalProviders: map[string]resource.ExternalProvider{
 				"polaris": {

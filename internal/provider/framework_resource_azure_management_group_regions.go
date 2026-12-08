@@ -35,6 +35,7 @@ import (
 	gqlazure "github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/graphql/azure"
 	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/graphql/core"
 	regions "github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/graphql/regions/azure"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/shared"
 )
 
 func (r *azureManagementGroupResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, res *resource.ModifyPlanResponse) {
@@ -55,7 +56,7 @@ func (r *azureManagementGroupResource) ModifyPlan(ctx context.Context, req resou
 	if slices.ContainsFunc(state.Regions.Elements(), func(oldRegion attr.Value) bool {
 		return !slices.ContainsFunc(plan.Regions.Elements(), oldRegion.Equal)
 	}) {
-		res.Diagnostics.AddAttributeError(path.Root(keyRegions), "Region removal is not supported", "Existing regions must be retained. You can only add regions to an existing management group resource.")
+		res.Diagnostics.AddAttributeError(path.Root(shared.KeyRegions), "Region removal is not supported", "Existing regions must be retained. You can only add regions to an existing management group resource.")
 		return
 	}
 	// Unknown values can be resolved only at apply. Recheck them there.
@@ -67,7 +68,7 @@ func (r *azureManagementGroupResource) ModifyPlan(ctx context.Context, req resou
 		return
 	}
 	if !state.Feature.Equal(plan.Feature) || !state.SubscriptionIDs.Equal(plan.SubscriptionIDs) {
-		res.Diagnostics.AddAttributeError(path.Root(keyRegions), "Apply region additions separately", "Do not change subscriptions or features in the same apply as a region addition.")
+		res.Diagnostics.AddAttributeError(path.Root(shared.KeyRegions), "Apply region additions separately", "Do not change subscriptions or features in the same apply as a region addition.")
 	}
 }
 

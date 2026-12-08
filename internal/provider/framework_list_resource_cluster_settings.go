@@ -31,6 +31,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-log/tflog"
 	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/cluster"
 	gqlcluster "github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/graphql/cluster"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/shared"
 )
 
 const listResourceClusterSettingsDescription = `
@@ -44,7 +45,7 @@ var (
 )
 
 type clusterSettingsListResource struct {
-	client *client
+	client *shared.Client
 }
 
 type clusterSettingsListConfigModel struct {
@@ -59,20 +60,20 @@ func newClusterSettingsListResource() list.ListResource {
 func (r *clusterSettingsListResource) Metadata(ctx context.Context, req resource.MetadataRequest, res *resource.MetadataResponse) {
 	tflog.Trace(ctx, "clusterSettingsListResource.Metadata")
 
-	res.TypeName = keyRubrik + "_" + keyClusterSettings
+	res.TypeName = shared.KeyRubrik + "_" + shared.KeyClusterSettings
 }
 
 func (r *clusterSettingsListResource) ListResourceConfigSchema(ctx context.Context, _ list.ListResourceSchemaRequest, res *list.ListResourceSchemaResponse) {
 	tflog.Trace(ctx, "clusterSettingsListResource.ListResourceConfigSchema")
 
 	res.Schema = listschema.Schema{
-		Description: description(listResourceClusterSettingsDescription),
+		Description: shared.Description(listResourceClusterSettingsDescription),
 		Attributes: map[string]listschema.Attribute{
-			keyName: listschema.StringAttribute{
+			shared.KeyName: listschema.StringAttribute{
 				Optional:    true,
 				Description: "Filter clusters by name (exact match).",
 			},
-			keyVersion: listschema.StringAttribute{
+			shared.KeyVersion: listschema.StringAttribute{
 				Optional:    true,
 				Description: "Filter clusters by installed CDM version (exact match).",
 			},
@@ -86,7 +87,7 @@ func (r *clusterSettingsListResource) Configure(ctx context.Context, req resourc
 	if req.ProviderData == nil {
 		return
 	}
-	r.client = req.ProviderData.(*client)
+	r.client = req.ProviderData.(*shared.Client)
 }
 
 func (r *clusterSettingsListResource) List(ctx context.Context, req list.ListRequest, stream *list.ListResultsStream) {
@@ -99,7 +100,7 @@ func (r *clusterSettingsListResource) List(ctx context.Context, req list.ListReq
 		return
 	}
 
-	polarisClient, err := r.client.polaris()
+	polarisClient, err := r.client.Polaris()
 	if err != nil {
 		diags.AddError("RSC client error", err.Error())
 		stream.Results = list.ListResultsStreamDiagnostics(diags)
@@ -127,7 +128,7 @@ func (r *clusterSettingsListResource) List(ctx context.Context, req list.ListReq
 	// schema's timeouts attribute.
 	nullTimeouts := timeouts.Value{Object: types.ObjectNull(nil)}
 	if obj, ok := req.ResourceSchema.Type().(types.ObjectType); ok {
-		if t, ok := obj.AttrTypes[keyTimeouts].(types.ObjectType); ok {
+		if t, ok := obj.AttrTypes[shared.KeyTimeouts].(types.ObjectType); ok {
 			nullTimeouts = timeouts.Value{Object: types.ObjectNull(t.AttrTypes)}
 		}
 	}

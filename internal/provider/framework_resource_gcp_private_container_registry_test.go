@@ -34,6 +34,8 @@ import (
 	"github.com/hashicorp/terraform-plugin-testing/statecheck"
 	"github.com/hashicorp/terraform-plugin-testing/tfjsonpath"
 	"github.com/hashicorp/terraform-plugin-testing/tfversion"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/acctest"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/shared"
 )
 
 const gcpPrivateContainerRegistryTmpl = `
@@ -99,14 +101,14 @@ resource "rubrik_gcp_private_container_registry" "default" {
 // Artifact Registry repository in the pcr.registryUrl field. The service account
 // in the GCP credentials is the service account registered with RSC.
 func TestAccGcpPrivateContainerRegistryResource(t *testing.T) {
-	skipUnlessFeatureEnabled(t, FeatureFlagGCPPrivateContainerRegistry)
+	acctest.SkipUnlessFeatureEnabled(t, shared.FeatureFlagGCPPrivateContainerRegistry)
 
-	testConfig, project := loadGCPTestConfig(t)
+	conf, project := acctest.LoadGCPConfig(t)
 	if project.PCR.RegistryURL == "" {
 		t.Skip("GCP test project file has no pcr.registryUrl")
 	}
 
-	tfConfig, err := makeTerraformConfig(testConfig, gcpPrivateContainerRegistryTmpl)
+	tfConfig, err := acctest.MakeTerraformConfig(conf, gcpPrivateContainerRegistryTmpl)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -119,9 +121,9 @@ func TestAccGcpPrivateContainerRegistryResource(t *testing.T) {
 	// The service account in the GCP credentials file is the service account
 	// registered with RSC, and the one the Google provider mints the ownership
 	// token for.
-	credentialsFile := os.Getenv(gcpCredentialsEnv)
+	credentialsFile := os.Getenv(acctest.GCPCredentialsEnv)
 	if credentialsFile == "" {
-		t.Skipf("Environment variable %s not set", gcpCredentialsEnv)
+		t.Skipf("Environment variable %s not set", acctest.GCPCredentialsEnv)
 	}
 	buf, err := os.ReadFile(credentialsFile)
 	if err != nil {
@@ -159,8 +161,8 @@ func TestAccGcpPrivateContainerRegistryResource(t *testing.T) {
 			tfversion.SkipBelow(tfversion.Version1_12_0),
 		},
 		CheckDestroy: resource.ComposeAggregateTestCheckFunc(
-			gcpPrivateContainerRegistryCheckDestroy(t),
-			gcpProjectCheckDestroy(t),
+			acctest.GCPPrivateContainerRegistryCheckDestroy(t),
+			acctest.GCPProjectCheckDestroy(t),
 		),
 		Steps: []resource.TestStep{{
 			// Verify that an invalid registry URL is rejected at plan time. Steps
@@ -183,19 +185,19 @@ func TestAccGcpPrivateContainerRegistryResource(t *testing.T) {
 			Config:          tfConfig,
 			ConfigVariables: variables(email, url),
 			ConfigStateChecks: []statecheck.StateCheck{
-				statecheck.CompareValuePairs(name, tfjsonpath.New(keyID),
-					"rubrik_gcp_project.default", tfjsonpath.New(keyID), compare.ValuesSame()),
-				statecheck.CompareValuePairs(name, tfjsonpath.New(keyCloudAccountID),
-					"rubrik_gcp_project.default", tfjsonpath.New(keyID), compare.ValuesSame()),
-				statecheck.ExpectKnownValue(name, tfjsonpath.New(keyServiceAccountEmail),
+				statecheck.CompareValuePairs(name, tfjsonpath.New(shared.KeyID),
+					"rubrik_gcp_project.default", tfjsonpath.New(shared.KeyID), compare.ValuesSame()),
+				statecheck.CompareValuePairs(name, tfjsonpath.New(shared.KeyCloudAccountID),
+					"rubrik_gcp_project.default", tfjsonpath.New(shared.KeyID), compare.ValuesSame()),
+				statecheck.ExpectKnownValue(name, tfjsonpath.New(shared.KeyServiceAccountEmail),
 					knownvalue.StringExact(email)),
-				statecheck.ExpectKnownValue(name, tfjsonpath.New(keyURL), knownvalue.StringExact(url)),
-				statecheck.ExpectKnownValue(name, tfjsonpath.New(keyServiceAccountOwnershipToken),
+				statecheck.ExpectKnownValue(name, tfjsonpath.New(shared.KeyURL), knownvalue.StringExact(url)),
+				statecheck.ExpectKnownValue(name, tfjsonpath.New(shared.KeyServiceAccountOwnershipToken),
 					knownvalue.Null()),
 				statecheck.ExpectIdentity(name, map[string]knownvalue.Check{
-					keyID: NonNullUUID(),
+					shared.KeyID: acctest.NonNullUUID(),
 				}),
-				statecheck.ExpectIdentityValueMatchesState(name, tfjsonpath.New(keyID)),
+				statecheck.ExpectIdentityValueMatchesState(name, tfjsonpath.New(shared.KeyID)),
 			},
 		}, {
 			// Verify that the url can be updated in place, and that the ID does
@@ -208,10 +210,10 @@ func TestAccGcpPrivateContainerRegistryResource(t *testing.T) {
 				},
 			},
 			ConfigStateChecks: []statecheck.StateCheck{
-				statecheck.CompareValuePairs(name, tfjsonpath.New(keyID),
-					"rubrik_gcp_project.default", tfjsonpath.New(keyID), compare.ValuesSame()),
-				statecheck.ExpectKnownValue(name, tfjsonpath.New(keyURL), knownvalue.StringExact(updatedURL)),
-				statecheck.ExpectIdentityValueMatchesState(name, tfjsonpath.New(keyID)),
+				statecheck.CompareValuePairs(name, tfjsonpath.New(shared.KeyID),
+					"rubrik_gcp_project.default", tfjsonpath.New(shared.KeyID), compare.ValuesSame()),
+				statecheck.ExpectKnownValue(name, tfjsonpath.New(shared.KeyURL), knownvalue.StringExact(updatedURL)),
+				statecheck.ExpectIdentityValueMatchesState(name, tfjsonpath.New(shared.KeyID)),
 			},
 		}, {
 			// Terraform import.

@@ -35,18 +35,20 @@ import (
 	"github.com/hashicorp/terraform-plugin-testing/statecheck"
 	"github.com/hashicorp/terraform-plugin-testing/tfjsonpath"
 	"github.com/hashicorp/terraform-plugin-testing/tfversion"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/acctest"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/shared"
 )
 
 // TestAccAzureRCVArchivalLocationResource creates, updates and imports an RCV
 // Azure archival location encrypted with a key RCV creates and manages.
 func TestAccAzureRCVArchivalLocationResource(t *testing.T) {
-	skipUnlessAzureRCVDefined(t)
+	acctest.SkipUnlessAzureRCVDefined(t)
 
-	name := testUniqueName(t)
+	name := acctest.UniqueName(t)
 
 	resource.Test(t, resource.TestCase{
 		ProtoV6ProviderFactories: protoV6ProviderFactories,
-		CheckDestroy:             azureRCVArchivalLocationCheckDestroy(t),
+		CheckDestroy:             acctest.AzureRCVArchivalLocationCheckDestroy(t),
 		Steps: []resource.TestStep{{
 			// Verify that the resource can be created.
 			Config: `
@@ -71,30 +73,30 @@ func TestAccAzureRCVArchivalLocationResource(t *testing.T) {
 			`,
 			ConfigVariables: config.Variables{
 				"name":       config.StringVariable(name),
-				"region":     config.StringVariable(testAzureRCVRegion(t)),
+				"region":     config.StringVariable(acctest.AzureRCVRegion(t)),
 				"tier":       config.StringVariable("BACKUP"),
 				"redundancy": config.StringVariable("SINGLE_ZONE"),
 			},
 			ConfigStateChecks: []statecheck.StateCheck{
-				statecheck.ExpectKnownValue("rubrik_azure_rcv_archival_location.location", tfjsonpath.New(keyID),
-					NonNullUUID()),
-				statecheck.ExpectKnownValue("rubrik_azure_rcv_archival_location.location", tfjsonpath.New(keyName),
+				statecheck.ExpectKnownValue("rubrik_azure_rcv_archival_location.location", tfjsonpath.New(shared.KeyID),
+					acctest.NonNullUUID()),
+				statecheck.ExpectKnownValue("rubrik_azure_rcv_archival_location.location", tfjsonpath.New(shared.KeyName),
 					knownvalue.StringExact(name)),
-				statecheck.ExpectKnownValue("rubrik_azure_rcv_archival_location.location", tfjsonpath.New(keyRegion),
-					knownvalue.StringExact(testAzureRCVRegion(t))),
-				statecheck.ExpectKnownValue("rubrik_azure_rcv_archival_location.location", tfjsonpath.New(keyTier),
+				statecheck.ExpectKnownValue("rubrik_azure_rcv_archival_location.location", tfjsonpath.New(shared.KeyRegion),
+					knownvalue.StringExact(acctest.AzureRCVRegion(t))),
+				statecheck.ExpectKnownValue("rubrik_azure_rcv_archival_location.location", tfjsonpath.New(shared.KeyTier),
 					knownvalue.StringExact("BACKUP")),
 				statecheck.ExpectKnownValue("rubrik_azure_rcv_archival_location.location",
-					tfjsonpath.New(keyRedundancy), knownvalue.StringExact("SINGLE_ZONE")),
+					tfjsonpath.New(shared.KeyRedundancy), knownvalue.StringExact("SINGLE_ZONE")),
 				statecheck.ExpectKnownValue("rubrik_azure_rcv_archival_location.location",
-					tfjsonpath.New(keyLockDurationDays), knownvalue.NotNull()),
+					tfjsonpath.New(shared.KeyLockDurationDays), knownvalue.NotNull()),
 				statecheck.ExpectKnownValue("rubrik_azure_rcv_archival_location.location",
-					tfjsonpath.New(keyKeyVaultKey), knownvalue.ListSizeExact(0)),
+					tfjsonpath.New(shared.KeyKeyVaultKey), knownvalue.ListSizeExact(0)),
 				statecheck.ExpectIdentity("rubrik_azure_rcv_archival_location.location", map[string]knownvalue.Check{
-					keyID: NonNullUUID(),
+					shared.KeyID: acctest.NonNullUUID(),
 				}),
 				statecheck.ExpectIdentityValueMatchesState("rubrik_azure_rcv_archival_location.location",
-					tfjsonpath.New(keyID)),
+					tfjsonpath.New(shared.KeyID)),
 			},
 		}, {
 			// Verify that the name is updated in place. The tier and the
@@ -121,7 +123,7 @@ func TestAccAzureRCVArchivalLocationResource(t *testing.T) {
 			`,
 			ConfigVariables: config.Variables{
 				"name":       config.StringVariable(name + " Update"),
-				"region":     config.StringVariable(testAzureRCVRegion(t)),
+				"region":     config.StringVariable(acctest.AzureRCVRegion(t)),
 				"tier":       config.StringVariable("BACKUP"),
 				"redundancy": config.StringVariable("SINGLE_ZONE"),
 			},
@@ -132,21 +134,21 @@ func TestAccAzureRCVArchivalLocationResource(t *testing.T) {
 				},
 			},
 			ConfigStateChecks: []statecheck.StateCheck{
-				statecheck.ExpectKnownValue("rubrik_azure_rcv_archival_location.location", tfjsonpath.New(keyName),
+				statecheck.ExpectKnownValue("rubrik_azure_rcv_archival_location.location", tfjsonpath.New(shared.KeyName),
 					knownvalue.StringExact(name+" Update")),
-				statecheck.ExpectKnownValue("rubrik_azure_rcv_archival_location.location", tfjsonpath.New(keyTier),
+				statecheck.ExpectKnownValue("rubrik_azure_rcv_archival_location.location", tfjsonpath.New(shared.KeyTier),
 					knownvalue.StringExact("BACKUP")),
 				statecheck.ExpectKnownValue("rubrik_azure_rcv_archival_location.location",
-					tfjsonpath.New(keyRedundancy), knownvalue.StringExact("SINGLE_ZONE")),
+					tfjsonpath.New(shared.KeyRedundancy), knownvalue.StringExact("SINGLE_ZONE")),
 				statecheck.ExpectIdentityValueMatchesState("rubrik_azure_rcv_archival_location.location",
-					tfjsonpath.New(keyID)),
+					tfjsonpath.New(shared.KeyID)),
 			},
 		}, {
 			// Terraform import.
 			ResourceName: "rubrik_azure_rcv_archival_location.location",
 			ConfigVariables: config.Variables{
 				"name":       config.StringVariable(name + " Update"),
-				"region":     config.StringVariable(testAzureRCVRegion(t)),
+				"region":     config.StringVariable(acctest.AzureRCVRegion(t)),
 				"tier":       config.StringVariable("BACKUP"),
 				"redundancy": config.StringVariable("SINGLE_ZONE"),
 			},
@@ -158,7 +160,7 @@ func TestAccAzureRCVArchivalLocationResource(t *testing.T) {
 			ResourceName: "rubrik_azure_rcv_archival_location.location",
 			ConfigVariables: config.Variables{
 				"name":       config.StringVariable(name + " Update"),
-				"region":     config.StringVariable(testAzureRCVRegion(t)),
+				"region":     config.StringVariable(acctest.AzureRCVRegion(t)),
 				"tier":       config.StringVariable("BACKUP"),
 				"redundancy": config.StringVariable("SINGLE_ZONE"),
 			},
@@ -174,7 +176,7 @@ func TestAccAzureRCVArchivalLocationResource(t *testing.T) {
 			ResourceName: "rubrik_azure_rcv_archival_location.location",
 			ConfigVariables: config.Variables{
 				"name":       config.StringVariable(name + " Update"),
-				"region":     config.StringVariable(testAzureRCVRegion(t)),
+				"region":     config.StringVariable(acctest.AzureRCVRegion(t)),
 				"tier":       config.StringVariable("BACKUP"),
 				"redundancy": config.StringVariable("SINGLE_ZONE"),
 			},
@@ -193,9 +195,9 @@ func TestAccAzureRCVArchivalLocationResource(t *testing.T) {
 // location encrypted with an RSA key, generated by the test, and verifies that
 // changing the key version replaces the archival location.
 func TestAccAzureRCVArchivalLocationRSAKeyResource(t *testing.T) {
-	skipUnlessAzureRCVDefined(t)
+	acctest.SkipUnlessAzureRCVDefined(t)
 
-	name := testUniqueName(t)
+	name := acctest.UniqueName(t)
 
 	key1, err := rsa.GenerateKey(rand.Reader, 2048)
 	if err != nil {
@@ -219,7 +221,7 @@ func TestAccAzureRCVArchivalLocationRSAKeyResource(t *testing.T) {
 			tfversion.SkipBelow(tfversion.Version1_11_0),
 		},
 		ProtoV6ProviderFactories: protoV6ProviderFactories,
-		CheckDestroy:             azureRCVArchivalLocationCheckDestroy(t),
+		CheckDestroy:             acctest.AzureRCVArchivalLocationCheckDestroy(t),
 		Steps: []resource.TestStep{{
 			// Verify that the resource can be created with an RSA key, and that
 			// the write-only key never reaches the state.
@@ -249,19 +251,19 @@ func TestAccAzureRCVArchivalLocationRSAKeyResource(t *testing.T) {
 			`,
 			ConfigVariables: config.Variables{
 				"name":        config.StringVariable(name),
-				"region":      config.StringVariable(testAzureRCVRegion(t)),
+				"region":      config.StringVariable(acctest.AzureRCVRegion(t)),
 				"key":         config.StringVariable(string(key1InPEM)),
 				"key_version": config.StringVariable("1"),
 			},
 			ConfigStateChecks: []statecheck.StateCheck{
-				statecheck.ExpectKnownValue("rubrik_azure_rcv_archival_location.location", tfjsonpath.New(keyID),
-					NonNullUUID()),
+				statecheck.ExpectKnownValue("rubrik_azure_rcv_archival_location.location", tfjsonpath.New(shared.KeyID),
+					acctest.NonNullUUID()),
 				statecheck.ExpectKnownValue("rubrik_azure_rcv_archival_location.location",
-					tfjsonpath.New(keyEncryptionType), knownvalue.StringExact("RSA_KEY_BASED")),
+					tfjsonpath.New(shared.KeyEncryptionType), knownvalue.StringExact("RSA_KEY_BASED")),
 				statecheck.ExpectKnownValue("rubrik_azure_rcv_archival_location.location",
-					tfjsonpath.New(keyRSAKey).AtSliceIndex(0).AtMapKey(keyKey), knownvalue.Null()),
+					tfjsonpath.New(shared.KeyRSAKey).AtSliceIndex(0).AtMapKey(shared.KeyKey), knownvalue.Null()),
 				statecheck.ExpectKnownValue("rubrik_azure_rcv_archival_location.location",
-					tfjsonpath.New(keyRSAKey).AtSliceIndex(0).AtMapKey(keyVersion), knownvalue.StringExact("1")),
+					tfjsonpath.New(shared.KeyRSAKey).AtSliceIndex(0).AtMapKey(shared.KeyVersion), knownvalue.StringExact("1")),
 			},
 		}, {
 			// Verify that a new key version replaces the archival location,
@@ -292,7 +294,7 @@ func TestAccAzureRCVArchivalLocationRSAKeyResource(t *testing.T) {
 			`,
 			ConfigVariables: config.Variables{
 				"name":        config.StringVariable(name),
-				"region":      config.StringVariable(testAzureRCVRegion(t)),
+				"region":      config.StringVariable(acctest.AzureRCVRegion(t)),
 				"key":         config.StringVariable(string(key2InPEM)),
 				"key_version": config.StringVariable("2"),
 			},
@@ -304,7 +306,7 @@ func TestAccAzureRCVArchivalLocationRSAKeyResource(t *testing.T) {
 			},
 			ConfigStateChecks: []statecheck.StateCheck{
 				statecheck.ExpectKnownValue("rubrik_azure_rcv_archival_location.location",
-					tfjsonpath.New(keyRSAKey).AtSliceIndex(0).AtMapKey(keyVersion), knownvalue.StringExact("2")),
+					tfjsonpath.New(shared.KeyRSAKey).AtSliceIndex(0).AtMapKey(shared.KeyVersion), knownvalue.StringExact("2")),
 			},
 		}},
 	})
@@ -315,11 +317,11 @@ func TestAccAzureRCVArchivalLocationRSAKeyResource(t *testing.T) {
 // RCV Azure archival location encrypted with the first key and rekeys it to
 // the second key.
 func TestAccAzureRCVArchivalLocationKMSKeyResource(t *testing.T) {
-	skipUnlessAzureRCVDefined(t)
-	skipUnlessAzureKMSDefined(t)
-	skipUnlessFeatureEnabled(t, FeatureFlagUnifiedEncryptionManagement)
+	acctest.SkipUnlessAzureRCVDefined(t)
+	acctest.SkipUnlessAzureKMSDefined(t)
+	acctest.SkipUnlessFeatureEnabled(t, shared.FeatureFlagUnifiedEncryptionManagement)
 
-	name := testUniqueName(t)
+	name := acctest.UniqueName(t)
 
 	const conf = `
 		variable "credentials" {
@@ -393,9 +395,9 @@ func TestAccAzureRCVArchivalLocationKMSKeyResource(t *testing.T) {
 	resource.Test(t, resource.TestCase{
 		ProtoV6ProviderFactories: protoV6ProviderFactories,
 		CheckDestroy: resource.ComposeAggregateTestCheckFunc(
-			azureRCVArchivalLocationCheckDestroy(t),
-			azureKeyManagerCheckDestroy(t),
-			azureSubscriptionCheckDestroy(t),
+			acctest.AzureRCVArchivalLocationCheckDestroy(t),
+			acctest.AzureKeyManagerCheckDestroy(t),
+			acctest.AzureSubscriptionCheckDestroy(t),
 		),
 		Steps: []resource.TestStep{{
 			// Verify that the subscription can be onboarded with the UEM key
@@ -403,30 +405,30 @@ func TestAccAzureRCVArchivalLocationKMSKeyResource(t *testing.T) {
 			// that an archival location can be created with the first key.
 			Config: conf,
 			ConfigVariables: config.Variables{
-				"credentials":       config.StringVariable(testAzureCredentials(t)),
-				"tenant_domain":     config.StringVariable(testAzureTenantDomain(t)),
-				"subscription_id":   config.StringVariable(testAzureSubscriptionID(t)),
-				"subscription_name": config.StringVariable(testAzureSubscriptionName(t)),
+				"credentials":       config.StringVariable(acctest.AzureCredentials(t)),
+				"tenant_domain":     config.StringVariable(acctest.AzureTenantDomain(t)),
+				"subscription_id":   config.StringVariable(acctest.AzureSubscriptionID(t)),
+				"subscription_name": config.StringVariable(acctest.AzureSubscriptionName(t)),
 				"name":              config.StringVariable(name),
-				"kms_region":        config.StringVariable(testAzureKMSRegion(t)),
-				"vault_name":        config.StringVariable(testAzureKMSVaultName(t)),
-				"rcv_region":        config.StringVariable(testAzureRCVRegion(t)),
-				"key_name":          config.StringVariable(testAzureKMSKeys(t)[0].Name),
-				"key_version":       config.StringVariable(testAzureKMSKeys(t)[0].Version),
+				"kms_region":        config.StringVariable(acctest.AzureKMSRegion(t)),
+				"vault_name":        config.StringVariable(acctest.AzureKMSVaultName(t)),
+				"rcv_region":        config.StringVariable(acctest.AzureRCVRegion(t)),
+				"key_name":          config.StringVariable(acctest.AzureKMSKeys(t)[0].Name),
+				"key_version":       config.StringVariable(acctest.AzureKMSKeys(t)[0].Version),
 			},
 			ConfigStateChecks: []statecheck.StateCheck{
 				statecheck.ExpectKnownValue("rubrik_azure_subscription.subscription",
-					tfjsonpath.New(keyCloudNativeUEMKeyManagement).AtSliceIndex(0).AtMapKey(keyStatus),
+					tfjsonpath.New(shared.KeyCloudNativeUEMKeyManagement).AtSliceIndex(0).AtMapKey(shared.KeyStatus),
 					knownvalue.StringExact("CONNECTED")),
-				statecheck.ExpectKnownValue("rubrik_azure_rcv_archival_location.location", tfjsonpath.New(keyID),
-					NonNullUUID()),
+				statecheck.ExpectKnownValue("rubrik_azure_rcv_archival_location.location", tfjsonpath.New(shared.KeyID),
+					acctest.NonNullUUID()),
 				statecheck.ExpectKnownValue("rubrik_azure_rcv_archival_location.location",
-					tfjsonpath.New(keyKeyVaultKey).AtSliceIndex(0).AtMapKey(keyKeyName),
-					knownvalue.StringExact(testAzureKMSKeys(t)[0].Name)),
+					tfjsonpath.New(shared.KeyKeyVaultKey).AtSliceIndex(0).AtMapKey(shared.KeyKeyName),
+					knownvalue.StringExact(acctest.AzureKMSKeys(t)[0].Name)),
 				statecheck.CompareValuePairs(
-					"rubrik_azure_key_manager.key_manager", tfjsonpath.New(keyID),
+					"rubrik_azure_key_manager.key_manager", tfjsonpath.New(shared.KeyID),
 					"rubrik_azure_rcv_archival_location.location",
-					tfjsonpath.New(keyKeyVaultKey).AtSliceIndex(0).AtMapKey(keyKeyManagerID),
+					tfjsonpath.New(shared.KeyKeyVaultKey).AtSliceIndex(0).AtMapKey(shared.KeyKeyManagerID),
 					compare.ValuesSame()),
 			},
 		}, {
@@ -434,16 +436,16 @@ func TestAccAzureRCVArchivalLocationKMSKeyResource(t *testing.T) {
 			// place, keeping its ID.
 			Config: conf,
 			ConfigVariables: config.Variables{
-				"credentials":       config.StringVariable(testAzureCredentials(t)),
-				"tenant_domain":     config.StringVariable(testAzureTenantDomain(t)),
-				"subscription_id":   config.StringVariable(testAzureSubscriptionID(t)),
-				"subscription_name": config.StringVariable(testAzureSubscriptionName(t)),
+				"credentials":       config.StringVariable(acctest.AzureCredentials(t)),
+				"tenant_domain":     config.StringVariable(acctest.AzureTenantDomain(t)),
+				"subscription_id":   config.StringVariable(acctest.AzureSubscriptionID(t)),
+				"subscription_name": config.StringVariable(acctest.AzureSubscriptionName(t)),
 				"name":              config.StringVariable(name),
-				"kms_region":        config.StringVariable(testAzureKMSRegion(t)),
-				"vault_name":        config.StringVariable(testAzureKMSVaultName(t)),
-				"rcv_region":        config.StringVariable(testAzureRCVRegion(t)),
-				"key_name":          config.StringVariable(testAzureKMSKeys(t)[1].Name),
-				"key_version":       config.StringVariable(testAzureKMSKeys(t)[1].Version),
+				"kms_region":        config.StringVariable(acctest.AzureKMSRegion(t)),
+				"vault_name":        config.StringVariable(acctest.AzureKMSVaultName(t)),
+				"rcv_region":        config.StringVariable(acctest.AzureRCVRegion(t)),
+				"key_name":          config.StringVariable(acctest.AzureKMSKeys(t)[1].Name),
+				"key_version":       config.StringVariable(acctest.AzureKMSKeys(t)[1].Version),
 			},
 			ConfigPlanChecks: resource.ConfigPlanChecks{
 				PreApply: []plancheck.PlanCheck{
@@ -453,26 +455,26 @@ func TestAccAzureRCVArchivalLocationKMSKeyResource(t *testing.T) {
 			},
 			ConfigStateChecks: []statecheck.StateCheck{
 				statecheck.ExpectKnownValue("rubrik_azure_rcv_archival_location.location",
-					tfjsonpath.New(keyKeyVaultKey).AtSliceIndex(0).AtMapKey(keyKeyName),
-					knownvalue.StringExact(testAzureKMSKeys(t)[1].Name)),
+					tfjsonpath.New(shared.KeyKeyVaultKey).AtSliceIndex(0).AtMapKey(shared.KeyKeyName),
+					knownvalue.StringExact(acctest.AzureKMSKeys(t)[1].Name)),
 				statecheck.ExpectKnownValue("rubrik_azure_rcv_archival_location.location",
-					tfjsonpath.New(keyKeyVaultKey).AtSliceIndex(0).AtMapKey(keyKeyVersion),
-					knownvalue.StringExact(testAzureKMSKeys(t)[1].Version)),
+					tfjsonpath.New(shared.KeyKeyVaultKey).AtSliceIndex(0).AtMapKey(shared.KeyKeyVersion),
+					knownvalue.StringExact(acctest.AzureKMSKeys(t)[1].Version)),
 			},
 		}, {
 			// Terraform import, verifying that the key vault key is read back.
 			ResourceName: "rubrik_azure_rcv_archival_location.location",
 			ConfigVariables: config.Variables{
-				"credentials":       config.StringVariable(testAzureCredentials(t)),
-				"tenant_domain":     config.StringVariable(testAzureTenantDomain(t)),
-				"subscription_id":   config.StringVariable(testAzureSubscriptionID(t)),
-				"subscription_name": config.StringVariable(testAzureSubscriptionName(t)),
+				"credentials":       config.StringVariable(acctest.AzureCredentials(t)),
+				"tenant_domain":     config.StringVariable(acctest.AzureTenantDomain(t)),
+				"subscription_id":   config.StringVariable(acctest.AzureSubscriptionID(t)),
+				"subscription_name": config.StringVariable(acctest.AzureSubscriptionName(t)),
 				"name":              config.StringVariable(name),
-				"kms_region":        config.StringVariable(testAzureKMSRegion(t)),
-				"vault_name":        config.StringVariable(testAzureKMSVaultName(t)),
-				"rcv_region":        config.StringVariable(testAzureRCVRegion(t)),
-				"key_name":          config.StringVariable(testAzureKMSKeys(t)[1].Name),
-				"key_version":       config.StringVariable(testAzureKMSKeys(t)[1].Version),
+				"kms_region":        config.StringVariable(acctest.AzureKMSRegion(t)),
+				"vault_name":        config.StringVariable(acctest.AzureKMSVaultName(t)),
+				"rcv_region":        config.StringVariable(acctest.AzureRCVRegion(t)),
+				"key_name":          config.StringVariable(acctest.AzureKMSKeys(t)[1].Name),
+				"key_version":       config.StringVariable(acctest.AzureKMSKeys(t)[1].Version),
 			},
 			ImportStateKind:   resource.ImportCommandWithID,
 			ImportState:       true,
@@ -481,16 +483,16 @@ func TestAccAzureRCVArchivalLocationKMSKeyResource(t *testing.T) {
 			// import {} block with id attribute.
 			ResourceName: "rubrik_azure_rcv_archival_location.location",
 			ConfigVariables: config.Variables{
-				"credentials":       config.StringVariable(testAzureCredentials(t)),
-				"tenant_domain":     config.StringVariable(testAzureTenantDomain(t)),
-				"subscription_id":   config.StringVariable(testAzureSubscriptionID(t)),
-				"subscription_name": config.StringVariable(testAzureSubscriptionName(t)),
+				"credentials":       config.StringVariable(acctest.AzureCredentials(t)),
+				"tenant_domain":     config.StringVariable(acctest.AzureTenantDomain(t)),
+				"subscription_id":   config.StringVariable(acctest.AzureSubscriptionID(t)),
+				"subscription_name": config.StringVariable(acctest.AzureSubscriptionName(t)),
 				"name":              config.StringVariable(name),
-				"kms_region":        config.StringVariable(testAzureKMSRegion(t)),
-				"vault_name":        config.StringVariable(testAzureKMSVaultName(t)),
-				"rcv_region":        config.StringVariable(testAzureRCVRegion(t)),
-				"key_name":          config.StringVariable(testAzureKMSKeys(t)[1].Name),
-				"key_version":       config.StringVariable(testAzureKMSKeys(t)[1].Version),
+				"kms_region":        config.StringVariable(acctest.AzureKMSRegion(t)),
+				"vault_name":        config.StringVariable(acctest.AzureKMSVaultName(t)),
+				"rcv_region":        config.StringVariable(acctest.AzureRCVRegion(t)),
+				"key_name":          config.StringVariable(acctest.AzureKMSKeys(t)[1].Name),
+				"key_version":       config.StringVariable(acctest.AzureKMSKeys(t)[1].Version),
 			},
 			ImportStateKind: resource.ImportBlockWithID,
 			ImportState:     true,
@@ -503,16 +505,16 @@ func TestAccAzureRCVArchivalLocationKMSKeyResource(t *testing.T) {
 			// import {} block with identity attribute.
 			ResourceName: "rubrik_azure_rcv_archival_location.location",
 			ConfigVariables: config.Variables{
-				"credentials":       config.StringVariable(testAzureCredentials(t)),
-				"tenant_domain":     config.StringVariable(testAzureTenantDomain(t)),
-				"subscription_id":   config.StringVariable(testAzureSubscriptionID(t)),
-				"subscription_name": config.StringVariable(testAzureSubscriptionName(t)),
+				"credentials":       config.StringVariable(acctest.AzureCredentials(t)),
+				"tenant_domain":     config.StringVariable(acctest.AzureTenantDomain(t)),
+				"subscription_id":   config.StringVariable(acctest.AzureSubscriptionID(t)),
+				"subscription_name": config.StringVariable(acctest.AzureSubscriptionName(t)),
 				"name":              config.StringVariable(name),
-				"kms_region":        config.StringVariable(testAzureKMSRegion(t)),
-				"vault_name":        config.StringVariable(testAzureKMSVaultName(t)),
-				"rcv_region":        config.StringVariable(testAzureRCVRegion(t)),
-				"key_name":          config.StringVariable(testAzureKMSKeys(t)[1].Name),
-				"key_version":       config.StringVariable(testAzureKMSKeys(t)[1].Version),
+				"kms_region":        config.StringVariable(acctest.AzureKMSRegion(t)),
+				"vault_name":        config.StringVariable(acctest.AzureKMSVaultName(t)),
+				"rcv_region":        config.StringVariable(acctest.AzureRCVRegion(t)),
+				"key_name":          config.StringVariable(acctest.AzureKMSKeys(t)[1].Name),
+				"key_version":       config.StringVariable(acctest.AzureKMSKeys(t)[1].Version),
 			},
 			ImportStateKind: resource.ImportBlockWithResourceIdentity,
 			ImportState:     true,

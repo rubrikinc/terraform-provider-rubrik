@@ -35,6 +35,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-log/tflog"
 	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/access"
 	gqlaccess "github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/graphql/access"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/shared"
 )
 
 const dataSourceIdentityProviderDescription = `
@@ -50,7 +51,7 @@ either the ´identity_provider_id´ or the ´name´.
 var _ datasource.DataSource = &identityProviderDataSource{}
 
 type identityProviderDataSource struct {
-	client *client
+	client *shared.Client
 	prefix string
 }
 
@@ -73,109 +74,109 @@ type identityProviderModel struct {
 }
 
 func newIdentityProviderDataSource() datasource.DataSource {
-	return &identityProviderDataSource{prefix: keyRubrik}
+	return &identityProviderDataSource{prefix: shared.KeyRubrik}
 }
 
 func newPolarisIdentityProviderDataSource() datasource.DataSource {
-	return &identityProviderDataSource{prefix: keyPolaris}
+	return &identityProviderDataSource{prefix: shared.KeyPolaris}
 }
 
 func (d *identityProviderDataSource) Metadata(ctx context.Context, req datasource.MetadataRequest, res *datasource.MetadataResponse) {
 	tflog.Trace(ctx, "identityProviderDataSource.Metadata")
 
-	res.TypeName = d.prefix + "_" + keyIdentityProvider
+	res.TypeName = d.prefix + "_" + shared.KeyIdentityProvider
 }
 
 func (d *identityProviderDataSource) Schema(ctx context.Context, _ datasource.SchemaRequest, res *datasource.SchemaResponse) {
 	tflog.Trace(ctx, "identityProviderDataSource.Schema")
 
 	res.Schema = schema.Schema{
-		Description: description(dataSourceIdentityProviderDescription),
+		Description: shared.Description(dataSourceIdentityProviderDescription),
 		Attributes: map[string]schema.Attribute{
-			keyID: schema.StringAttribute{
+			shared.KeyID: schema.StringAttribute{
 				Computed:    true,
 				Description: "Identity provider ID (UUID).",
 			},
-			keyActiveUsers: schema.Int64Attribute{
+			shared.KeyActiveUsers: schema.Int64Attribute{
 				Computed:    true,
 				Description: "Number of active users for this identity provider.",
 			},
-			keyAuthorizedGroups: schema.Int64Attribute{
+			shared.KeyAuthorizedGroups: schema.Int64Attribute{
 				Computed:    true,
 				Description: "Number of authorized groups for this identity provider.",
 			},
-			keyClaimAttributes: schema.SetNestedAttribute{
+			shared.KeyClaimAttributes: schema.SetNestedAttribute{
 				Computed:    true,
 				Description: "IDP claim attribute mappings.",
 				NestedObject: schema.NestedAttributeObject{
 					Attributes: map[string]schema.Attribute{
-						keyName: schema.StringAttribute{
+						shared.KeyName: schema.StringAttribute{
 							Computed:    true,
 							Description: "Claim attribute name.",
 						},
-						keyAttributeType: schema.StringAttribute{
+						shared.KeyAttributeType: schema.StringAttribute{
 							Computed:    true,
 							Description: "Claim attribute type.",
 						},
 					},
 				},
 			},
-			keyEntityID: schema.StringAttribute{
+			shared.KeyEntityID: schema.StringAttribute{
 				Computed:    true,
 				Description: "SAML entity ID.",
 			},
-			keyExpiration: schema.StringAttribute{
+			shared.KeyExpiration: schema.StringAttribute{
 				Computed:    true,
 				Description: "Certificate expiration date.",
 			},
-			keyIdentityProviderID: schema.StringAttribute{
+			shared.KeyIdentityProviderID: schema.StringAttribute{
 				Optional:    true,
 				Description: "Identity provider ID (UUID).",
 				Validators: []validator.String{
-					isUUID(),
+					shared.IsUUID(),
 				},
 			},
-			keyDefault: schema.BoolAttribute{
+			shared.KeyDefault: schema.BoolAttribute{
 				Computed:    true,
 				Description: "True if this is the default identity provider.",
 			},
-			keyMetadataJSON: schema.StringAttribute{
+			shared.KeyMetadataJSON: schema.StringAttribute{
 				Computed:    true,
 				Description: "SAML metadata as JSON.",
 			},
-			keyName: schema.StringAttribute{
+			shared.KeyName: schema.StringAttribute{
 				Optional:    true,
 				Description: "Identity provider name.",
 				Validators: []validator.String{
-					stringvalidator.ExactlyOneOf(path.MatchRoot(keyIdentityProviderID)),
-					isNotWhiteSpace(),
+					stringvalidator.ExactlyOneOf(path.MatchRoot(shared.KeyIdentityProviderID)),
+					shared.IsNotWhiteSpace(),
 				},
 			},
-			keySignInURL: schema.StringAttribute{
+			shared.KeySignInURL: schema.StringAttribute{
 				Computed:    true,
 				Description: "SAML sign-in URL.",
 			},
-			keySigningCertificate: schema.StringAttribute{
+			shared.KeySigningCertificate: schema.StringAttribute{
 				Computed:    true,
 				Description: "SAML signing certificate.",
 				Sensitive:   true,
 			},
-			keySignOutURL: schema.StringAttribute{
+			shared.KeySignOutURL: schema.StringAttribute{
 				Computed:    true,
 				Description: "SAML sign-out URL.",
 			},
-			keySPInitiatedSignInURL: schema.StringAttribute{
+			shared.KeySPInitiatedSignInURL: schema.StringAttribute{
 				Computed:    true,
 				Description: "Service provider initiated sign-in URL.",
 			},
-			keySPInitiatedTestURL: schema.StringAttribute{
+			shared.KeySPInitiatedTestURL: schema.StringAttribute{
 				Computed:    true,
 				Description: "Service provider initiated test URL.",
 			},
 		},
 	}
 
-	if d.prefix == keyPolaris {
+	if d.prefix == shared.KeyPolaris {
 		res.Schema.DeprecationMessage = "use the `rubrik_identity_provider` data source instead."
 	}
 }
@@ -186,7 +187,7 @@ func (d *identityProviderDataSource) Configure(ctx context.Context, req datasour
 	if req.ProviderData == nil {
 		return
 	}
-	d.client = req.ProviderData.(*client)
+	d.client = req.ProviderData.(*shared.Client)
 }
 
 func (d *identityProviderDataSource) Read(ctx context.Context, req datasource.ReadRequest, res *datasource.ReadResponse) {
@@ -198,7 +199,7 @@ func (d *identityProviderDataSource) Read(ctx context.Context, req datasource.Re
 		return
 	}
 
-	polarisClient, err := d.client.polaris()
+	polarisClient, err := d.client.Polaris()
 	if err != nil {
 		res.Diagnostics.AddError("RSC client error", err.Error())
 		return
@@ -255,8 +256,8 @@ func (d *identityProviderDataSource) Read(ctx context.Context, req datasource.Re
 // set.
 func idpClaimAttrTypes() map[string]attr.Type {
 	return map[string]attr.Type{
-		keyName:          types.StringType,
-		keyAttributeType: types.StringType,
+		shared.KeyName:          types.StringType,
+		shared.KeyAttributeType: types.StringType,
 	}
 }
 
@@ -269,8 +270,8 @@ func fromIDPClaimAttributes(claims []struct {
 	claimValues := make([]attr.Value, 0, len(claims))
 	for _, claim := range claims {
 		claimValue, diags := types.ObjectValue(idpClaimAttrTypes(), map[string]attr.Value{
-			keyName:          types.StringValue(claim.Name),
-			keyAttributeType: types.StringValue(claim.Type),
+			shared.KeyName:          types.StringValue(claim.Name),
+			shared.KeyAttributeType: types.StringValue(claim.Type),
 		})
 		if diags.HasError() {
 			return types.SetNull(types.ObjectType{AttrTypes: idpClaimAttrTypes()}), diags

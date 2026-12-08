@@ -37,6 +37,8 @@ import (
 	"github.com/hashicorp/terraform-plugin-testing/statecheck"
 	"github.com/hashicorp/terraform-plugin-testing/tfjsonpath"
 	"github.com/hashicorp/terraform-plugin-testing/tfversion"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/acctest"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/shared"
 )
 
 // TestAccGCPServiceAccountResource sets the GCP default service account, first
@@ -51,7 +53,7 @@ import (
 // only removes it from state, the default service account can't be removed
 // from RSC, so there is nothing to check.
 func TestAccGCPServiceAccountResource(t *testing.T) {
-	credentials := testGCPCredentials(t)
+	credentials := acctest.GCPCredentials(t)
 
 	// Verify that the ID is a SHA-256 hash when the generated default name is
 	// used, the generated name can't be read back reliably.
@@ -76,9 +78,9 @@ func TestAccGCPServiceAccountResource(t *testing.T) {
 				"credentials": config.StringVariable(credentials),
 			},
 			ConfigStateChecks: []statecheck.StateCheck{
-				statecheck.ExpectKnownValue("rubrik_gcp_service_account.default", tfjsonpath.New(keyID),
-					knownvalue.StringRegexp(sha256Hex)),
-				statecheck.ExpectKnownValue("rubrik_gcp_service_account.default", tfjsonpath.New(keyCredentials),
+				statecheck.ExpectKnownValue("rubrik_gcp_service_account.default", tfjsonpath.New(shared.KeyID),
+					knownvalue.StringRegexp(acctest.SHA256Hex)),
+				statecheck.ExpectKnownValue("rubrik_gcp_service_account.default", tfjsonpath.New(shared.KeyCredentials),
 					knownvalue.StringExact(credentials)),
 			},
 		}},
@@ -108,9 +110,9 @@ func TestAccGCPServiceAccountResource(t *testing.T) {
 				"credentials": config.StringVariable(credentials),
 			},
 			ConfigStateChecks: []statecheck.StateCheck{
-				statecheck.ExpectKnownValue("rubrik_gcp_service_account.default", tfjsonpath.New(keyID),
+				statecheck.ExpectKnownValue("rubrik_gcp_service_account.default", tfjsonpath.New(shared.KeyID),
 					knownvalue.StringExact(fmt.Sprintf("%x", sha256.Sum256([]byte("test-name"))))),
-				statecheck.ExpectKnownValue("rubrik_gcp_service_account.default", tfjsonpath.New(keyCredentials),
+				statecheck.ExpectKnownValue("rubrik_gcp_service_account.default", tfjsonpath.New(shared.KeyCredentials),
 					knownvalue.StringExact(credentials)),
 			},
 		}},
@@ -149,8 +151,8 @@ func TestAccGCPServiceAccountResource_FrameworkMigration(t *testing.T) {
 		}
 	`
 	vars := config.Variables{
-		"rsc_credentials": config.StringVariable(testCredentials(t)),
-		"credentials":     config.StringVariable(testGCPCredentials(t)),
+		"rsc_credentials": config.StringVariable(acctest.Credentials(t)),
+		"credentials":     config.StringVariable(acctest.GCPCredentials(t)),
 	}
 	id := fmt.Sprintf("%x", sha256.Sum256([]byte("test-name")))
 
@@ -167,7 +169,7 @@ func TestAccGCPServiceAccountResource_FrameworkMigration(t *testing.T) {
 			Config:          conf,
 			ConfigVariables: vars,
 			ConfigStateChecks: []statecheck.StateCheck{
-				statecheck.ExpectKnownValue("rubrik_gcp_service_account.default", tfjsonpath.New(keyID),
+				statecheck.ExpectKnownValue("rubrik_gcp_service_account.default", tfjsonpath.New(shared.KeyID),
 					knownvalue.StringExact(id)),
 			},
 		}, {
@@ -182,7 +184,7 @@ func TestAccGCPServiceAccountResource_FrameworkMigration(t *testing.T) {
 				},
 			},
 			ConfigStateChecks: []statecheck.StateCheck{
-				statecheck.ExpectKnownValue("rubrik_gcp_service_account.default", tfjsonpath.New(keyID),
+				statecheck.ExpectKnownValue("rubrik_gcp_service_account.default", tfjsonpath.New(shared.KeyID),
 					knownvalue.StringExact(id)),
 			},
 		}},
@@ -198,7 +200,7 @@ func TestAccGCPServiceAccountResource_FrameworkMigration(t *testing.T) {
 // sends the name to RSC, which only accepts the client email of the key as the
 // name, so the client email is used.
 func TestAccGCPServiceAccountResource_StateUpgrade(t *testing.T) {
-	credentials := testGCPCredentials(t)
+	credentials := acctest.GCPCredentials(t)
 
 	// The credentials are a base64 encoded key or the path to a key file, as
 	// for the provider. The v0 resource needs a key file.
@@ -252,7 +254,7 @@ func TestAccGCPServiceAccountResource_StateUpgrade(t *testing.T) {
 		}
 	`
 	vars := config.Variables{
-		"rsc_credentials": config.StringVariable(testCredentials(t)),
+		"rsc_credentials": config.StringVariable(acctest.Credentials(t)),
 		"credentials":     config.StringVariable(keyFile),
 		"name":            config.StringVariable(key.ClientEmail),
 	}
@@ -270,7 +272,7 @@ func TestAccGCPServiceAccountResource_StateUpgrade(t *testing.T) {
 			Config:          conf,
 			ConfigVariables: vars,
 			ConfigStateChecks: []statecheck.StateCheck{
-				statecheck.ExpectKnownValue("polaris_gcp_service_account.default", tfjsonpath.New(keyID),
+				statecheck.ExpectKnownValue("polaris_gcp_service_account.default", tfjsonpath.New(shared.KeyID),
 					knownvalue.StringExact(key.ClientEmail)),
 			},
 		}, {
@@ -286,8 +288,8 @@ func TestAccGCPServiceAccountResource_StateUpgrade(t *testing.T) {
 				},
 			},
 			ConfigStateChecks: []statecheck.StateCheck{
-				statecheck.ExpectKnownValue("polaris_gcp_service_account.default", tfjsonpath.New(keyID),
-					knownvalue.StringRegexp(sha256Hex)),
+				statecheck.ExpectKnownValue("polaris_gcp_service_account.default", tfjsonpath.New(shared.KeyID),
+					knownvalue.StringRegexp(acctest.SHA256Hex)),
 			},
 		}},
 	})
@@ -301,7 +303,7 @@ func TestAccGCPServiceAccountResource_StateUpgrade(t *testing.T) {
 // The polaris provider sends the name to RSC, and RSC only accepts the client
 // email of the service account key as the name, so the client email is used.
 func TestAccGCPServiceAccountResource_MoveState(t *testing.T) {
-	credentials := testGCPCredentials(t)
+	credentials := acctest.GCPCredentials(t)
 
 	// The credentials are a base64 encoded key or the path to a key file, as
 	// for the provider.
@@ -323,7 +325,7 @@ func TestAccGCPServiceAccountResource_MoveState(t *testing.T) {
 	}
 
 	vars := config.Variables{
-		"rsc_credentials": config.StringVariable(testCredentials(t)),
+		"rsc_credentials": config.StringVariable(acctest.Credentials(t)),
 		"credentials":     config.StringVariable(credentials),
 		"name":            config.StringVariable(key.ClientEmail),
 	}
@@ -368,13 +370,13 @@ func TestAccGCPServiceAccountResource_MoveState(t *testing.T) {
 			`,
 			ConfigVariables: vars,
 			ConfigStateChecks: []statecheck.StateCheck{
-				statecheck.ExpectKnownValue("polaris_gcp_service_account.default", tfjsonpath.New(keyID),
-					knownvalue.StringRegexp(sha256Hex)),
+				statecheck.ExpectKnownValue("polaris_gcp_service_account.default", tfjsonpath.New(shared.KeyID),
+					knownvalue.StringRegexp(acctest.SHA256Hex)),
 			},
 		}, {
 			// Verify that the move gives an empty plan and keeps the ID.
 			ProtoV6ProviderFactories: map[string]func() (tfprotov6.ProviderServer, error){
-				"rubrik": newMuxedProviderServer,
+				"rubrik": protoV6ProviderFactories["rubrik"],
 			},
 			Config: `
 				variable "rsc_credentials" {
@@ -410,7 +412,7 @@ func TestAccGCPServiceAccountResource_MoveState(t *testing.T) {
 				},
 			},
 			ConfigStateChecks: []statecheck.StateCheck{
-				statecheck.ExpectKnownValue("rubrik_gcp_service_account.default", tfjsonpath.New(keyID),
+				statecheck.ExpectKnownValue("rubrik_gcp_service_account.default", tfjsonpath.New(shared.KeyID),
 					knownvalue.StringExact(fmt.Sprintf("%x", sha256.Sum256([]byte(key.ClientEmail))))),
 			},
 		}},

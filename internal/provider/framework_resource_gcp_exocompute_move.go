@@ -28,6 +28,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-log/tflog"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/shared"
 )
 
 func (r *gcpExocomputeResource) MoveState(ctx context.Context) []resource.StateMover {
@@ -47,19 +48,19 @@ func (r *gcpExocomputeResource) moveStateV0() resource.StateMover {
 	return resource.StateMover{
 		SourceSchema: &schema.Schema{
 			Attributes: map[string]schema.Attribute{
-				keyID:                 schema.StringAttribute{Computed: true},
-				keyCloudAccountID:     schema.StringAttribute{Required: true},
-				keyTriggerHealthCheck: schema.BoolAttribute{Optional: true},
+				shared.KeyID:                 schema.StringAttribute{Computed: true},
+				shared.KeyCloudAccountID:     schema.StringAttribute{Required: true},
+				shared.KeyTriggerHealthCheck: schema.BoolAttribute{Optional: true},
 			},
 			Blocks: map[string]schema.Block{
-				keyRegionalConfig: schema.SetNestedBlock{
+				shared.KeyRegionalConfig: schema.SetNestedBlock{
 					NestedObject: schema.NestedBlockObject{
 						Attributes: map[string]schema.Attribute{
-							keyHostProjectID:      schema.StringAttribute{Optional: true},
-							keyRegion:             schema.StringAttribute{Optional: true},
-							keySecondaryRangeName: schema.StringAttribute{Optional: true},
-							keySubnetName:         schema.StringAttribute{Optional: true},
-							keyVPCName:            schema.StringAttribute{Optional: true},
+							shared.KeyHostProjectID:      schema.StringAttribute{Optional: true},
+							shared.KeyRegion:             schema.StringAttribute{Optional: true},
+							shared.KeySecondaryRangeName: schema.StringAttribute{Optional: true},
+							shared.KeySubnetName:         schema.StringAttribute{Optional: true},
+							shared.KeyVPCName:            schema.StringAttribute{Optional: true},
 						},
 					},
 				},
@@ -72,7 +73,7 @@ func (r *gcpExocomputeResource) moveStateV0() resource.StateMover {
 				!strings.HasSuffix(req.SourceProviderAddress, "rubrikinc/rubrik") {
 				return
 			}
-			if req.SourceTypeName != keyPolaris+"_"+keyGCPExocompute {
+			if req.SourceTypeName != shared.KeyPolaris+"_"+shared.KeyGCPExocompute {
 				return
 			}
 			if req.SourceSchemaVersion != 0 {

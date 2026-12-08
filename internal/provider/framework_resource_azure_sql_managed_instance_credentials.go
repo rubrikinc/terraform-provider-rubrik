@@ -47,6 +47,7 @@ import (
 	gqlazure "github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/graphql/azure"
 	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/graphql/core/secret"
 	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/graphql/hierarchy"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/shared"
 )
 
 // defaultSQLManagedInstanceCredentialsTimeout is how long to wait for the
@@ -118,7 +119,7 @@ var (
 )
 
 type azureSQLManagedInstanceCredentialsResource struct {
-	client *client
+	client *shared.Client
 }
 
 type azureSQLManagedInstanceCredentialsResourceModel struct {
@@ -147,23 +148,23 @@ func newAzureSQLManagedInstanceCredentialsResource() resource.Resource {
 func (r *azureSQLManagedInstanceCredentialsResource) Metadata(ctx context.Context, req resource.MetadataRequest, res *resource.MetadataResponse) {
 	tflog.Trace(ctx, "azureSQLManagedInstanceCredentialsResource.Metadata")
 
-	res.TypeName = keyRubrik + "_" + keyAzureSQLManagedInstanceCredentials
+	res.TypeName = shared.KeyRubrik + "_" + shared.KeyAzureSQLManagedInstanceCredentials
 }
 
 func (r *azureSQLManagedInstanceCredentialsResource) Schema(ctx context.Context, _ resource.SchemaRequest, res *resource.SchemaResponse) {
 	tflog.Trace(ctx, "azureSQLManagedInstanceCredentialsResource.Schema")
 
 	res.Schema = schema.Schema{
-		Description: description(resourceAzureSQLManagedInstanceCredentialsDescription),
+		Description: shared.Description(resourceAzureSQLManagedInstanceCredentialsDescription),
 		Attributes: map[string]schema.Attribute{
-			keyID: schema.StringAttribute{
+			shared.KeyID: schema.StringAttribute{
 				Computed:    true,
 				Description: "RSC object ID of the SQL Managed Instance server (UUID).",
 				PlanModifiers: []planmodifier.String{
 					stringplanmodifier.UseStateForUnknown(),
 				},
 			},
-			keyServerID: schema.StringAttribute{
+			shared.KeyServerID: schema.StringAttribute{
 				Required: true,
 				Description: "RSC object ID of the SQL Managed Instance server (UUID). Changing this forces a " +
 					"new resource to be created.",
@@ -171,10 +172,10 @@ func (r *azureSQLManagedInstanceCredentialsResource) Schema(ctx context.Context,
 					stringplanmodifier.RequiresReplace(),
 				},
 				Validators: []validator.String{
-					isUUID(),
+					shared.IsUUID(),
 				},
 			},
-			keySetupScriptInstalled: schema.BoolAttribute{
+			shared.KeySetupScriptInstalled: schema.BoolAttribute{
 				Optional: true,
 				Computed: true,
 				Default:  booldefault.StaticBool(false),
@@ -183,14 +184,14 @@ func (r *azureSQLManagedInstanceCredentialsResource) Schema(ctx context.Context,
 					"creates the backup user itself. When `true`, the script has already created the backup " +
 					"user and RSC only records which credentials to use.",
 			},
-			keySQLCredentialVersion: schema.StringAttribute{
+			shared.KeySQLCredentialVersion: schema.StringAttribute{
 				Optional: true,
 				Description: "Arbitrary value identifying the version of the credentials. Change it to make " +
 					"Terraform send the `sql_credentials` block again, e.g. after rotating the password. " +
 					"Write-only arguments produce no difference in the plan on their own. Required when " +
 					"`sql_credentials` is set and must not be set otherwise.",
 				Validators: []validator.String{
-					isNotWhiteSpace(),
+					shared.IsNotWhiteSpace(),
 				},
 			},
 		},
@@ -201,7 +202,7 @@ func (r *azureSQLManagedInstanceCredentialsResource) Schema(ctx context.Context,
 			// required: the framework still demands a value for each of them
 			// and rejects the configuration, which would make the cases where
 			// no credentials are sent impossible to express.
-			keySQLCredentials: schema.ListNestedBlock{
+			shared.KeySQLCredentials: schema.ListNestedBlock{
 				Description: "SQL Server credentials. When `setup_script_installed` is `false`, these are the " +
 					"credentials of a user with permission to create the user RSC uses to perform backups. " +
 					"When it is `true`, these are the credentials of the backup user the setup script created. " +
@@ -213,27 +214,27 @@ func (r *azureSQLManagedInstanceCredentialsResource) Schema(ctx context.Context,
 				},
 				NestedObject: schema.NestedBlockObject{
 					Attributes: map[string]schema.Attribute{
-						keySQLUsername: schema.StringAttribute{
+						shared.KeySQLUsername: schema.StringAttribute{
 							Required:    true,
 							WriteOnly:   true,
 							Description: "SQL Server login.",
 							Validators: []validator.String{
-								isNotWhiteSpace(),
+								shared.IsNotWhiteSpace(),
 							},
 						},
-						keySQLPassword: schema.StringAttribute{
+						shared.KeySQLPassword: schema.StringAttribute{
 							Required:    true,
 							Sensitive:   true,
 							WriteOnly:   true,
 							Description: "Password for `sql_username`.",
 							Validators: []validator.String{
-								isNotWhiteSpace(),
+								shared.IsNotWhiteSpace(),
 							},
 						},
 					},
 				},
 			},
-			keyTimeouts: timeouts.Block(ctx, timeouts.Opts{
+			shared.KeyTimeouts: timeouts.Block(ctx, timeouts.Opts{
 				Create: true,
 				Update: true,
 			}),
@@ -248,8 +249,8 @@ func (r *azureSQLManagedInstanceCredentialsResource) ConfigValidators(ctx contex
 		// The version is a nonce which exists only to make Terraform send the
 		// write-only credentials again, so neither is meaningful alone.
 		resourcevalidator.RequiredTogether(
-			path.MatchRoot(keySQLCredentials),
-			path.MatchRoot(keySQLCredentialVersion),
+			path.MatchRoot(shared.KeySQLCredentials),
+			path.MatchRoot(shared.KeySQLCredentialVersion),
 		),
 		sqlCredentialsRequiredValidator{},
 	}
@@ -308,7 +309,7 @@ func (r *azureSQLManagedInstanceCredentialsResource) Configure(ctx context.Conte
 	if req.ProviderData == nil {
 		return
 	}
-	r.client = req.ProviderData.(*client)
+	r.client = req.ProviderData.(*shared.Client)
 }
 
 func (r *azureSQLManagedInstanceCredentialsResource) Create(ctx context.Context, req resource.CreateRequest, res *resource.CreateResponse) {
@@ -406,7 +407,7 @@ func (r *azureSQLManagedInstanceCredentialsResource) Delete(ctx context.Context,
 		return
 	}
 
-	polarisClient, err := r.client.polaris()
+	polarisClient, err := r.client.Polaris()
 	if err != nil {
 		res.Diagnostics.AddError("RSC client error", err.Error())
 		return
@@ -499,7 +500,7 @@ func (r *azureSQLManagedInstanceCredentialsResource) setupBackup(ctx context.Con
 		return diags, false
 	}
 
-	polarisClient, err := r.client.polaris()
+	polarisClient, err := r.client.Polaris()
 	if err != nil {
 		diags.AddError("RSC client error", err.Error())
 		return diags, false

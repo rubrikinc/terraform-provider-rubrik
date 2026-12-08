@@ -33,6 +33,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-log/tflog"
 	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/access"
 	gqlaccess "github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/graphql/access"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/shared"
 )
 
 const dataSourceRoleTemplateDescription = `
@@ -51,7 +52,7 @@ the resource block.
 var _ datasource.DataSource = &roleTemplateDataSource{}
 
 type roleTemplateDataSource struct {
-	client *client
+	client *shared.Client
 	prefix string
 }
 
@@ -64,69 +65,69 @@ type roleTemplateModel struct {
 }
 
 func newRoleTemplateDataSource() datasource.DataSource {
-	return &roleTemplateDataSource{prefix: keyRubrik}
+	return &roleTemplateDataSource{prefix: shared.KeyRubrik}
 }
 
 func newPolarisRoleTemplateDataSource() datasource.DataSource {
-	return &roleTemplateDataSource{prefix: keyPolaris}
+	return &roleTemplateDataSource{prefix: shared.KeyPolaris}
 }
 
 func (d *roleTemplateDataSource) Metadata(ctx context.Context, req datasource.MetadataRequest, res *datasource.MetadataResponse) {
 	tflog.Trace(ctx, "roleTemplateDataSource.Metadata")
 
-	res.TypeName = d.prefix + "_" + keyRoleTemplate
+	res.TypeName = d.prefix + "_" + shared.KeyRoleTemplate
 }
 
 func (d *roleTemplateDataSource) Schema(ctx context.Context, _ datasource.SchemaRequest, res *datasource.SchemaResponse) {
 	tflog.Trace(ctx, "roleTemplateDataSource.Schema")
 
 	res.Schema = schema.Schema{
-		Description: description(dataSourceRoleTemplateDescription),
+		Description: shared.Description(dataSourceRoleTemplateDescription),
 		Attributes: map[string]schema.Attribute{
-			keyID: schema.StringAttribute{
+			shared.KeyID: schema.StringAttribute{
 				Computed:    true,
 				Description: "Role template ID (UUID).",
 			},
-			keyDescription: schema.StringAttribute{
+			shared.KeyDescription: schema.StringAttribute{
 				Computed:    true,
 				Description: "Role template description.",
 			},
-			keyName: schema.StringAttribute{
+			shared.KeyName: schema.StringAttribute{
 				Optional:    true,
 				Description: "Role template name.",
 				Validators: []validator.String{
 					stringvalidator.ExactlyOneOf(path.MatchRoot("role_template_id")),
-					isNotWhiteSpace(),
+					shared.IsNotWhiteSpace(),
 				},
 			},
-			keyRoleTemplateID: schema.StringAttribute{
+			shared.KeyRoleTemplateID: schema.StringAttribute{
 				Optional:    true,
 				Description: "Role template ID (UUID).",
 				Validators: []validator.String{
-					isUUID(),
+					shared.IsUUID(),
 				},
 			},
 		},
 		Blocks: map[string]schema.Block{
-			keyPermission: schema.SetNestedBlock{
+			shared.KeyPermission: schema.SetNestedBlock{
 				Description: "Role template permission.",
 				NestedObject: schema.NestedBlockObject{
 					Attributes: map[string]schema.Attribute{
-						keyOperation: schema.StringAttribute{
+						shared.KeyOperation: schema.StringAttribute{
 							Computed:    true,
 							Description: "Operation allowed on object IDs under the snappable hierarchy.",
 						},
 					},
 					Blocks: map[string]schema.Block{
-						keyHierarchy: schema.SetNestedBlock{
+						shared.KeyHierarchy: schema.SetNestedBlock{
 							Description: "Snappable hierarchy.",
 							NestedObject: schema.NestedBlockObject{
 								Attributes: map[string]schema.Attribute{
-									keySnappableType: schema.StringAttribute{
+									shared.KeySnappableType: schema.StringAttribute{
 										Computed:    true,
 										Description: "Snappable/workload type.",
 									},
-									keyObjectIDs: schema.SetAttribute{
+									shared.KeyObjectIDs: schema.SetAttribute{
 										ElementType: types.StringType,
 										Computed:    true,
 										Description: "Object/workload identifiers.",
@@ -140,7 +141,7 @@ func (d *roleTemplateDataSource) Schema(ctx context.Context, _ datasource.Schema
 		},
 	}
 
-	if d.prefix == keyPolaris {
+	if d.prefix == shared.KeyPolaris {
 		res.Schema.DeprecationMessage = "use the `rubrik_role_template` data source instead."
 	}
 }
@@ -151,7 +152,7 @@ func (d *roleTemplateDataSource) Configure(ctx context.Context, req datasource.C
 	if req.ProviderData == nil {
 		return
 	}
-	d.client = req.ProviderData.(*client)
+	d.client = req.ProviderData.(*shared.Client)
 }
 
 func (d *roleTemplateDataSource) Read(ctx context.Context, req datasource.ReadRequest, res *datasource.ReadResponse) {
@@ -163,7 +164,7 @@ func (d *roleTemplateDataSource) Read(ctx context.Context, req datasource.ReadRe
 		return
 	}
 
-	polarisClient, err := d.client.polaris()
+	polarisClient, err := d.client.Polaris()
 	if err != nil {
 		res.Diagnostics.AddError("RSC client error", err.Error())
 		return

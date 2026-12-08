@@ -27,6 +27,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-log/tflog"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/shared"
 )
 
 func (r *dataCenterAzureSubscriptionResource) UpgradeState(ctx context.Context) map[int64]resource.StateUpgrader {
@@ -64,10 +65,10 @@ func (r *dataCenterAzureSubscriptionResource) upgradeStateV0() resource.StateUpg
 // state.
 var dataCenterAzureSubscriptionSchemaV0 = &schema.Schema{
 	Attributes: map[string]schema.Attribute{
-		keyID:             schema.StringAttribute{Computed: true},
-		keyDescription:    schema.StringAttribute{Optional: true},
-		keyName:           schema.StringAttribute{Required: true},
-		keySubscriptionID: schema.StringAttribute{Required: true},
-		keyTenantID:       schema.StringAttribute{Computed: true},
+		shared.KeyID:             schema.StringAttribute{Computed: true},
+		shared.KeyDescription:    schema.StringAttribute{Optional: true},
+		shared.KeyName:           schema.StringAttribute{Required: true},
+		shared.KeySubscriptionID: schema.StringAttribute{Required: true},
+		shared.KeyTenantID:       schema.StringAttribute{Computed: true},
 	},
 }

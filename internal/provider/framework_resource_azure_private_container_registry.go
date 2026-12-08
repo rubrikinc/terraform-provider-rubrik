@@ -34,6 +34,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-log/tflog"
 	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/pcr"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/shared"
 )
 
 const resourceAzurePrivateContainerRegistryDescription = `
@@ -98,7 +99,7 @@ var (
 )
 
 type azurePrivateContainerRegistryResource struct {
-	client *client
+	client *shared.Client
 	prefix string
 }
 
@@ -115,60 +116,60 @@ type azurePrivateContainerRegistryIdentityModel struct {
 }
 
 func newAzurePrivateContainerRegistryResource() resource.Resource {
-	return &azurePrivateContainerRegistryResource{prefix: keyRubrik}
+	return &azurePrivateContainerRegistryResource{prefix: shared.KeyRubrik}
 }
 
 func newPolarisAzurePrivateContainerRegistryResource() resource.Resource {
-	return &azurePrivateContainerRegistryResource{prefix: keyPolaris}
+	return &azurePrivateContainerRegistryResource{prefix: shared.KeyPolaris}
 }
 
 func (r *azurePrivateContainerRegistryResource) Metadata(ctx context.Context, _ resource.MetadataRequest, res *resource.MetadataResponse) {
 	tflog.Trace(ctx, "azurePrivateContainerRegistryResource.Metadata")
 
-	res.TypeName = r.prefix + "_" + keyAzurePrivateContainerRegistry
+	res.TypeName = r.prefix + "_" + shared.KeyAzurePrivateContainerRegistry
 }
 
 func (r *azurePrivateContainerRegistryResource) Schema(ctx context.Context, _ resource.SchemaRequest, res *resource.SchemaResponse) {
 	tflog.Trace(ctx, "azurePrivateContainerRegistryResource.Schema")
 
 	res.Schema = schema.Schema{
-		Description: description(resourceAzurePrivateContainerRegistryDescription),
+		Description: shared.Description(resourceAzurePrivateContainerRegistryDescription),
 		Attributes: map[string]schema.Attribute{
-			keyID: schema.StringAttribute{
+			shared.KeyID: schema.StringAttribute{
 				Computed:    true,
 				Description: "RSC cloud account ID (UUID).",
 				PlanModifiers: []planmodifier.String{
 					stringplanmodifier.UseStateForUnknown(),
 				},
 			},
-			keyCloudAccountID: schema.StringAttribute{
+			shared.KeyCloudAccountID: schema.StringAttribute{
 				Required:    true,
 				Description: "RSC cloud account ID (UUID). Changing this forces a new resource to be created.",
 				PlanModifiers: []planmodifier.String{
 					stringplanmodifier.RequiresReplace(),
 				},
 				Validators: []validator.String{
-					isUUID(),
+					shared.IsUUID(),
 				},
 			},
-			keyAppID: schema.StringAttribute{
+			shared.KeyAppID: schema.StringAttribute{
 				Required:    true,
 				Description: "Azure app registration application ID. Also known as the client ID.",
 				Validators: []validator.String{
-					isUUID(),
+					shared.IsUUID(),
 				},
 			},
-			keyURL: schema.StringAttribute{
+			shared.KeyURL: schema.StringAttribute{
 				Required:    true,
 				Description: "URL for customer provided private container registry.",
 				Validators: []validator.String{
-					isNotWhiteSpace(),
+					shared.IsNotWhiteSpace(),
 				},
 			},
 		},
 	}
 
-	if r.prefix == keyPolaris {
+	if r.prefix == shared.KeyPolaris {
 		res.Schema.DeprecationMessage = "use `rubrik_azure_private_container_registry` instead."
 	}
 }
@@ -178,7 +179,7 @@ func (r *azurePrivateContainerRegistryResource) IdentitySchema(ctx context.Conte
 
 	res.IdentitySchema = identityschema.Schema{
 		Attributes: map[string]identityschema.Attribute{
-			keyID: identityschema.StringAttribute{
+			shared.KeyID: identityschema.StringAttribute{
 				RequiredForImport: true,
 				Description:       "RSC cloud account ID (UUID).",
 			},
@@ -192,13 +193,13 @@ func (r *azurePrivateContainerRegistryResource) Configure(ctx context.Context, r
 	if req.ProviderData == nil {
 		return
 	}
-	r.client = req.ProviderData.(*client)
+	r.client = req.ProviderData.(*shared.Client)
 }
 
 func (r *azurePrivateContainerRegistryResource) Create(ctx context.Context, req resource.CreateRequest, res *resource.CreateResponse) {
 	tflog.Trace(ctx, "azurePrivateContainerRegistryResource.Create")
 
-	polarisClient, err := r.client.polaris()
+	polarisClient, err := r.client.Polaris()
 	if err != nil {
 		res.Diagnostics.AddError("RSC client error", err.Error())
 		return
@@ -212,12 +213,12 @@ func (r *azurePrivateContainerRegistryResource) Create(ctx context.Context, req 
 
 	id, err := uuid.Parse(plan.CloudAccountID.ValueString())
 	if err != nil {
-		res.Diagnostics.AddAttributeError(path.Root(keyCloudAccountID), "Invalid cloud account ID", err.Error())
+		res.Diagnostics.AddAttributeError(path.Root(shared.KeyCloudAccountID), "Invalid cloud account ID", err.Error())
 		return
 	}
 	appID, err := uuid.Parse(plan.AppID.ValueString())
 	if err != nil {
-		res.Diagnostics.AddAttributeError(path.Root(keyAppID), "Invalid app ID", err.Error())
+		res.Diagnostics.AddAttributeError(path.Root(shared.KeyAppID), "Invalid app ID", err.Error())
 		return
 	}
 
@@ -234,7 +235,7 @@ func (r *azurePrivateContainerRegistryResource) Create(ctx context.Context, req 
 func (r *azurePrivateContainerRegistryResource) Read(ctx context.Context, req resource.ReadRequest, res *resource.ReadResponse) {
 	tflog.Trace(ctx, "azurePrivateContainerRegistryResource.Read")
 
-	polarisClient, err := r.client.polaris()
+	polarisClient, err := r.client.Polaris()
 	if err != nil {
 		res.Diagnostics.AddError("RSC client error", err.Error())
 		return
@@ -275,7 +276,7 @@ func (r *azurePrivateContainerRegistryResource) Read(ctx context.Context, req re
 func (r *azurePrivateContainerRegistryResource) Update(ctx context.Context, req resource.UpdateRequest, res *resource.UpdateResponse) {
 	tflog.Trace(ctx, "azurePrivateContainerRegistryResource.Update")
 
-	polarisClient, err := r.client.polaris()
+	polarisClient, err := r.client.Polaris()
 	if err != nil {
 		res.Diagnostics.AddError("RSC client error", err.Error())
 		return
@@ -294,7 +295,7 @@ func (r *azurePrivateContainerRegistryResource) Update(ctx context.Context, req 
 	}
 	appID, err := uuid.Parse(plan.AppID.ValueString())
 	if err != nil {
-		res.Diagnostics.AddAttributeError(path.Root(keyAppID), "Invalid app ID", err.Error())
+		res.Diagnostics.AddAttributeError(path.Root(shared.KeyAppID), "Invalid app ID", err.Error())
 		return
 	}
 
@@ -310,7 +311,7 @@ func (r *azurePrivateContainerRegistryResource) Update(ctx context.Context, req 
 func (r *azurePrivateContainerRegistryResource) Delete(ctx context.Context, req resource.DeleteRequest, res *resource.DeleteResponse) {
 	tflog.Trace(ctx, "azurePrivateContainerRegistryResource.Delete")
 
-	polarisClient, err := r.client.polaris()
+	polarisClient, err := r.client.Polaris()
 	if err != nil {
 		res.Diagnostics.AddError("RSC client error", err.Error())
 		return
@@ -338,5 +339,5 @@ func (r *azurePrivateContainerRegistryResource) ImportState(ctx context.Context,
 
 	// Handles both `import { id = "..." }` and `import { identity = { id = "..." } }`.
 	// Read fills in cloud_account_id from the ID.
-	resource.ImportStatePassthroughWithIdentity(ctx, path.Root(keyID), path.Root(keyID), req, res)
+	resource.ImportStatePassthroughWithIdentity(ctx, path.Root(shared.KeyID), path.Root(shared.KeyID), req, res)
 }

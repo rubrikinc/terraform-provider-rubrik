@@ -37,6 +37,7 @@ import (
 	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/graphql/core"
 	gqlkms "github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/graphql/kms"
 	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/kms"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/shared"
 )
 
 const dataSourceGCPKeyManagerDescription = `
@@ -59,7 +60,7 @@ var (
 )
 
 type gcpKeyManagerDataSource struct {
-	client *client
+	client *shared.Client
 	prefix string
 }
 
@@ -76,76 +77,76 @@ type gcpKeyManagerModel struct {
 }
 
 func newGCPKeyManagerDataSource() datasource.DataSource {
-	return &gcpKeyManagerDataSource{prefix: keyRubrik}
+	return &gcpKeyManagerDataSource{prefix: shared.KeyRubrik}
 }
 
 func newPolarisGCPKeyManagerDataSource() datasource.DataSource {
-	return &gcpKeyManagerDataSource{prefix: keyPolaris}
+	return &gcpKeyManagerDataSource{prefix: shared.KeyPolaris}
 }
 
 func (d *gcpKeyManagerDataSource) Metadata(ctx context.Context, req datasource.MetadataRequest, res *datasource.MetadataResponse) {
 	tflog.Trace(ctx, "gcpKeyManagerDataSource.Metadata")
 
-	res.TypeName = d.prefix + "_" + keyGCPKeyManager
+	res.TypeName = d.prefix + "_" + shared.KeyGCPKeyManager
 }
 
 func (d *gcpKeyManagerDataSource) Schema(ctx context.Context, _ datasource.SchemaRequest, res *datasource.SchemaResponse) {
 	tflog.Trace(ctx, "gcpKeyManagerDataSource.Schema")
 
 	res.Schema = schema.Schema{
-		Description: description(dataSourceGCPKeyManagerDescription),
+		Description: shared.Description(dataSourceGCPKeyManagerDescription),
 		Attributes: map[string]schema.Attribute{
-			keyID: schema.StringAttribute{
+			shared.KeyID: schema.StringAttribute{
 				Optional:    true,
 				Computed:    true,
 				Description: "RSC key manager ID (UUID). Exactly one of `id` and `name` must be specified.",
 				Validators: []validator.String{
-					isUUID(),
-					stringvalidator.ExactlyOneOf(path.MatchRoot(keyID), path.MatchRoot(keyName)),
+					shared.IsUUID(),
+					stringvalidator.ExactlyOneOf(path.MatchRoot(shared.KeyID), path.MatchRoot(shared.KeyName)),
 				},
 			},
-			keyName: schema.StringAttribute{
+			shared.KeyName: schema.StringAttribute{
 				Optional:    true,
 				Computed:    true,
 				Description: "Key manager name. Exactly one of `id` and `name` must be specified.",
 				Validators: []validator.String{
-					isNotWhiteSpace(),
+					shared.IsNotWhiteSpace(),
 				},
 			},
-			keyDescription: schema.StringAttribute{
+			shared.KeyDescription: schema.StringAttribute{
 				Computed:    true,
 				Description: "Key manager description.",
 			},
-			keyProvisioningMethod: schema.StringAttribute{
+			shared.KeyProvisioningMethod: schema.StringAttribute{
 				Computed: true,
 				Description: fmt.Sprintf("How RSC obtains the credentials it reaches Cloud KMS with. %s.",
-					possibleValues(gqlkms.ProvisioningMethodValues(core.CloudVendorGCP))),
+					shared.PossibleValues(gqlkms.ProvisioningMethodValues(core.CloudVendorGCP))),
 			},
-			keyNaturalID: schema.StringAttribute{
+			shared.KeyNaturalID: schema.StringAttribute{
 				Computed: true,
 				Description: "Identifies what the key manager connects to, rather than the key manager itself: " +
 					"the key ring name.",
 			},
-			keyDataLocationsCount: schema.Int64Attribute{
+			shared.KeyDataLocationsCount: schema.Int64Attribute{
 				Computed:    true,
 				Description: "Number of data locations encrypted with keys from this key manager.",
 			},
-			keyCloudAccountID: schema.StringAttribute{
+			shared.KeyCloudAccountID: schema.StringAttribute{
 				Computed:    true,
 				Description: "RSC cloud account ID of the GCP project holding the key ring.",
 			},
-			keyRegion: schema.StringAttribute{
+			shared.KeyRegion: schema.StringAttribute{
 				Computed:    true,
 				Description: "Cloud KMS location of the key ring, e.g. `us-west1`.",
 			},
-			keyKeyRing: schema.StringAttribute{
+			shared.KeyKeyRing: schema.StringAttribute{
 				Computed:    true,
 				Description: "Key ring name.",
 			},
 		},
 	}
 
-	if d.prefix == keyPolaris {
+	if d.prefix == shared.KeyPolaris {
 		res.Schema.DeprecationMessage = "use the `rubrik_gcp_key_manager` data source instead."
 	}
 }
@@ -156,7 +157,7 @@ func (d *gcpKeyManagerDataSource) Configure(ctx context.Context, req datasource.
 	if req.ProviderData == nil {
 		return
 	}
-	d.client = req.ProviderData.(*client)
+	d.client = req.ProviderData.(*shared.Client)
 }
 
 func (d *gcpKeyManagerDataSource) Read(ctx context.Context, req datasource.ReadRequest, res *datasource.ReadResponse) {
@@ -168,7 +169,7 @@ func (d *gcpKeyManagerDataSource) Read(ctx context.Context, req datasource.ReadR
 		return
 	}
 
-	polarisClient, err := d.client.polaris()
+	polarisClient, err := d.client.Polaris()
 	if err != nil {
 		res.Diagnostics.AddError("RSC client error", err.Error())
 		return

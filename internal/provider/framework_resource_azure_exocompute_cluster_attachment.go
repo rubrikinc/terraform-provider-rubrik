@@ -34,6 +34,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-log/tflog"
 	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/exocompute"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/shared"
 )
 
 const resourceAzureExocomputeClusterAttachmentDescription = `
@@ -52,7 +53,7 @@ var (
 )
 
 type azureExocomputeClusterAttachmentResource struct {
-	client *client
+	client *shared.Client
 	prefix string
 }
 
@@ -70,17 +71,17 @@ type azureExocomputeClusterAttachmentIdentityModel struct {
 }
 
 func newAzureExocomputeClusterAttachmentResource() resource.Resource {
-	return &azureExocomputeClusterAttachmentResource{prefix: keyRubrik}
+	return &azureExocomputeClusterAttachmentResource{prefix: shared.KeyRubrik}
 }
 
 func newPolarisAzureExocomputeClusterAttachmentResource() resource.Resource {
-	return &azureExocomputeClusterAttachmentResource{prefix: keyPolaris}
+	return &azureExocomputeClusterAttachmentResource{prefix: shared.KeyPolaris}
 }
 
 func (r *azureExocomputeClusterAttachmentResource) Metadata(ctx context.Context, _ resource.MetadataRequest, res *resource.MetadataResponse) {
 	tflog.Trace(ctx, "azureExocomputeClusterAttachmentResource.Metadata")
 
-	res.TypeName = r.prefix + "_" + keyAzureExocomputeClusterAttachment
+	res.TypeName = r.prefix + "_" + shared.KeyAzureExocomputeClusterAttachment
 }
 
 // Schema returns the schema of the resource. The resource is deprecated, and
@@ -90,24 +91,24 @@ func (r *azureExocomputeClusterAttachmentResource) Schema(ctx context.Context, _
 	tflog.Trace(ctx, "azureExocomputeClusterAttachmentResource.Schema")
 
 	res.Schema = schema.Schema{
-		Description:        description(resourceAzureExocomputeClusterAttachmentDescription),
+		Description:        shared.Description(resourceAzureExocomputeClusterAttachmentDescription),
 		DeprecationMessage: "customer managed Exocompute is no longer supported by RSC.",
 		Attributes: map[string]schema.Attribute{
-			keyID: schema.StringAttribute{
+			shared.KeyID: schema.StringAttribute{
 				Computed:    true,
 				Description: "RSC cluster ID (UUID).",
 			},
-			keyClusterName: schema.StringAttribute{
+			shared.KeyClusterName: schema.StringAttribute{
 				Required:    true,
 				Description: "Azure AKS cluster name. Changing this forces a new resource to be created.",
 				PlanModifiers: []planmodifier.String{
 					stringplanmodifier.RequiresReplace(),
 				},
 				Validators: []validator.String{
-					isNotWhiteSpace(),
+					shared.IsNotWhiteSpace(),
 				},
 			},
-			keyExocomputeID: schema.StringAttribute{
+			shared.KeyExocomputeID: schema.StringAttribute{
 				Required: true,
 				Description: "RSC exocompute configuration ID (UUID). Changing this forces a new resource to be " +
 					"created.",
@@ -115,16 +116,16 @@ func (r *azureExocomputeClusterAttachmentResource) Schema(ctx context.Context, _
 					stringplanmodifier.RequiresReplace(),
 				},
 				Validators: []validator.String{
-					isUUID(),
+					shared.IsUUID(),
 				},
 			},
-			keyManifest: schema.StringAttribute{
+			shared.KeyManifest: schema.StringAttribute{
 				Computed:  true,
 				Sensitive: true,
 				Description: "Kubernetes manifest which can be passed to `kubectl apply` to create a connection " +
 					"between the cluster and RSC.",
 			},
-			keyTokenRefresh: schema.Int64Attribute{
+			shared.KeyTokenRefresh: schema.Int64Attribute{
 				Optional: true,
 				Description: "To force a refresh of the authentication token, part of the manifest, increase the " +
 					"value of this field. The token is valid for 24 hours.",
@@ -138,7 +139,7 @@ func (r *azureExocomputeClusterAttachmentResource) IdentitySchema(ctx context.Co
 
 	res.IdentitySchema = identityschema.Schema{
 		Attributes: map[string]identityschema.Attribute{
-			keyID: identityschema.StringAttribute{
+			shared.KeyID: identityschema.StringAttribute{
 				RequiredForImport: true,
 				Description:       "RSC cluster ID (UUID).",
 			},
@@ -152,13 +153,13 @@ func (r *azureExocomputeClusterAttachmentResource) Configure(ctx context.Context
 	if req.ProviderData == nil {
 		return
 	}
-	r.client = req.ProviderData.(*client)
+	r.client = req.ProviderData.(*shared.Client)
 }
 
 func (r *azureExocomputeClusterAttachmentResource) Create(ctx context.Context, req resource.CreateRequest, res *resource.CreateResponse) {
 	tflog.Trace(ctx, "azureExocomputeClusterAttachmentResource.Create")
 
-	polarisClient, err := r.client.polaris()
+	polarisClient, err := r.client.Polaris()
 	if err != nil {
 		res.Diagnostics.AddError("RSC client error", err.Error())
 		return
@@ -172,7 +173,7 @@ func (r *azureExocomputeClusterAttachmentResource) Create(ctx context.Context, r
 
 	configID, err := uuid.Parse(plan.ExocomputeID.ValueString())
 	if err != nil {
-		res.Diagnostics.AddAttributeError(path.Root(keyExocomputeID), "Invalid Exocompute ID", err.Error())
+		res.Diagnostics.AddAttributeError(path.Root(shared.KeyExocomputeID), "Invalid Exocompute ID", err.Error())
 		return
 	}
 
@@ -193,7 +194,7 @@ func (r *azureExocomputeClusterAttachmentResource) Create(ctx context.Context, r
 func (r *azureExocomputeClusterAttachmentResource) Read(ctx context.Context, req resource.ReadRequest, res *resource.ReadResponse) {
 	tflog.Trace(ctx, "azureExocomputeClusterAttachmentResource.Read")
 
-	polarisClient, err := r.client.polaris()
+	polarisClient, err := r.client.Polaris()
 	if err != nil {
 		res.Diagnostics.AddError("RSC client error", err.Error())
 		return
@@ -237,7 +238,7 @@ func (r *azureExocomputeClusterAttachmentResource) Read(ctx context.Context, req
 func (r *azureExocomputeClusterAttachmentResource) Update(ctx context.Context, req resource.UpdateRequest, res *resource.UpdateResponse) {
 	tflog.Trace(ctx, "azureExocomputeClusterAttachmentResource.Update")
 
-	polarisClient, err := r.client.polaris()
+	polarisClient, err := r.client.Polaris()
 	if err != nil {
 		res.Diagnostics.AddError("RSC client error", err.Error())
 		return
@@ -251,7 +252,7 @@ func (r *azureExocomputeClusterAttachmentResource) Update(ctx context.Context, r
 
 	configID, err := uuid.Parse(plan.ExocomputeID.ValueString())
 	if err != nil {
-		res.Diagnostics.AddAttributeError(path.Root(keyExocomputeID), "Invalid Exocompute ID", err.Error())
+		res.Diagnostics.AddAttributeError(path.Root(shared.KeyExocomputeID), "Invalid Exocompute ID", err.Error())
 		return
 	}
 
@@ -270,7 +271,7 @@ func (r *azureExocomputeClusterAttachmentResource) Update(ctx context.Context, r
 func (r *azureExocomputeClusterAttachmentResource) Delete(ctx context.Context, req resource.DeleteRequest, res *resource.DeleteResponse) {
 	tflog.Trace(ctx, "azureExocomputeClusterAttachmentResource.Delete")
 
-	polarisClient, err := r.client.polaris()
+	polarisClient, err := r.client.Polaris()
 	if err != nil {
 		res.Diagnostics.AddError("RSC client error", err.Error())
 		return

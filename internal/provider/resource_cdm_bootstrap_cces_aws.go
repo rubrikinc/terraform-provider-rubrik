@@ -29,6 +29,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/validation"
 	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/cdm"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/shared"
 )
 
 const resourceCDMBootstrapCCESAWSDescription = `
@@ -53,51 +54,51 @@ func resourceCDMBootstrapCCESAWS() *schema.Resource {
 		UpdateContext: resourceCDMBootstrapCCESAWSUpdate,
 		DeleteContext: resourceCDMBootstrapCCESAWSDelete,
 
-		Description: description(resourceCDMBootstrapCCESAWSDescription),
+		Description: shared.Description(resourceCDMBootstrapCCESAWSDescription),
 		Schema: map[string]*schema.Schema{
-			keyAdminEmail: {
+			shared.KeyAdminEmail: {
 				Type:         schema.TypeString,
 				Required:     true,
 				Description:  "The Rubrik cluster sends messages for the admin account to this email address.",
-				ValidateFunc: validateEmailAddress,
+				ValidateFunc: shared.ValidateEmailAddress,
 			},
-			keyAdminPassword: {
+			shared.KeyAdminPassword: {
 				Type:         schema.TypeString,
 				Required:     true,
 				Sensitive:    true,
 				Description:  "Password for the admin account.",
 				ValidateFunc: validation.StringIsNotWhiteSpace,
 			},
-			keyBucketName: {
+			shared.KeyBucketName: {
 				Type:         schema.TypeString,
 				Required:     true,
 				Description:  "AWS S3 bucket where CCES will store its data.",
 				ValidateFunc: validation.StringIsNotWhiteSpace,
 			},
-			keyClusterName: {
+			shared.KeyClusterName: {
 				Type:         schema.TypeString,
 				Required:     true,
 				Description:  "Unique name to assign to the Rubrik cluster.",
 				ValidateFunc: validation.StringIsNotWhiteSpace,
 			},
-			keyClusterNodeIPAddress: {
+			shared.KeyClusterNodeIPAddress: {
 				Type:     schema.TypeString,
 				Optional: true,
 				Description: "IP address of the cluster node to connect to. If not specified, a random node from " +
 					"the `cluster_nodes` map will be used.",
 				ValidateFunc: validation.IsIPAddress,
 			},
-			keyClusterNodes: {
+			shared.KeyClusterNodes: {
 				Type:     schema.TypeMap,
 				Optional: true,
 				Elem: &schema.Schema{
 					Type:         schema.TypeString,
 					ValidateFunc: validation.IsIPAddress,
 				},
-				ExactlyOneOf: []string{keyNodeConfig},
+				ExactlyOneOf: []string{shared.KeyNodeConfig},
 				Description:  "The node name and IP address formatted as a map.",
 			},
-			keyDNSNameServers: {
+			shared.KeyDNSNameServers: {
 				Type:     schema.TypeList,
 				Required: true,
 				Elem: &schema.Schema{
@@ -107,7 +108,7 @@ func resourceCDMBootstrapCCESAWS() *schema.Resource {
 				MinItems:    1,
 				Description: "IPv4 addresses of DNS servers.",
 			},
-			keyDNSSearchDomain: {
+			shared.KeyDNSSearchDomain: {
 				Type:     schema.TypeList,
 				Required: true,
 				Elem: &schema.Schema{
@@ -117,7 +118,7 @@ func resourceCDMBootstrapCCESAWS() *schema.Resource {
 				MinItems:    1,
 				Description: "The search domain that the DNS Service will use to resolve hostnames that are not fully qualified.",
 			},
-			keyEnableEncryption: {
+			shared.KeyEnableEncryption: {
 				Type:     schema.TypeBool,
 				Optional: true,
 				Default:  false,
@@ -125,25 +126,25 @@ func resourceCDMBootstrapCCESAWS() *schema.Resource {
 					"used. Only kept for backwards compatibility.",
 				Deprecated: "Not used. Only kept for backwards compatibility.",
 			},
-			keyEnableImmutability: {
+			shared.KeyEnableImmutability: {
 				Type:        schema.TypeBool,
 				Optional:    true,
 				Default:     false,
 				Description: "Flag to determine if versioning will be used on the S3 object storage to enable immutability.",
 			},
-			keyManagementGateway: {
+			shared.KeyManagementGateway: {
 				Type:         schema.TypeString,
 				Required:     true,
 				Description:  "IP address assigned to the management network gateway",
 				ValidateFunc: validation.IsIPAddress,
 			},
-			keyManagementSubnetMask: {
+			shared.KeyManagementSubnetMask: {
 				Type:         schema.TypeString,
 				Required:     true,
 				Description:  "Subnet mask assigned to the management network.",
 				ValidateFunc: validation.IsIPAddress,
 			},
-			keyNodeConfig: {
+			shared.KeyNodeConfig: {
 				Type:     schema.TypeMap,
 				Optional: true,
 				Elem: &schema.Schema{
@@ -154,65 +155,65 @@ func resourceCDMBootstrapCCESAWS() *schema.Resource {
 					"instead. Only kept for backwards compatibility.",
 				Deprecated: "Use `cluster_nodes` instead. Only kept for backwards compatibility.",
 			},
-			keyNTPServer1Name: {
+			shared.KeyNTPServer1Name: {
 				Type:         schema.TypeString,
 				Required:     true,
 				Description:  "Name or IP address for NTP server #1.",
 				ValidateFunc: validation.StringIsNotWhiteSpace,
 			},
-			keyNTPServer1Key: {
+			shared.KeyNTPServer1Key: {
 				Type:         schema.TypeString,
 				Optional:     true,
 				RequiredWith: []string{"ntp_server1_key_id", "ntp_server1_key_type"},
 				Description:  "Symmetric key material for NTP server #1.",
 				ValidateFunc: validation.StringIsNotWhiteSpace,
 			},
-			keyNTPServer1KeyID: {
+			shared.KeyNTPServer1KeyID: {
 				Type:         schema.TypeInt,
 				Optional:     true,
 				RequiredWith: []string{"ntp_server1_key", "ntp_server1_key_type"},
 				Description:  "Key id number for NTP server #1 (typically this is 0).",
 			},
-			keyNTPServer1KeyType: {
+			shared.KeyNTPServer1KeyType: {
 				Type:         schema.TypeString,
 				Optional:     true,
 				RequiredWith: []string{"ntp_server1_key", "ntp_server1_key_id"},
 				Description:  "Symmetric key type for NTP server #1.",
 				ValidateFunc: validation.StringIsNotWhiteSpace,
 			},
-			keyNTPServer2Name: {
+			shared.KeyNTPServer2Name: {
 				Type:         schema.TypeString,
 				Required:     true,
 				Description:  "Name or IP address for NTP server #2.",
 				ValidateFunc: validation.StringIsNotWhiteSpace,
 			},
-			keyNTPServer2Key: {
+			shared.KeyNTPServer2Key: {
 				Type:         schema.TypeString,
 				Optional:     true,
 				RequiredWith: []string{"ntp_server2_key_id", "ntp_server2_key_type"},
 				Description:  "Symmetric key material for NTP server #2.",
 				ValidateFunc: validation.StringIsNotWhiteSpace,
 			},
-			keyNTPServer2KeyID: {
+			shared.KeyNTPServer2KeyID: {
 				Type:         schema.TypeInt,
 				Optional:     true,
 				RequiredWith: []string{"ntp_server2_key", "ntp_server2_key_type"},
 				Description:  "Key id number for NTP server #2 (typically this is 1).",
 			},
-			keyNTPServer2KeyType: {
+			shared.KeyNTPServer2KeyType: {
 				Type:         schema.TypeString,
 				Optional:     true,
 				RequiredWith: []string{"ntp_server2_key", "ntp_server2_key_id"},
 				Description:  "Symmetric key type for NTP server #2.",
 				ValidateFunc: validation.StringIsNotWhiteSpace,
 			},
-			keyTimeout: {
+			shared.KeyTimeout: {
 				Type:         schema.TypeString,
 				Optional:     true,
 				Description:  "The time to wait to establish a connection the Rubrik cluster before returning an error (defaults to `4m`).",
 				ValidateFunc: validateBackwardsCompatibleTimeout,
 			},
-			keyWaitForCompletion: {
+			shared.KeyWaitForCompletion: {
 				Type:        schema.TypeBool,
 				Optional:    true,
 				Default:     true,
@@ -238,29 +239,29 @@ func resourceCDMBootstrapCCESAWSCreate(ctx context.Context, d *schema.ResourceDa
 
 	config := toClusterConfig(d)
 	config.StorageConfig = cdm.AWSStorageConfig{
-		BucketName:         d.Get(keyBucketName).(string),
-		EnableImmutability: d.Get(keyEnableImmutability).(bool),
+		BucketName:         d.Get(shared.KeyBucketName).(string),
+		EnableImmutability: d.Get(shared.KeyEnableImmutability).(bool),
 	}
 	if len(config.ClusterNodes) == 0 {
 		return diag.Errorf("At least one cluster node is required")
 	}
 
 	nodeIP := config.ClusterNodes[0].ManagementIP
-	if d.Get(keyClusterNodeIPAddress).(string) != "" {
-		nodeIP = d.Get(keyClusterNodeIPAddress).(string)
+	if d.Get(shared.KeyClusterNodeIPAddress).(string) != "" {
+		nodeIP = d.Get(shared.KeyClusterNodeIPAddress).(string)
 	}
-	client := cdm.WrapBootstrap(cdm.NewClientWithLogger(nodeIP, true, m.(*client).logger))
+	client := cdm.WrapBootstrap(cdm.NewClientWithLogger(nodeIP, true, m.(*shared.Client).Logger()))
 	requestID, err := client.BootstrapCluster(ctx, config, timeout, bootstrapWaitTime)
 	if err != nil {
 		return diag.FromErr(err)
 	}
-	if d.Get(keyWaitForCompletion).(bool) {
+	if d.Get(shared.KeyWaitForCompletion).(bool) {
 		if err := client.WaitForBootstrap(ctx, requestID, timeout, bootstrapWaitTime); err != nil {
 			return diag.FromErr(err)
 		}
 	}
 
-	d.SetId(d.Get(keyClusterName).(string))
+	d.SetId(d.Get(shared.KeyClusterName).(string))
 	return resourceCDMBootstrapCCESAWSRead(ctx, d, m)
 }
 
@@ -278,10 +279,10 @@ func resourceCDMBootstrapCCESAWSRead(ctx context.Context, d *schema.ResourceData
 	}
 
 	nodeIP := config.ClusterNodes[0].ManagementIP
-	if d.Get(keyClusterNodeIPAddress).(string) != "" {
-		nodeIP = d.Get(keyClusterNodeIPAddress).(string)
+	if d.Get(shared.KeyClusterNodeIPAddress).(string) != "" {
+		nodeIP = d.Get(shared.KeyClusterNodeIPAddress).(string)
 	}
-	client := cdm.WrapBootstrap(cdm.NewClientWithLogger(nodeIP, true, m.(*client).logger))
+	client := cdm.WrapBootstrap(cdm.NewClientWithLogger(nodeIP, true, m.(*shared.Client).Logger()))
 	isBootstrapped, err := client.IsBootstrapped(ctx, timeout, bootstrapWaitTime)
 	if err != nil {
 		return diag.FromErr(err)

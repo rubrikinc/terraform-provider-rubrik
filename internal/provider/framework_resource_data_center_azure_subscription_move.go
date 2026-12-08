@@ -27,6 +27,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-log/tflog"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/shared"
 )
 
 func (r *dataCenterAzureSubscriptionResource) MoveState(ctx context.Context) []resource.StateMover {
@@ -43,7 +44,7 @@ func (r *dataCenterAzureSubscriptionResource) MoveState(ctx context.Context) []r
 // polaris_data_center_azure_subscription resource of the rubrikinc/rubrik or
 // rubrikinc/polaris provider.
 func dataCenterAzureSubscriptionMoveGuard(req resource.MoveStateRequest, version int64) bool {
-	if req.SourceTypeName != keyPolaris+"_"+keyDataCenterAzureSubscription || req.SourceSchemaVersion != version {
+	if req.SourceTypeName != shared.KeyPolaris+"_"+shared.KeyDataCenterAzureSubscription || req.SourceSchemaVersion != version {
 		return false
 	}
 

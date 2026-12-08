@@ -27,6 +27,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-log/tflog"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/shared"
 )
 
 func (r *azureArchivalLocationResource) MoveState(ctx context.Context) []resource.StateMover {
@@ -42,7 +43,7 @@ func (r *azureArchivalLocationResource) MoveState(ctx context.Context) []resourc
 // of the given schema version, from the polaris_azure_archival_location
 // resource of the rubrikinc/rubrik or rubrikinc/polaris provider.
 func azureArchivalLocationMoveGuard(req resource.MoveStateRequest, version int64) bool {
-	if req.SourceTypeName != keyPolaris+"_"+keyAzureArchivalLocation || req.SourceSchemaVersion != version {
+	if req.SourceTypeName != shared.KeyPolaris+"_"+shared.KeyAzureArchivalLocation || req.SourceSchemaVersion != version {
 		return false
 	}
 

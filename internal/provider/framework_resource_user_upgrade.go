@@ -30,6 +30,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-log/tflog"
 	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/access"
 	gqlaccess "github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/graphql/access"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/shared"
 )
 
 type userResourceModelV0 struct {
@@ -54,24 +55,24 @@ func (r *userResource) upgradeStateV0() resource.StateUpgrader {
 	return resource.StateUpgrader{
 		PriorSchema: &schema.Schema{
 			Attributes: map[string]schema.Attribute{
-				keyID: schema.StringAttribute{
+				shared.KeyID: schema.StringAttribute{
 					Computed:    true,
 					Description: "User email address.",
 				},
-				keyEmail: schema.StringAttribute{
+				shared.KeyEmail: schema.StringAttribute{
 					Required:    true,
 					Description: "User email address. Changing this forces a new resource to be created.",
 				},
-				keyIsAccountOwner: schema.BoolAttribute{
+				shared.KeyIsAccountOwner: schema.BoolAttribute{
 					Computed:    true,
 					Description: "True if the user is the account owner.",
 				},
-				keyRoleIDs: schema.SetAttribute{
+				shared.KeyRoleIDs: schema.SetAttribute{
 					ElementType: types.StringType,
 					Required:    true,
 					Description: "Roles assigned to the user (UUIDs).",
 				},
-				keyStatus: schema.StringAttribute{
+				shared.KeyStatus: schema.StringAttribute{
 					Computed:    true,
 					Description: "User status.",
 				},
@@ -93,7 +94,7 @@ func (r *userResource) upgradeStateV0() resource.StateUpgrader {
 				return
 			}
 
-			polarisClient, err := r.client.polaris()
+			polarisClient, err := r.client.Polaris()
 			if err != nil {
 				res.Diagnostics.AddError("RSC client error", err.Error())
 				return

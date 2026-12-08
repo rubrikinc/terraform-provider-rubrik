@@ -46,6 +46,7 @@ import (
 	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/dspm"
 	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/graphql"
 	gqldspm "github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/graphql/dspm"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/shared"
 )
 
 const resourceDataSecurityPolicyDescription = `
@@ -76,7 +77,7 @@ var (
 )
 
 type dataSecurityPolicyResource struct {
-	client *client
+	client *shared.Client
 }
 
 type dataSecurityPolicyResourceModel struct {
@@ -103,7 +104,7 @@ func newDataSecurityPolicyResource() resource.Resource {
 func (r *dataSecurityPolicyResource) Metadata(ctx context.Context, req resource.MetadataRequest, res *resource.MetadataResponse) {
 	tflog.Trace(ctx, "dataSecurityPolicyResource.Metadata")
 
-	res.TypeName = keyRubrik + "_" + keyDataSecurityPolicy
+	res.TypeName = shared.KeyRubrik + "_" + shared.KeyDataSecurityPolicy
 }
 
 // dataSecurityPolicyRelationships holds the comparison operators RSC accepts
@@ -145,21 +146,21 @@ func filterTypeDescription(resourceTypes ...filterResourceType) string {
 // resourceTypes restricts which conditions are accepted.
 func conditionAttributes(resourceTypes ...filterResourceType) map[string]schema.Attribute {
 	return map[string]schema.Attribute{
-		keyFilterType: schema.StringAttribute{
+		shared.KeyFilterType: schema.StringAttribute{
 			Required:    true,
 			Description: filterTypeDescription(resourceTypes...),
 			Validators: []validator.String{
 				isFilterTypeFor(resourceTypes...),
 			},
 		},
-		keyRelationship: schema.StringAttribute{
+		shared.KeyRelationship: schema.StringAttribute{
 			Required:    true,
 			Description: "Comparison operator, e.g. IS, IS_NOT or CONTAINS. Which operators a filter type accepts depends on the filter type.",
 			Validators: []validator.String{
 				stringvalidator.OneOf(dataSecurityPolicyRelationships...),
 			},
 		},
-		keyValues: schema.ListAttribute{
+		shared.KeyValues: schema.ListAttribute{
 			ElementType: types.StringType,
 			Optional:    true,
 			Description: "Filter values. Left out for a relationship taking no values, such as EXISTS, IS_EMPTY and " +
@@ -182,7 +183,7 @@ func conditionGroupBlockSchema(description string, resourceTypes ...filterResour
 		},
 		NestedObject: schema.NestedBlockObject{
 			Attributes: map[string]schema.Attribute{
-				keyOp: schema.StringAttribute{
+				shared.KeyOp: schema.StringAttribute{
 					Optional:    true,
 					Computed:    true,
 					Default:     stringdefault.StaticString("AND"),
@@ -193,7 +194,7 @@ func conditionGroupBlockSchema(description string, resourceTypes ...filterResour
 				},
 			},
 			Blocks: map[string]schema.Block{
-				keyCondition: schema.ListNestedBlock{
+				shared.KeyCondition: schema.ListNestedBlock{
 					Description: "Filter condition.",
 					Validators: []validator.List{
 						listvalidator.SizeAtLeast(1),
@@ -228,49 +229,49 @@ func (r *dataSecurityPolicyResource) Schema(ctx context.Context, _ resource.Sche
 	tflog.Trace(ctx, "dataSecurityPolicyResource.Schema")
 
 	res.Schema = schema.Schema{
-		Description: description(resourceDataSecurityPolicyDescription),
+		Description: shared.Description(resourceDataSecurityPolicyDescription),
 		Attributes: map[string]schema.Attribute{
-			keyID: schema.StringAttribute{
+			shared.KeyID: schema.StringAttribute{
 				Computed:    true,
 				Description: "Data security policy ID (UUID).",
 				PlanModifiers: []planmodifier.String{
 					stringplanmodifier.UseStateForUnknown(),
 				},
 			},
-			keyName: schema.StringAttribute{
+			shared.KeyName: schema.StringAttribute{
 				Required:    true,
 				Description: "Name of the data security policy.",
 				Validators: []validator.String{
-					isNotWhiteSpace(),
+					shared.IsNotWhiteSpace(),
 				},
 			},
-			keyDescription: schema.StringAttribute{
+			shared.KeyDescription: schema.StringAttribute{
 				Optional:    true,
 				Computed:    true,
 				Default:     stringdefault.StaticString(""),
 				Description: "Description of the data security policy.",
 			},
-			keyCategory: schema.StringAttribute{
+			shared.KeyCategory: schema.StringAttribute{
 				Required:    true,
 				Description: "Category of the data security policy. Valid values are MISPLACED, OVEREXPOSED, REDUNDANT and UNPROTECTED.",
 				Validators: []validator.String{
 					stringvalidator.OneOf("MISPLACED", "OVEREXPOSED", "REDUNDANT", "UNPROTECTED"),
 				},
 			},
-			keySeverity: schema.StringAttribute{
+			shared.KeySeverity: schema.StringAttribute{
 				Required:    true,
 				Description: "Severity of the data security policy. Valid values are LOW, MEDIUM, HIGH and CRITICAL.",
 				Validators: []validator.String{
 					stringvalidator.OneOf("LOW", "MEDIUM", "HIGH", "CRITICAL"),
 				},
 			},
-			keyEnabled: schema.BoolAttribute{
+			shared.KeyEnabled: schema.BoolAttribute{
 				Optional:    true,
 				Computed:    true,
 				Default:     booldefault.StaticBool(true),
 				Description: "Whether the data security policy is enabled.",
 			},
-			keyPredefined: schema.BoolAttribute{
+			shared.KeyPredefined: schema.BoolAttribute{
 				Computed:    true,
 				Description: "Whether the data security policy is predefined.",
 				PlanModifiers: []planmodifier.Bool{
@@ -279,15 +280,15 @@ func (r *dataSecurityPolicyResource) Schema(ctx context.Context, _ resource.Sche
 			},
 		},
 		Blocks: map[string]schema.Block{
-			keyObjectFilter: conditionGroupBlockSchema(
+			shared.KeyObjectFilter: conditionGroupBlockSchema(
 				"Object conditions for the data security policy.",
 				filterResourceTypeObject,
 			),
-			keyIdentityFilter: conditionGroupBlockSchema(
+			shared.KeyIdentityFilter: conditionGroupBlockSchema(
 				"Identity conditions for the data security policy.",
 				filterResourceTypeIdentity,
 			),
-			keyThresholdFilter: thresholdFilterBlockSchema(
+			shared.KeyThresholdFilter: thresholdFilterBlockSchema(
 				"Threshold condition deciding how many matches raise a violation. Typically a "+
 					"SECURITY_DOCUMENT_HIT_COUNT condition.",
 				filterResourceTypeObject, filterResourceTypeIdentity,
@@ -301,7 +302,7 @@ func (r *dataSecurityPolicyResource) IdentitySchema(ctx context.Context, _ resou
 
 	res.IdentitySchema = identityschema.Schema{
 		Attributes: map[string]identityschema.Attribute{
-			keyID: identityschema.StringAttribute{
+			shared.KeyID: identityschema.StringAttribute{
 				RequiredForImport: true,
 				Description:       "Data security policy ID (UUID).",
 			},
@@ -314,8 +315,8 @@ func (r *dataSecurityPolicyResource) ConfigValidators(ctx context.Context) []res
 
 	return []resource.ConfigValidator{
 		resourcevalidator.AtLeastOneOf(
-			path.MatchRoot(keyObjectFilter),
-			path.MatchRoot(keyIdentityFilter),
+			path.MatchRoot(shared.KeyObjectFilter),
+			path.MatchRoot(shared.KeyIdentityFilter),
 		),
 	}
 }
@@ -326,7 +327,7 @@ func (r *dataSecurityPolicyResource) Configure(ctx context.Context, req resource
 	if req.ProviderData == nil {
 		return
 	}
-	r.client = req.ProviderData.(*client)
+	r.client = req.ProviderData.(*shared.Client)
 }
 
 func (r *dataSecurityPolicyResource) Create(ctx context.Context, req resource.CreateRequest, res *resource.CreateResponse) {
@@ -338,7 +339,7 @@ func (r *dataSecurityPolicyResource) Create(ctx context.Context, req resource.Cr
 		return
 	}
 
-	polarisClient, err := r.client.polaris()
+	polarisClient, err := r.client.Polaris()
 	if err != nil {
 		res.Diagnostics.AddError("RSC client error", err.Error())
 		return
@@ -415,7 +416,7 @@ func (r *dataSecurityPolicyResource) Read(ctx context.Context, req resource.Read
 		return
 	}
 
-	polarisClient, err := r.client.polaris()
+	polarisClient, err := r.client.Polaris()
 	if err != nil {
 		res.Diagnostics.AddError("RSC client error", err.Error())
 		return
@@ -465,7 +466,7 @@ func (r *dataSecurityPolicyResource) Update(ctx context.Context, req resource.Up
 		return
 	}
 
-	polarisClient, err := r.client.polaris()
+	polarisClient, err := r.client.Polaris()
 	if err != nil {
 		res.Diagnostics.AddError("RSC client error", err.Error())
 		return
@@ -538,7 +539,7 @@ func (r *dataSecurityPolicyResource) Delete(ctx context.Context, req resource.De
 		return
 	}
 
-	polarisClient, err := r.client.polaris()
+	polarisClient, err := r.client.Polaris()
 	if err != nil {
 		res.Diagnostics.AddError("RSC client error", err.Error())
 		return
@@ -572,7 +573,7 @@ func (r *dataSecurityPolicyResource) ImportState(ctx context.Context, req resour
 		}
 	}
 
-	resource.ImportStatePassthroughWithIdentity(ctx, path.Root(keyID), path.Root(keyID), req, res)
+	resource.ImportStatePassthroughWithIdentity(ctx, path.Root(shared.KeyID), path.Root(shared.KeyID), req, res)
 }
 
 func (r *dataSecurityPolicyResource) policyToModel(ctx context.Context, model *dataSecurityPolicyResourceModel, policy gqldspm.Policy) diag.Diagnostics {

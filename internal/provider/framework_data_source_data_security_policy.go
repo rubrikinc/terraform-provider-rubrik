@@ -33,6 +33,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-log/tflog"
 	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/dspm"
 	gqldspm "github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/graphql/dspm"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/shared"
 )
 
 const dataSourceDataSecurityPolicyDescription = `
@@ -50,7 +51,7 @@ fails with an error describing why.
 var _ datasource.DataSource = &dataSecurityPolicyDataSource{}
 
 type dataSecurityPolicyDataSource struct {
-	client *client
+	client *shared.Client
 }
 
 type dataSecurityPolicyModel struct {
@@ -74,7 +75,7 @@ func newDataSecurityPolicyDataSource() datasource.DataSource {
 func (d *dataSecurityPolicyDataSource) Metadata(ctx context.Context, req datasource.MetadataRequest, res *datasource.MetadataResponse) {
 	tflog.Trace(ctx, "dataSecurityPolicyDataSource.Metadata")
 
-	res.TypeName = keyRubrik + "_" + keyDataSecurityPolicy
+	res.TypeName = shared.KeyRubrik + "_" + shared.KeyDataSecurityPolicy
 }
 
 // computedConditionAttributes returns the computed attributes of a single
@@ -82,15 +83,15 @@ func (d *dataSecurityPolicyDataSource) Metadata(ctx context.Context, req datasou
 // rubrik_data_security_policy resource.
 func computedConditionAttributes(resourceTypes ...filterResourceType) map[string]schema.Attribute {
 	return map[string]schema.Attribute{
-		keyFilterType: schema.StringAttribute{
+		shared.KeyFilterType: schema.StringAttribute{
 			Computed:    true,
 			Description: filterTypeDescription(resourceTypes...),
 		},
-		keyRelationship: schema.StringAttribute{
+		shared.KeyRelationship: schema.StringAttribute{
 			Computed:    true,
 			Description: "Comparison operator.",
 		},
-		keyValues: schema.ListAttribute{
+		shared.KeyValues: schema.ListAttribute{
 			ElementType: types.StringType,
 			Computed:    true,
 			Description: "Filter values.",
@@ -106,13 +107,13 @@ func computedConditionGroupBlockSchema(description string, resourceTypes ...filt
 		Description: description,
 		NestedObject: schema.NestedBlockObject{
 			Attributes: map[string]schema.Attribute{
-				keyOp: schema.StringAttribute{
+				shared.KeyOp: schema.StringAttribute{
 					Computed:    true,
 					Description: "Logical operator joining the conditions in this block, AND or OR.",
 				},
 			},
 			Blocks: map[string]schema.Block{
-				keyCondition: schema.ListNestedBlock{
+				shared.KeyCondition: schema.ListNestedBlock{
 					Description: "Filter condition.",
 					NestedObject: schema.NestedBlockObject{
 						Attributes: computedConditionAttributes(resourceTypes...),
@@ -139,58 +140,58 @@ func (d *dataSecurityPolicyDataSource) Schema(ctx context.Context, _ datasource.
 	tflog.Trace(ctx, "dataSecurityPolicyDataSource.Schema")
 
 	res.Schema = schema.Schema{
-		Description: description(dataSourceDataSecurityPolicyDescription),
+		Description: shared.Description(dataSourceDataSecurityPolicyDescription),
 		Attributes: map[string]schema.Attribute{
-			keyID: schema.StringAttribute{
+			shared.KeyID: schema.StringAttribute{
 				Computed:    true,
 				Description: "Data security policy ID (UUID).",
 			},
-			keyPolicyID: schema.StringAttribute{
+			shared.KeyPolicyID: schema.StringAttribute{
 				Optional:    true,
 				Description: "Data security policy ID (UUID).",
 				Validators: []validator.String{
-					isUUID(),
+					shared.IsUUID(),
 				},
 			},
-			keyName: schema.StringAttribute{
+			shared.KeyName: schema.StringAttribute{
 				Optional:    true,
 				Description: "Name of the data security policy.",
 				Validators: []validator.String{
-					stringvalidator.ExactlyOneOf(path.MatchRoot(keyPolicyID)),
-					isNotWhiteSpace(),
+					stringvalidator.ExactlyOneOf(path.MatchRoot(shared.KeyPolicyID)),
+					shared.IsNotWhiteSpace(),
 				},
 			},
-			keyDescription: schema.StringAttribute{
+			shared.KeyDescription: schema.StringAttribute{
 				Computed:    true,
 				Description: "Description of the data security policy.",
 			},
-			keyCategory: schema.StringAttribute{
+			shared.KeyCategory: schema.StringAttribute{
 				Computed:    true,
 				Description: "Category of the data security policy.",
 			},
-			keySeverity: schema.StringAttribute{
+			shared.KeySeverity: schema.StringAttribute{
 				Computed:    true,
 				Description: "Severity of the data security policy.",
 			},
-			keyEnabled: schema.BoolAttribute{
+			shared.KeyEnabled: schema.BoolAttribute{
 				Computed:    true,
 				Description: "Whether the data security policy is enabled.",
 			},
-			keyPredefined: schema.BoolAttribute{
+			shared.KeyPredefined: schema.BoolAttribute{
 				Computed:    true,
 				Description: "Whether the data security policy is predefined.",
 			},
 		},
 		Blocks: map[string]schema.Block{
-			keyObjectFilter: computedConditionGroupBlockSchema(
+			shared.KeyObjectFilter: computedConditionGroupBlockSchema(
 				"Object conditions for the data security policy.",
 				filterResourceTypeObject,
 			),
-			keyIdentityFilter: computedConditionGroupBlockSchema(
+			shared.KeyIdentityFilter: computedConditionGroupBlockSchema(
 				"Identity conditions for the data security policy.",
 				filterResourceTypeIdentity,
 			),
-			keyThresholdFilter: computedThresholdFilterBlockSchema(
+			shared.KeyThresholdFilter: computedThresholdFilterBlockSchema(
 				"Threshold condition deciding how many matches raise a violation.",
 				filterResourceTypeObject, filterResourceTypeIdentity,
 			),
@@ -204,7 +205,7 @@ func (d *dataSecurityPolicyDataSource) Configure(ctx context.Context, req dataso
 	if req.ProviderData == nil {
 		return
 	}
-	d.client = req.ProviderData.(*client)
+	d.client = req.ProviderData.(*shared.Client)
 }
 
 func (d *dataSecurityPolicyDataSource) Read(ctx context.Context, req datasource.ReadRequest, res *datasource.ReadResponse) {
@@ -216,7 +217,7 @@ func (d *dataSecurityPolicyDataSource) Read(ctx context.Context, req datasource.
 		return
 	}
 
-	polarisClient, err := d.client.polaris()
+	polarisClient, err := d.client.Polaris()
 	if err != nil {
 		res.Diagnostics.AddError("RSC client error", err.Error())
 		return

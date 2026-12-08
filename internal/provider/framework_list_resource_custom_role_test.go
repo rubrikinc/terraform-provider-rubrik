@@ -27,10 +27,12 @@ import (
 	"github.com/hashicorp/terraform-plugin-testing/knownvalue"
 	"github.com/hashicorp/terraform-plugin-testing/querycheck"
 	"github.com/hashicorp/terraform-plugin-testing/tfversion"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/acctest"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/shared"
 )
 
 func TestAccCustomRoleListResource(t *testing.T) {
-	roleID := createTestRole(t, "Test Search Role")
+	roleID := acctest.CreateRole(t, "Test Search Role")
 
 	resource.Test(t, resource.TestCase{
 		TerraformVersionChecks: []tfversion.TerraformVersionCheck{
@@ -48,7 +50,7 @@ func TestAccCustomRoleListResource(t *testing.T) {
 			`,
 			QueryResultChecks: []querycheck.QueryResultCheck{
 				querycheck.ExpectIdentity("rubrik_custom_role.all", map[string]knownvalue.Check{
-					keyID: knownvalue.StringExact(roleID.String()),
+					shared.KeyID: knownvalue.StringExact(roleID.String()),
 				}),
 			},
 		}, {
@@ -66,7 +68,7 @@ func TestAccCustomRoleListResource(t *testing.T) {
 			`,
 			QueryResultChecks: []querycheck.QueryResultCheck{
 				querycheck.ExpectIdentity("rubrik_custom_role.filtered", map[string]knownvalue.Check{
-					keyID: knownvalue.StringExact(roleID.String()),
+					shared.KeyID: knownvalue.StringExact(roleID.String()),
 				}),
 				querycheck.ExpectLength("rubrik_custom_role.filtered", 1),
 			},

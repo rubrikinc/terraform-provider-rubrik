@@ -28,14 +28,16 @@ import (
 	"github.com/hashicorp/terraform-plugin-testing/knownvalue"
 	"github.com/hashicorp/terraform-plugin-testing/querycheck"
 	"github.com/hashicorp/terraform-plugin-testing/tfversion"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/acctest"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/shared"
 )
 
 func TestAccSSOGroupListResource(t *testing.T) {
-	skipUnlessSSOGroupDefined(t)
+	acctest.SkipUnlessSSOGroupDefined(t)
 
 	vars := config.Variables{
-		"auth_domain_id": config.StringVariable(testAuthDomainID(t)),
-		"sso_group_name": config.StringVariable(testSSOGroupName(t)),
+		"auth_domain_id": config.StringVariable(acctest.AuthDomainID(t)),
+		"sso_group_name": config.StringVariable(acctest.SSOGroupName(t)),
 	}
 
 	resource.Test(t, resource.TestCase{
@@ -44,8 +46,8 @@ func TestAccSSOGroupListResource(t *testing.T) {
 		},
 		ProtoV6ProviderFactories: protoV6ProviderFactories,
 		CheckDestroy: resource.ComposeAggregateTestCheckFunc(
-			customRoleCheckDestroy(t),
-			ssoGroupCheckDestroy(t),
+			acctest.CustomRoleCheckDestroy(t),
+			acctest.SSOGroupCheckDestroy(t),
 		),
 		Steps: []resource.TestStep{{
 			// Create the SSO group so the list resource has something to
@@ -101,8 +103,8 @@ func TestAccSSOGroupListResource(t *testing.T) {
 			ConfigVariables: vars,
 			QueryResultChecks: []querycheck.QueryResultCheck{
 				querycheck.ExpectIdentity("rubrik_sso_group.all", map[string]knownvalue.Check{
-					keyID:           knownvalue.NotNull(),
-					keyAuthDomainID: knownvalue.StringExact(testAuthDomainID(t)),
+					shared.KeyID:           knownvalue.NotNull(),
+					shared.KeyAuthDomainID: knownvalue.StringExact(acctest.AuthDomainID(t)),
 				}),
 			},
 		}, {
@@ -122,8 +124,8 @@ func TestAccSSOGroupListResource(t *testing.T) {
 			ConfigVariables: vars,
 			QueryResultChecks: []querycheck.QueryResultCheck{
 				querycheck.ExpectIdentity("rubrik_sso_group.filtered", map[string]knownvalue.Check{
-					keyID:           knownvalue.NotNull(),
-					keyAuthDomainID: knownvalue.StringExact(testAuthDomainID(t)),
+					shared.KeyID:           knownvalue.NotNull(),
+					shared.KeyAuthDomainID: knownvalue.StringExact(acctest.AuthDomainID(t)),
 				}),
 				querycheck.ExpectLength("rubrik_sso_group.filtered", 1),
 			},

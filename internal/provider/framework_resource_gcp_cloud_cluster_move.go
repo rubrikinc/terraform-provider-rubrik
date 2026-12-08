@@ -29,6 +29,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-log/tflog"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/shared"
 )
 
 func (r *gcpCloudClusterResource) MoveState(ctx context.Context) []resource.StateMover {
@@ -47,56 +48,56 @@ func (r *gcpCloudClusterResource) moveStateV0(ctx context.Context) resource.Stat
 	return resource.StateMover{
 		SourceSchema: &schema.Schema{
 			Attributes: map[string]schema.Attribute{
-				keyID:             schema.StringAttribute{Computed: true},
-				keyCloudAccountID: schema.StringAttribute{Required: true},
-				keyRegion:         schema.StringAttribute{Required: true},
-				keyZone:           schema.StringAttribute{Optional: true, Computed: true},
-				keyAzResilient:    schema.BoolAttribute{Optional: true, Computed: true},
+				shared.KeyID:             schema.StringAttribute{Computed: true},
+				shared.KeyCloudAccountID: schema.StringAttribute{Required: true},
+				shared.KeyRegion:         schema.StringAttribute{Required: true},
+				shared.KeyZone:           schema.StringAttribute{Optional: true, Computed: true},
+				shared.KeyAzResilient:    schema.BoolAttribute{Optional: true, Computed: true},
 			},
 			Blocks: map[string]schema.Block{
-				keyClusterConfig: schema.ListNestedBlock{
+				shared.KeyClusterConfig: schema.ListNestedBlock{
 					NestedObject: schema.NestedBlockObject{
 						Attributes: map[string]schema.Attribute{
-							keyClusterName:                 schema.StringAttribute{Required: true},
-							keyAdminEmail:                  schema.StringAttribute{Optional: true},
-							keyAdminPassword:               schema.StringAttribute{Optional: true},
-							keyNumNodes:                    schema.Int64Attribute{Required: true},
-							keyDNSNameServers:              schema.SetAttribute{ElementType: types.StringType, Required: true},
-							keyDNSSearchDomains:            schema.SetAttribute{ElementType: types.StringType, Optional: true, Computed: true},
-							keyNTPServers:                  schema.SetAttribute{ElementType: types.StringType, Required: true},
-							keyBucketName:                  schema.StringAttribute{Required: true},
-							keyKeepClusterOnFailure:        schema.BoolAttribute{Required: true},
-							keyForceClusterDeleteOnDestroy: schema.BoolAttribute{Optional: true, Computed: true},
-							keyTimezone:                    schema.StringAttribute{Optional: true, Computed: true},
-							keyLocation:                    schema.StringAttribute{Optional: true, Computed: true},
+							shared.KeyClusterName:                 schema.StringAttribute{Required: true},
+							shared.KeyAdminEmail:                  schema.StringAttribute{Optional: true},
+							shared.KeyAdminPassword:               schema.StringAttribute{Optional: true},
+							shared.KeyNumNodes:                    schema.Int64Attribute{Required: true},
+							shared.KeyDNSNameServers:              schema.SetAttribute{ElementType: types.StringType, Required: true},
+							shared.KeyDNSSearchDomains:            schema.SetAttribute{ElementType: types.StringType, Optional: true, Computed: true},
+							shared.KeyNTPServers:                  schema.SetAttribute{ElementType: types.StringType, Required: true},
+							shared.KeyBucketName:                  schema.StringAttribute{Required: true},
+							shared.KeyKeepClusterOnFailure:        schema.BoolAttribute{Required: true},
+							shared.KeyForceClusterDeleteOnDestroy: schema.BoolAttribute{Optional: true, Computed: true},
+							shared.KeyTimezone:                    schema.StringAttribute{Optional: true, Computed: true},
+							shared.KeyLocation:                    schema.StringAttribute{Optional: true, Computed: true},
 						},
 					},
 				},
-				keyVMConfig: schema.ListNestedBlock{
+				shared.KeyVMConfig: schema.ListNestedBlock{
 					NestedObject: schema.NestedBlockObject{
 						Attributes: map[string]schema.Attribute{
-							keyCDMVersion:       schema.StringAttribute{Required: true},
-							keyCDMProduct:       schema.StringAttribute{Computed: true},
-							keyInstanceType:     schema.StringAttribute{Required: true},
-							keyNetwork:          schema.StringAttribute{Required: true},
-							keySubnet:           schema.StringAttribute{Optional: true},
-							keyHostProject:      schema.StringAttribute{Optional: true},
-							keyServiceAccounts:  schema.SetAttribute{ElementType: types.StringType, Required: true},
-							keyDeleteProtection: schema.BoolAttribute{Optional: true, Computed: true},
+							shared.KeyCDMVersion:       schema.StringAttribute{Required: true},
+							shared.KeyCDMProduct:       schema.StringAttribute{Computed: true},
+							shared.KeyInstanceType:     schema.StringAttribute{Required: true},
+							shared.KeyNetwork:          schema.StringAttribute{Required: true},
+							shared.KeySubnet:           schema.StringAttribute{Optional: true},
+							shared.KeyHostProject:      schema.StringAttribute{Optional: true},
+							shared.KeyServiceAccounts:  schema.SetAttribute{ElementType: types.StringType, Required: true},
+							shared.KeyDeleteProtection: schema.BoolAttribute{Optional: true, Computed: true},
 						},
 						Blocks: map[string]schema.Block{
-							keySubnetAzConfigs: schema.ListNestedBlock{
+							shared.KeySubnetAzConfigs: schema.ListNestedBlock{
 								NestedObject: schema.NestedBlockObject{
 									Attributes: map[string]schema.Attribute{
-										keyAvailabilityZone: schema.StringAttribute{Required: true},
-										keySubnet:           schema.StringAttribute{Required: true},
+										shared.KeyAvailabilityZone: schema.StringAttribute{Required: true},
+										shared.KeySubnet:           schema.StringAttribute{Required: true},
 									},
 								},
 							},
 						},
 					},
 				},
-				keyTimeouts: timeouts.Block(ctx, timeouts.Opts{Create: true}),
+				shared.KeyTimeouts: timeouts.Block(ctx, timeouts.Opts{Create: true}),
 			},
 		},
 		StateMover: func(ctx context.Context, req resource.MoveStateRequest, res *resource.MoveStateResponse) {
@@ -106,7 +107,7 @@ func (r *gcpCloudClusterResource) moveStateV0(ctx context.Context) resource.Stat
 				!strings.HasSuffix(req.SourceProviderAddress, "rubrikinc/rubrik") {
 				return
 			}
-			if req.SourceTypeName != keyPolaris+"_"+keyGcpCloudCluster {
+			if req.SourceTypeName != shared.KeyPolaris+"_"+shared.KeyGcpCloudCluster {
 				return
 			}
 			if req.SourceSchemaVersion != 0 {

@@ -33,16 +33,18 @@ import (
 	"github.com/hashicorp/terraform-plugin-testing/statecheck"
 	"github.com/hashicorp/terraform-plugin-testing/tfjsonpath"
 	"github.com/hashicorp/terraform-plugin-testing/tfversion"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/acctest"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/shared"
 )
 
 // TestAccAzureArchivalLocationResource onboards the Azure subscription with the
 // Cloud Native Archival feature, creates a specific region archival location,
 // updates and imports it.
 func TestAccAzureArchivalLocationResource(t *testing.T) {
-	skipUnlessAzureArchivalDefined(t)
+	acctest.SkipUnlessAzureArchivalDefined(t)
 
-	name := testUniqueName(t)
-	prefix := testUniqueStorageAccountNamePrefix(t)
+	name := acctest.UniqueName(t)
+	prefix := acctest.UniqueStorageAccountNamePrefix(t)
 
 	const conf = `
 		variable "credentials" {
@@ -111,13 +113,13 @@ func TestAccAzureArchivalLocationResource(t *testing.T) {
 	`
 
 	vars := config.Variables{
-		"credentials":                 config.StringVariable(testAzureCredentials(t)),
-		"tenant_domain":               config.StringVariable(testAzureTenantDomain(t)),
-		"subscription_id":             config.StringVariable(testAzureSubscriptionID(t)),
-		"subscription_name":           config.StringVariable(testAzureSubscriptionName(t)),
-		"region":                      config.StringVariable(testAzureArchivalRegion(t)),
-		"resource_group_name":         config.StringVariable(testAzureArchivalResourceGroupName(t)),
-		"resource_group_region":       config.StringVariable(testAzureArchivalResourceGroupRegion(t)),
+		"credentials":                 config.StringVariable(acctest.AzureCredentials(t)),
+		"tenant_domain":               config.StringVariable(acctest.AzureTenantDomain(t)),
+		"subscription_id":             config.StringVariable(acctest.AzureSubscriptionID(t)),
+		"subscription_name":           config.StringVariable(acctest.AzureSubscriptionName(t)),
+		"region":                      config.StringVariable(acctest.AzureArchivalRegion(t)),
+		"resource_group_name":         config.StringVariable(acctest.AzureArchivalResourceGroupName(t)),
+		"resource_group_region":       config.StringVariable(acctest.AzureArchivalResourceGroupRegion(t)),
 		"name":                        config.StringVariable(name),
 		"storage_account_name_prefix": config.StringVariable(prefix),
 		"storage_tier":                config.StringVariable("COOL"),
@@ -130,8 +132,8 @@ func TestAccAzureArchivalLocationResource(t *testing.T) {
 		},
 		ProtoV6ProviderFactories: protoV6ProviderFactories,
 		CheckDestroy: resource.ComposeAggregateTestCheckFunc(
-			azureArchivalLocationCheckDestroy(t),
-			azureSubscriptionCheckDestroy(t),
+			acctest.AzureArchivalLocationCheckDestroy(t),
+			acctest.AzureSubscriptionCheckDestroy(t),
 		),
 		Steps: []resource.TestStep{{
 			// Verify that customer_managed_key and key_vault_key can't be
@@ -166,34 +168,34 @@ func TestAccAzureArchivalLocationResource(t *testing.T) {
 			ConfigVariables: vars,
 			ConfigStateChecks: []statecheck.StateCheck{
 				statecheck.ExpectKnownValue("rubrik_azure_subscription.subscription",
-					tfjsonpath.New(keyCloudNativeArchival).AtSliceIndex(0).AtMapKey(keyStatus),
+					tfjsonpath.New(shared.KeyCloudNativeArchival).AtSliceIndex(0).AtMapKey(shared.KeyStatus),
 					knownvalue.StringExact("CONNECTED")),
-				statecheck.ExpectKnownValue("rubrik_azure_archival_location.location", tfjsonpath.New(keyID),
-					NonNullUUID()),
+				statecheck.ExpectKnownValue("rubrik_azure_archival_location.location", tfjsonpath.New(shared.KeyID),
+					acctest.NonNullUUID()),
 				statecheck.CompareValuePairs(
-					"rubrik_azure_subscription.subscription", tfjsonpath.New(keyID),
-					"rubrik_azure_archival_location.location", tfjsonpath.New(keyCloudAccountID),
+					"rubrik_azure_subscription.subscription", tfjsonpath.New(shared.KeyID),
+					"rubrik_azure_archival_location.location", tfjsonpath.New(shared.KeyCloudAccountID),
 					compare.ValuesSame()),
-				statecheck.ExpectKnownValue("rubrik_azure_archival_location.location", tfjsonpath.New(keyName),
+				statecheck.ExpectKnownValue("rubrik_azure_archival_location.location", tfjsonpath.New(shared.KeyName),
 					knownvalue.StringExact(name)),
 				statecheck.ExpectKnownValue("rubrik_azure_archival_location.location",
-					tfjsonpath.New(keyStorageAccountRegion), knownvalue.StringExact(testAzureArchivalRegion(t))),
+					tfjsonpath.New(shared.KeyStorageAccountRegion), knownvalue.StringExact(acctest.AzureArchivalRegion(t))),
 				statecheck.ExpectKnownValue("rubrik_azure_archival_location.location",
-					tfjsonpath.New(keyLocationTemplate), knownvalue.StringExact("SPECIFIC_REGION")),
+					tfjsonpath.New(shared.KeyLocationTemplate), knownvalue.StringExact("SPECIFIC_REGION")),
 				statecheck.ExpectKnownValue("rubrik_azure_archival_location.location",
-					tfjsonpath.New(keyStorageTier), knownvalue.StringExact("COOL")),
+					tfjsonpath.New(shared.KeyStorageTier), knownvalue.StringExact("COOL")),
 				statecheck.ExpectKnownValue("rubrik_azure_archival_location.location",
-					tfjsonpath.New(keyStorageAccountTags), knownvalue.MapSizeExact(0)),
+					tfjsonpath.New(shared.KeyStorageAccountTags), knownvalue.MapSizeExact(0)),
 				statecheck.ExpectIdentity("rubrik_azure_archival_location.location", map[string]knownvalue.Check{
-					keyID: NonNullUUID(),
+					shared.KeyID: acctest.NonNullUUID(),
 				}),
 				statecheck.ExpectIdentityValueMatchesState("rubrik_azure_archival_location.location",
-					tfjsonpath.New(keyID)),
+					tfjsonpath.New(shared.KeyID)),
 			},
 		}, {
 			// Verify that the storage tier is updated in place to COLD.
 			Config:          conf,
-			ConfigVariables: testVariables(t, vars, config.Variables{"storage_tier": config.StringVariable("COLD")}),
+			ConfigVariables: acctest.Variables(t, vars, config.Variables{"storage_tier": config.StringVariable("COLD")}),
 			ConfigPlanChecks: resource.ConfigPlanChecks{
 				PreApply: []plancheck.PlanCheck{
 					plancheck.ExpectResourceAction("rubrik_azure_archival_location.location",
@@ -202,12 +204,12 @@ func TestAccAzureArchivalLocationResource(t *testing.T) {
 			},
 			ConfigStateChecks: []statecheck.StateCheck{
 				statecheck.ExpectKnownValue("rubrik_azure_archival_location.location",
-					tfjsonpath.New(keyStorageTier), knownvalue.StringExact("COLD")),
+					tfjsonpath.New(shared.KeyStorageTier), knownvalue.StringExact("COLD")),
 			},
 		}, {
 			// Verify that the storage tier is updated in place to ARCHIVE.
 			Config:          conf,
-			ConfigVariables: testVariables(t, vars, config.Variables{"storage_tier": config.StringVariable("ARCHIVE")}),
+			ConfigVariables: acctest.Variables(t, vars, config.Variables{"storage_tier": config.StringVariable("ARCHIVE")}),
 			ConfigPlanChecks: resource.ConfigPlanChecks{
 				PreApply: []plancheck.PlanCheck{
 					plancheck.ExpectResourceAction("rubrik_azure_archival_location.location",
@@ -216,13 +218,13 @@ func TestAccAzureArchivalLocationResource(t *testing.T) {
 			},
 			ConfigStateChecks: []statecheck.StateCheck{
 				statecheck.ExpectKnownValue("rubrik_azure_archival_location.location",
-					tfjsonpath.New(keyStorageTier), knownvalue.StringExact("ARCHIVE")),
+					tfjsonpath.New(shared.KeyStorageTier), knownvalue.StringExact("ARCHIVE")),
 			},
 		}, {
 			// Verify that the name, the storage tier and the storage account
 			// tags are updated in place.
 			Config: conf,
-			ConfigVariables: testVariables(t, vars, config.Variables{
+			ConfigVariables: acctest.Variables(t, vars, config.Variables{
 				"name":         config.StringVariable(name + " Update"),
 				"storage_tier": config.StringVariable("HOT"),
 				"storage_account_tags": config.MapVariable(map[string]config.Variable{
@@ -237,22 +239,22 @@ func TestAccAzureArchivalLocationResource(t *testing.T) {
 				},
 			},
 			ConfigStateChecks: []statecheck.StateCheck{
-				statecheck.ExpectKnownValue("rubrik_azure_archival_location.location", tfjsonpath.New(keyName),
+				statecheck.ExpectKnownValue("rubrik_azure_archival_location.location", tfjsonpath.New(shared.KeyName),
 					knownvalue.StringExact(name+" Update")),
 				statecheck.ExpectKnownValue("rubrik_azure_archival_location.location",
-					tfjsonpath.New(keyStorageTier), knownvalue.StringExact("HOT")),
+					tfjsonpath.New(shared.KeyStorageTier), knownvalue.StringExact("HOT")),
 				statecheck.ExpectKnownValue("rubrik_azure_archival_location.location",
-					tfjsonpath.New(keyStorageAccountTags), knownvalue.MapExact(map[string]knownvalue.Check{
+					tfjsonpath.New(shared.KeyStorageAccountTags), knownvalue.MapExact(map[string]knownvalue.Check{
 						"environment": knownvalue.StringExact("test"),
 						"owner":       knownvalue.StringExact("terraform"),
 					})),
 				statecheck.ExpectIdentityValueMatchesState("rubrik_azure_archival_location.location",
-					tfjsonpath.New(keyID)),
+					tfjsonpath.New(shared.KeyID)),
 			},
 		}, {
 			// Terraform import.
 			ResourceName: "rubrik_azure_archival_location.location",
-			ConfigVariables: testVariables(t, vars, config.Variables{
+			ConfigVariables: acctest.Variables(t, vars, config.Variables{
 				"name":         config.StringVariable(name + " Update"),
 				"storage_tier": config.StringVariable("HOT"),
 				"storage_account_tags": config.MapVariable(map[string]config.Variable{
@@ -266,7 +268,7 @@ func TestAccAzureArchivalLocationResource(t *testing.T) {
 		}, {
 			// import {} block with id attribute.
 			ResourceName: "rubrik_azure_archival_location.location",
-			ConfigVariables: testVariables(t, vars, config.Variables{
+			ConfigVariables: acctest.Variables(t, vars, config.Variables{
 				"name":         config.StringVariable(name + " Update"),
 				"storage_tier": config.StringVariable("HOT"),
 				"storage_account_tags": config.MapVariable(map[string]config.Variable{
@@ -284,7 +286,7 @@ func TestAccAzureArchivalLocationResource(t *testing.T) {
 		}, {
 			// import {} block with identity attribute.
 			ResourceName: "rubrik_azure_archival_location.location",
-			ConfigVariables: testVariables(t, vars, config.Variables{
+			ConfigVariables: acctest.Variables(t, vars, config.Variables{
 				"name":         config.StringVariable(name + " Update"),
 				"storage_tier": config.StringVariable("HOT"),
 				"storage_account_tags": config.MapVariable(map[string]config.Variable{
@@ -308,7 +310,7 @@ func TestAccAzureArchivalLocationResource(t *testing.T) {
 // returns the ID in lower case, the configured ID must still be kept, both on
 // create and on the following refresh.
 func TestAccAzureArchivalLocationResource_UpperCaseCloudAccountID(t *testing.T) {
-	skipUnlessAzureArchivalDefined(t)
+	acctest.SkipUnlessAzureArchivalDefined(t)
 
 	const conf = `
 		variable "credentials" {
@@ -371,23 +373,23 @@ func TestAccAzureArchivalLocationResource_UpperCaseCloudAccountID(t *testing.T) 
 	resource.Test(t, resource.TestCase{
 		ProtoV6ProviderFactories: protoV6ProviderFactories,
 		CheckDestroy: resource.ComposeAggregateTestCheckFunc(
-			azureArchivalLocationCheckDestroy(t),
-			azureSubscriptionCheckDestroy(t),
+			acctest.AzureArchivalLocationCheckDestroy(t),
+			acctest.AzureSubscriptionCheckDestroy(t),
 		),
 		Steps: []resource.TestStep{{
 			// Verify that the upper case cloud account ID is kept on create and
 			// that the following refresh doesn't plan a replace.
 			Config: conf,
 			ConfigVariables: config.Variables{
-				"credentials":                 config.StringVariable(testAzureCredentials(t)),
-				"tenant_domain":               config.StringVariable(testAzureTenantDomain(t)),
-				"subscription_id":             config.StringVariable(testAzureSubscriptionID(t)),
-				"subscription_name":           config.StringVariable(testAzureSubscriptionName(t)),
-				"region":                      config.StringVariable(testAzureArchivalRegion(t)),
-				"resource_group_name":         config.StringVariable(testAzureArchivalResourceGroupName(t)),
-				"resource_group_region":       config.StringVariable(testAzureArchivalResourceGroupRegion(t)),
-				"name":                        config.StringVariable(testUniqueName(t)),
-				"storage_account_name_prefix": config.StringVariable(testUniqueStorageAccountNamePrefix(t)),
+				"credentials":                 config.StringVariable(acctest.AzureCredentials(t)),
+				"tenant_domain":               config.StringVariable(acctest.AzureTenantDomain(t)),
+				"subscription_id":             config.StringVariable(acctest.AzureSubscriptionID(t)),
+				"subscription_name":           config.StringVariable(acctest.AzureSubscriptionName(t)),
+				"region":                      config.StringVariable(acctest.AzureArchivalRegion(t)),
+				"resource_group_name":         config.StringVariable(acctest.AzureArchivalResourceGroupName(t)),
+				"resource_group_region":       config.StringVariable(acctest.AzureArchivalResourceGroupRegion(t)),
+				"name":                        config.StringVariable(acctest.UniqueName(t)),
+				"storage_account_name_prefix": config.StringVariable(acctest.UniqueStorageAccountNamePrefix(t)),
 			},
 			ConfigPlanChecks: resource.ConfigPlanChecks{
 				PostApplyPostRefresh: []plancheck.PlanCheck{
@@ -395,7 +397,7 @@ func TestAccAzureArchivalLocationResource_UpperCaseCloudAccountID(t *testing.T) 
 				},
 			},
 			ConfigStateChecks: []statecheck.StateCheck{
-				statecheck.ExpectKnownValue("rubrik_azure_archival_location.location", tfjsonpath.New(keyCloudAccountID),
+				statecheck.ExpectKnownValue("rubrik_azure_archival_location.location", tfjsonpath.New(shared.KeyCloudAccountID),
 					knownvalue.StringRegexp(regexp.MustCompile("^[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}$"))),
 			},
 		}},
@@ -407,12 +409,12 @@ func TestAccAzureArchivalLocationResource_UpperCaseCloudAccountID(t *testing.T) 
 // key manager, creates a client-side encrypted archival location, renames it,
 // rekeys it and imports it.
 func TestAccAzureArchivalLocationKMSKeyResource(t *testing.T) {
-	skipUnlessAzureArchivalDefined(t)
-	skipUnlessAzureKMSDefined(t)
-	skipUnlessFeatureEnabled(t, FeatureFlagUnifiedEncryptionManagement)
+	acctest.SkipUnlessAzureArchivalDefined(t)
+	acctest.SkipUnlessAzureKMSDefined(t)
+	acctest.SkipUnlessFeatureEnabled(t, shared.FeatureFlagUnifiedEncryptionManagement)
 
-	name := testUniqueName(t)
-	prefix := testUniqueStorageAccountNamePrefix(t)
+	name := acctest.UniqueName(t)
+	prefix := acctest.UniqueStorageAccountNamePrefix(t)
 
 	const conf = `
 		variable "credentials" {
@@ -506,19 +508,19 @@ func TestAccAzureArchivalLocationKMSKeyResource(t *testing.T) {
 	`
 
 	vars := config.Variables{
-		"credentials":                 config.StringVariable(testAzureCredentials(t)),
-		"tenant_domain":               config.StringVariable(testAzureTenantDomain(t)),
-		"subscription_id":             config.StringVariable(testAzureSubscriptionID(t)),
-		"subscription_name":           config.StringVariable(testAzureSubscriptionName(t)),
-		"region":                      config.StringVariable(testAzureArchivalRegion(t)),
-		"resource_group_name":         config.StringVariable(testAzureArchivalResourceGroupName(t)),
-		"resource_group_region":       config.StringVariable(testAzureArchivalResourceGroupRegion(t)),
+		"credentials":                 config.StringVariable(acctest.AzureCredentials(t)),
+		"tenant_domain":               config.StringVariable(acctest.AzureTenantDomain(t)),
+		"subscription_id":             config.StringVariable(acctest.AzureSubscriptionID(t)),
+		"subscription_name":           config.StringVariable(acctest.AzureSubscriptionName(t)),
+		"region":                      config.StringVariable(acctest.AzureArchivalRegion(t)),
+		"resource_group_name":         config.StringVariable(acctest.AzureArchivalResourceGroupName(t)),
+		"resource_group_region":       config.StringVariable(acctest.AzureArchivalResourceGroupRegion(t)),
 		"name":                        config.StringVariable(name),
 		"storage_account_name_prefix": config.StringVariable(prefix),
-		"kms_region":                  config.StringVariable(testAzureKMSRegion(t)),
-		"vault_name":                  config.StringVariable(testAzureKMSVaultName(t)),
-		"key_name":                    config.StringVariable(testAzureKMSKeys(t)[0].Name),
-		"key_version":                 config.StringVariable(testAzureKMSKeys(t)[0].Version),
+		"kms_region":                  config.StringVariable(acctest.AzureKMSRegion(t)),
+		"vault_name":                  config.StringVariable(acctest.AzureKMSVaultName(t)),
+		"key_name":                    config.StringVariable(acctest.AzureKMSKeys(t)[0].Name),
+		"key_version":                 config.StringVariable(acctest.AzureKMSKeys(t)[0].Version),
 	}
 
 	resource.Test(t, resource.TestCase{
@@ -527,9 +529,9 @@ func TestAccAzureArchivalLocationKMSKeyResource(t *testing.T) {
 		},
 		ProtoV6ProviderFactories: protoV6ProviderFactories,
 		CheckDestroy: resource.ComposeAggregateTestCheckFunc(
-			azureArchivalLocationCheckDestroy(t),
-			azureKeyManagerCheckDestroy(t),
-			azureSubscriptionCheckDestroy(t),
+			acctest.AzureArchivalLocationCheckDestroy(t),
+			acctest.AzureKeyManagerCheckDestroy(t),
+			acctest.AzureSubscriptionCheckDestroy(t),
 		),
 		Steps: []resource.TestStep{{
 			// Verify that a client-side encrypted archival location can be
@@ -537,37 +539,37 @@ func TestAccAzureArchivalLocationKMSKeyResource(t *testing.T) {
 			Config:          conf,
 			ConfigVariables: vars,
 			ConfigStateChecks: []statecheck.StateCheck{
-				statecheck.ExpectKnownValue("rubrik_azure_archival_location.location", tfjsonpath.New(keyID),
-					NonNullUUID()),
+				statecheck.ExpectKnownValue("rubrik_azure_archival_location.location", tfjsonpath.New(shared.KeyID),
+					acctest.NonNullUUID()),
 				statecheck.ExpectKnownValue("rubrik_azure_archival_location.location",
-					tfjsonpath.New(keyLocationTemplate), knownvalue.StringExact("SPECIFIC_REGION")),
+					tfjsonpath.New(shared.KeyLocationTemplate), knownvalue.StringExact("SPECIFIC_REGION")),
 				statecheck.ExpectKnownValue("rubrik_azure_archival_location.location",
-					tfjsonpath.New(keyKeyVaultKey).AtSliceIndex(0).AtMapKey(keyKeyName),
-					knownvalue.StringExact(testAzureKMSKeys(t)[0].Name)),
+					tfjsonpath.New(shared.KeyKeyVaultKey).AtSliceIndex(0).AtMapKey(shared.KeyKeyName),
+					knownvalue.StringExact(acctest.AzureKMSKeys(t)[0].Name)),
 				statecheck.CompareValuePairs(
-					"rubrik_azure_key_manager.key_manager", tfjsonpath.New(keyID),
+					"rubrik_azure_key_manager.key_manager", tfjsonpath.New(shared.KeyID),
 					"rubrik_azure_archival_location.location",
-					tfjsonpath.New(keyKeyVaultKey).AtSliceIndex(0).AtMapKey(keyKeyManagerID),
+					tfjsonpath.New(shared.KeyKeyVaultKey).AtSliceIndex(0).AtMapKey(shared.KeyKeyManagerID),
 					compare.ValuesSame()),
 				statecheck.ExpectKnownValue("rubrik_azure_archival_location.location",
-					tfjsonpath.New(keyCustomerManagedKey), knownvalue.SetSizeExact(0)),
+					tfjsonpath.New(shared.KeyCustomerManagedKey), knownvalue.SetSizeExact(0)),
 				statecheck.CompareValuePairs(
-					"rubrik_azure_archival_location.location", tfjsonpath.New(keyKeyVaultKey),
-					"data.rubrik_azure_archival_location.location", tfjsonpath.New(keyKeyVaultKey),
+					"rubrik_azure_archival_location.location", tfjsonpath.New(shared.KeyKeyVaultKey),
+					"data.rubrik_azure_archival_location.location", tfjsonpath.New(shared.KeyKeyVaultKey),
 					compare.ValuesSame()),
 				statecheck.ExpectKnownValue("data.rubrik_azure_archival_location.location",
-					tfjsonpath.New(keyCustomerManagedKey), knownvalue.SetSizeExact(0)),
+					tfjsonpath.New(shared.KeyCustomerManagedKey), knownvalue.SetSizeExact(0)),
 				statecheck.ExpectIdentity("rubrik_azure_archival_location.location", map[string]knownvalue.Check{
-					keyID: NonNullUUID(),
+					shared.KeyID: acctest.NonNullUUID(),
 				}),
 				statecheck.ExpectIdentityValueMatchesState("rubrik_azure_archival_location.location",
-					tfjsonpath.New(keyID)),
+					tfjsonpath.New(shared.KeyID)),
 			},
 		}, {
 			// Verify that a client-side encrypted archival location can be
 			// renamed, an update must not send customer managed keys.
 			Config: conf,
-			ConfigVariables: testVariables(t, vars, config.Variables{
+			ConfigVariables: acctest.Variables(t, vars, config.Variables{
 				"name": config.StringVariable(name + " Update"),
 			}),
 			ConfigPlanChecks: resource.ConfigPlanChecks{
@@ -577,19 +579,19 @@ func TestAccAzureArchivalLocationKMSKeyResource(t *testing.T) {
 				},
 			},
 			ConfigStateChecks: []statecheck.StateCheck{
-				statecheck.ExpectKnownValue("rubrik_azure_archival_location.location", tfjsonpath.New(keyName),
+				statecheck.ExpectKnownValue("rubrik_azure_archival_location.location", tfjsonpath.New(shared.KeyName),
 					knownvalue.StringExact(name+" Update")),
 				statecheck.ExpectIdentityValueMatchesState("rubrik_azure_archival_location.location",
-					tfjsonpath.New(keyID)),
+					tfjsonpath.New(shared.KeyID)),
 			},
 		}, {
 			// Verify that changing the key name and the key version rekeys the
 			// archival location in place.
 			Config: conf,
-			ConfigVariables: testVariables(t, vars, config.Variables{
+			ConfigVariables: acctest.Variables(t, vars, config.Variables{
 				"name":        config.StringVariable(name + " Update"),
-				"key_name":    config.StringVariable(testAzureKMSKeys(t)[1].Name),
-				"key_version": config.StringVariable(testAzureKMSKeys(t)[1].Version),
+				"key_name":    config.StringVariable(acctest.AzureKMSKeys(t)[1].Name),
+				"key_version": config.StringVariable(acctest.AzureKMSKeys(t)[1].Version),
 			}),
 			ConfigPlanChecks: resource.ConfigPlanChecks{
 				PreApply: []plancheck.PlanCheck{
@@ -599,25 +601,25 @@ func TestAccAzureArchivalLocationKMSKeyResource(t *testing.T) {
 			},
 			ConfigStateChecks: []statecheck.StateCheck{
 				statecheck.ExpectKnownValue("rubrik_azure_archival_location.location",
-					tfjsonpath.New(keyKeyVaultKey).AtSliceIndex(0).AtMapKey(keyKeyName),
-					knownvalue.StringExact(testAzureKMSKeys(t)[1].Name)),
+					tfjsonpath.New(shared.KeyKeyVaultKey).AtSliceIndex(0).AtMapKey(shared.KeyKeyName),
+					knownvalue.StringExact(acctest.AzureKMSKeys(t)[1].Name)),
 				statecheck.ExpectKnownValue("rubrik_azure_archival_location.location",
-					tfjsonpath.New(keyKeyVaultKey).AtSliceIndex(0).AtMapKey(keyKeyVersion),
-					knownvalue.StringExact(testAzureKMSKeys(t)[1].Version)),
+					tfjsonpath.New(shared.KeyKeyVaultKey).AtSliceIndex(0).AtMapKey(shared.KeyKeyVersion),
+					knownvalue.StringExact(acctest.AzureKMSKeys(t)[1].Version)),
 				statecheck.CompareValuePairs(
-					"rubrik_azure_archival_location.location", tfjsonpath.New(keyKeyVaultKey),
-					"data.rubrik_azure_archival_location.location", tfjsonpath.New(keyKeyVaultKey),
+					"rubrik_azure_archival_location.location", tfjsonpath.New(shared.KeyKeyVaultKey),
+					"data.rubrik_azure_archival_location.location", tfjsonpath.New(shared.KeyKeyVaultKey),
 					compare.ValuesSame()),
 				statecheck.ExpectIdentityValueMatchesState("rubrik_azure_archival_location.location",
-					tfjsonpath.New(keyID)),
+					tfjsonpath.New(shared.KeyID)),
 			},
 		}, {
 			// Terraform import, verifying that the key vault key is read back.
 			ResourceName: "rubrik_azure_archival_location.location",
-			ConfigVariables: testVariables(t, vars, config.Variables{
+			ConfigVariables: acctest.Variables(t, vars, config.Variables{
 				"name":        config.StringVariable(name + " Update"),
-				"key_name":    config.StringVariable(testAzureKMSKeys(t)[1].Name),
-				"key_version": config.StringVariable(testAzureKMSKeys(t)[1].Version),
+				"key_name":    config.StringVariable(acctest.AzureKMSKeys(t)[1].Name),
+				"key_version": config.StringVariable(acctest.AzureKMSKeys(t)[1].Version),
 			}),
 			ImportStateKind:   resource.ImportCommandWithID,
 			ImportState:       true,
@@ -625,10 +627,10 @@ func TestAccAzureArchivalLocationKMSKeyResource(t *testing.T) {
 		}, {
 			// import {} block with id attribute.
 			ResourceName: "rubrik_azure_archival_location.location",
-			ConfigVariables: testVariables(t, vars, config.Variables{
+			ConfigVariables: acctest.Variables(t, vars, config.Variables{
 				"name":        config.StringVariable(name + " Update"),
-				"key_name":    config.StringVariable(testAzureKMSKeys(t)[1].Name),
-				"key_version": config.StringVariable(testAzureKMSKeys(t)[1].Version),
+				"key_name":    config.StringVariable(acctest.AzureKMSKeys(t)[1].Name),
+				"key_version": config.StringVariable(acctest.AzureKMSKeys(t)[1].Version),
 			}),
 			ImportStateKind: resource.ImportBlockWithID,
 			ImportState:     true,
@@ -640,10 +642,10 @@ func TestAccAzureArchivalLocationKMSKeyResource(t *testing.T) {
 		}, {
 			// import {} block with identity attribute.
 			ResourceName: "rubrik_azure_archival_location.location",
-			ConfigVariables: testVariables(t, vars, config.Variables{
+			ConfigVariables: acctest.Variables(t, vars, config.Variables{
 				"name":        config.StringVariable(name + " Update"),
-				"key_name":    config.StringVariable(testAzureKMSKeys(t)[1].Name),
-				"key_version": config.StringVariable(testAzureKMSKeys(t)[1].Version),
+				"key_name":    config.StringVariable(acctest.AzureKMSKeys(t)[1].Name),
+				"key_version": config.StringVariable(acctest.AzureKMSKeys(t)[1].Version),
 			}),
 			ImportStateKind: resource.ImportBlockWithResourceIdentity,
 			ImportState:     true,
@@ -663,9 +665,9 @@ func TestAccAzureArchivalLocationKMSKeyResource(t *testing.T) {
 // location with an update timeout using the published SDKv2 provider, step 2
 // plans using the local Framework provider and asserts that the plan is empty.
 func TestAccAzureArchivalLocationResource_FrameworkMigration(t *testing.T) {
-	skipUnlessAzureArchivalDefined(t)
-	skipUnlessAzureKMSDefined(t)
-	skipUnlessFeatureEnabled(t, FeatureFlagUnifiedEncryptionManagement)
+	acctest.SkipUnlessAzureArchivalDefined(t)
+	acctest.SkipUnlessAzureKMSDefined(t)
+	acctest.SkipUnlessFeatureEnabled(t, shared.FeatureFlagUnifiedEncryptionManagement)
 
 	const conf = `
 		variable "credentials" {
@@ -784,30 +786,30 @@ func TestAccAzureArchivalLocationResource_FrameworkMigration(t *testing.T) {
 	`
 
 	vars := config.Variables{
-		"credentials":               config.StringVariable(testAzureCredentials(t)),
-		"tenant_domain":             config.StringVariable(testAzureTenantDomain(t)),
-		"subscription_id":           config.StringVariable(testAzureSubscriptionID(t)),
-		"subscription_name":         config.StringVariable(testAzureSubscriptionName(t)),
-		"region":                    config.StringVariable(testAzureArchivalRegion(t)),
-		"resource_group_name":       config.StringVariable(testAzureArchivalResourceGroupName(t)),
-		"resource_group_region":     config.StringVariable(testAzureArchivalResourceGroupRegion(t)),
-		"name":                      config.StringVariable(testUniqueName(t)),
-		"name_prefix":               config.StringVariable(testUniqueStorageAccountNamePrefix(t)),
-		"source_region_name":        config.StringVariable(testUniqueName(t)),
-		"source_region_name_prefix": config.StringVariable(testUniqueStorageAccountNamePrefix(t)),
-		"key_vault_key_name":        config.StringVariable(testUniqueName(t)),
-		"key_vault_key_name_prefix": config.StringVariable(testUniqueStorageAccountNamePrefix(t)),
-		"kms_region":                config.StringVariable(testAzureKMSRegion(t)),
-		"vault_name":                config.StringVariable(testAzureKMSVaultName(t)),
-		"key_name":                  config.StringVariable(testAzureKMSKeys(t)[0].Name),
-		"key_version":               config.StringVariable(testAzureKMSKeys(t)[0].Version),
+		"credentials":               config.StringVariable(acctest.AzureCredentials(t)),
+		"tenant_domain":             config.StringVariable(acctest.AzureTenantDomain(t)),
+		"subscription_id":           config.StringVariable(acctest.AzureSubscriptionID(t)),
+		"subscription_name":         config.StringVariable(acctest.AzureSubscriptionName(t)),
+		"region":                    config.StringVariable(acctest.AzureArchivalRegion(t)),
+		"resource_group_name":       config.StringVariable(acctest.AzureArchivalResourceGroupName(t)),
+		"resource_group_region":     config.StringVariable(acctest.AzureArchivalResourceGroupRegion(t)),
+		"name":                      config.StringVariable(acctest.UniqueName(t)),
+		"name_prefix":               config.StringVariable(acctest.UniqueStorageAccountNamePrefix(t)),
+		"source_region_name":        config.StringVariable(acctest.UniqueName(t)),
+		"source_region_name_prefix": config.StringVariable(acctest.UniqueStorageAccountNamePrefix(t)),
+		"key_vault_key_name":        config.StringVariable(acctest.UniqueName(t)),
+		"key_vault_key_name_prefix": config.StringVariable(acctest.UniqueStorageAccountNamePrefix(t)),
+		"kms_region":                config.StringVariable(acctest.AzureKMSRegion(t)),
+		"vault_name":                config.StringVariable(acctest.AzureKMSVaultName(t)),
+		"key_name":                  config.StringVariable(acctest.AzureKMSKeys(t)[0].Name),
+		"key_version":               config.StringVariable(acctest.AzureKMSKeys(t)[0].Version),
 	}
 
 	resource.Test(t, resource.TestCase{
 		CheckDestroy: resource.ComposeAggregateTestCheckFunc(
-			azureArchivalLocationCheckDestroy(t),
-			azureKeyManagerCheckDestroy(t),
-			azureSubscriptionCheckDestroy(t),
+			acctest.AzureArchivalLocationCheckDestroy(t),
+			acctest.AzureKeyManagerCheckDestroy(t),
+			acctest.AzureSubscriptionCheckDestroy(t),
 		),
 		Steps: []resource.TestStep{{
 			ExternalProviders: map[string]resource.ExternalProvider{
@@ -819,14 +821,14 @@ func TestAccAzureArchivalLocationResource_FrameworkMigration(t *testing.T) {
 			Config:          conf,
 			ConfigVariables: vars,
 			ConfigStateChecks: []statecheck.StateCheck{
-				statecheck.ExpectKnownValue("rubrik_azure_archival_location.location", tfjsonpath.New(keyID),
-					NonNullUUID()),
-				statecheck.ExpectKnownValue("rubrik_azure_archival_location.source_region", tfjsonpath.New(keyID),
-					NonNullUUID()),
-				statecheck.ExpectKnownValue("rubrik_azure_archival_location.key_vault_key", tfjsonpath.New(keyID),
-					NonNullUUID()),
+				statecheck.ExpectKnownValue("rubrik_azure_archival_location.location", tfjsonpath.New(shared.KeyID),
+					acctest.NonNullUUID()),
+				statecheck.ExpectKnownValue("rubrik_azure_archival_location.source_region", tfjsonpath.New(shared.KeyID),
+					acctest.NonNullUUID()),
+				statecheck.ExpectKnownValue("rubrik_azure_archival_location.key_vault_key", tfjsonpath.New(shared.KeyID),
+					acctest.NonNullUUID()),
 				statecheck.ExpectKnownValue("rubrik_azure_archival_location.source_region",
-					tfjsonpath.New(keyStorageAccountRegion), knownvalue.StringExact("")),
+					tfjsonpath.New(shared.KeyStorageAccountRegion), knownvalue.StringExact("")),
 			},
 		}, {
 			// Verify that the state created by the SDKv2 provider plans
@@ -846,19 +848,19 @@ func TestAccAzureArchivalLocationResource_FrameworkMigration(t *testing.T) {
 // polaris provider, since they are SDKv2 resources in this provider and SDKv2
 // doesn't support moving state between resource types.
 func TestAccAzureArchivalLocationResource_MoveState(t *testing.T) {
-	skipUnlessAzureArchivalDefined(t)
+	acctest.SkipUnlessAzureArchivalDefined(t)
 
 	vars := config.Variables{
-		"credentials":                 config.StringVariable(testCredentials(t)),
-		"azure_credentials":           config.StringVariable(testAzureCredentials(t)),
-		"tenant_domain":               config.StringVariable(testAzureTenantDomain(t)),
-		"subscription_id":             config.StringVariable(testAzureSubscriptionID(t)),
-		"subscription_name":           config.StringVariable(testAzureSubscriptionName(t)),
-		"region":                      config.StringVariable(testAzureArchivalRegion(t)),
-		"resource_group_name":         config.StringVariable(testAzureArchivalResourceGroupName(t)),
-		"resource_group_region":       config.StringVariable(testAzureArchivalResourceGroupRegion(t)),
-		"name":                        config.StringVariable(testUniqueName(t)),
-		"storage_account_name_prefix": config.StringVariable(testUniqueStorageAccountNamePrefix(t)),
+		"credentials":                 config.StringVariable(acctest.Credentials(t)),
+		"azure_credentials":           config.StringVariable(acctest.AzureCredentials(t)),
+		"tenant_domain":               config.StringVariable(acctest.AzureTenantDomain(t)),
+		"subscription_id":             config.StringVariable(acctest.AzureSubscriptionID(t)),
+		"subscription_name":           config.StringVariable(acctest.AzureSubscriptionName(t)),
+		"region":                      config.StringVariable(acctest.AzureArchivalRegion(t)),
+		"resource_group_name":         config.StringVariable(acctest.AzureArchivalResourceGroupName(t)),
+		"resource_group_region":       config.StringVariable(acctest.AzureArchivalResourceGroupRegion(t)),
+		"name":                        config.StringVariable(acctest.UniqueName(t)),
+		"storage_account_name_prefix": config.StringVariable(acctest.UniqueStorageAccountNamePrefix(t)),
 	}
 
 	resource.Test(t, resource.TestCase{
@@ -866,8 +868,8 @@ func TestAccAzureArchivalLocationResource_MoveState(t *testing.T) {
 			tfversion.SkipBelow(tfversion.Version1_8_0),
 		},
 		CheckDestroy: resource.ComposeAggregateTestCheckFunc(
-			azureArchivalLocationCheckDestroy(t),
-			azureSubscriptionCheckDestroy(t),
+			acctest.AzureArchivalLocationCheckDestroy(t),
+			acctest.AzureSubscriptionCheckDestroy(t),
 		),
 		Steps: []resource.TestStep{{
 			ExternalProviders: map[string]resource.ExternalProvider{
@@ -943,8 +945,8 @@ func TestAccAzureArchivalLocationResource_MoveState(t *testing.T) {
 			`,
 			ConfigVariables: vars,
 			ConfigStateChecks: []statecheck.StateCheck{
-				statecheck.ExpectKnownValue("polaris_azure_archival_location.location", tfjsonpath.New(keyID),
-					NonNullUUID()),
+				statecheck.ExpectKnownValue("polaris_azure_archival_location.location", tfjsonpath.New(shared.KeyID),
+					acctest.NonNullUUID()),
 			},
 		}, {
 			// Verify the plan is empty, move succeeded without drift, and
@@ -958,7 +960,7 @@ func TestAccAzureArchivalLocationResource_MoveState(t *testing.T) {
 			// The polaris name refers to the external provider, so only the
 			// rubrik name is served locally.
 			ProtoV6ProviderFactories: map[string]func() (tfprotov6.ProviderServer, error){
-				"rubrik": newMuxedProviderServer,
+				"rubrik": protoV6ProviderFactories["rubrik"],
 			},
 			Config: `
 				variable "credentials" {

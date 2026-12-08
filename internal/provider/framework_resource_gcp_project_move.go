@@ -28,6 +28,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-log/tflog"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/shared"
 )
 
 func (r *gcpProjectResource) MoveState(ctx context.Context) []resource.StateMover {
@@ -45,7 +46,7 @@ func (r *gcpProjectResource) MoveState(ctx context.Context) []resource.StateMove
 func gcpProjectMoveGuard(req resource.MoveStateRequest, version int64) bool {
 	return (strings.HasSuffix(req.SourceProviderAddress, "rubrikinc/polaris") ||
 		strings.HasSuffix(req.SourceProviderAddress, "rubrikinc/rubrik")) &&
-		req.SourceTypeName == keyPolaris+"_"+keyGCPProject &&
+		req.SourceTypeName == shared.KeyPolaris+"_"+shared.KeyGCPProject &&
 		req.SourceSchemaVersion == version
 }
 

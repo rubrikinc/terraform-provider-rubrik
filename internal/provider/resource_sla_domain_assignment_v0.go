@@ -27,6 +27,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/validation"
 	gqlsla "github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/graphql/sla"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/shared"
 )
 
 // resourceSLADomainAssignmentV0 returns the V0 schema for the
@@ -34,12 +35,12 @@ import (
 func resourceSLADomainAssignmentV0() *schema.Resource {
 	return &schema.Resource{
 		Schema: map[string]*schema.Schema{
-			keyID: {
+			shared.KeyID: {
 				Type:        schema.TypeString,
 				Computed:    true,
 				Description: "SLA domain ID (UUID).",
 			},
-			keyObjectIDs: {
+			shared.KeyObjectIDs: {
 				Type: schema.TypeSet,
 				Elem: &schema.Schema{
 					Type:         schema.TypeString,
@@ -49,7 +50,7 @@ func resourceSLADomainAssignmentV0() *schema.Resource {
 				Required:    true,
 				Description: "Object IDs (UUID).",
 			},
-			keySLADomainID: {
+			shared.KeySLADomainID: {
 				Type:         schema.TypeString,
 				Required:     true,
 				Description:  "SLA domain ID (UUID).",
@@ -67,9 +68,9 @@ func resourceSLADomainAssignmentStateUpgradeV0(ctx context.Context, state map[st
 
 	// Add the new fields with their default values. The old state only
 	// supported protectWithSlaId, so we set that as the assignment type.
-	state[keyAssignmentType] = string(gqlsla.ProtectWithSLA)
-	state[keyApplyChangesToExistingSnapshots] = true
-	state[keyApplyChangesToNonPolicySnapshots] = false
+	state[shared.KeyAssignmentType] = string(gqlsla.ProtectWithSLA)
+	state[shared.KeyApplyChangesToExistingSnapshots] = true
+	state[shared.KeyApplyChangesToNonPolicySnapshots] = false
 
 	return state, nil
 }

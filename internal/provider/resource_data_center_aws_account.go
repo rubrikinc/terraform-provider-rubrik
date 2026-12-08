@@ -33,6 +33,7 @@ import (
 	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/graphql"
 	gqlarchival "github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/graphql/archival"
 	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/graphql/core/secret"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/shared"
 )
 
 const resourceDataCenterAWSAccountDescription = `
@@ -53,32 +54,32 @@ func resourceDataCenterAWSAccount() *schema.Resource {
 		UpdateContext: dataCenterAWSUpdateAccount,
 		DeleteContext: dataCenterAWSDeleteAccount,
 
-		Description: description(resourceDataCenterAWSAccountDescription),
+		Description: shared.Description(resourceDataCenterAWSAccountDescription),
 		Schema: map[string]*schema.Schema{
-			keyID: {
+			shared.KeyID: {
 				Type:        schema.TypeString,
 				Computed:    true,
 				Description: "RSC data center cloud account ID (UUID).",
 			},
-			keyAccessKey: {
+			shared.KeyAccessKey: {
 				Type:         schema.TypeString,
 				Required:     true,
 				Description:  "AWS access key.",
 				ValidateFunc: validation.StringIsNotWhiteSpace,
 			},
-			keyDescription: {
+			shared.KeyDescription: {
 				Type:         schema.TypeString,
 				Optional:     true,
 				Description:  "Data center account description.",
 				ValidateFunc: validation.StringIsNotWhiteSpace,
 			},
-			keyName: {
+			shared.KeyName: {
 				Type:         schema.TypeString,
 				Required:     true,
 				Description:  "Data center account name.",
 				ValidateFunc: validation.StringIsNotWhiteSpace,
 			},
-			keySecretKey: {
+			shared.KeySecretKey: {
 				Type:         schema.TypeString,
 				Required:     true,
 				Sensitive:    true,
@@ -95,16 +96,16 @@ func resourceDataCenterAWSAccount() *schema.Resource {
 func dataCenterAWSCreateAccount(ctx context.Context, d *schema.ResourceData, m interface{}) diag.Diagnostics {
 	tflog.Trace(ctx, "dataCenterAWSCreateAccount")
 
-	client, err := m.(*client).polaris()
+	client, err := m.(*shared.Client).Polaris()
 	if err != nil {
 		return diag.FromErr(err)
 	}
 
 	id, err := archival.Wrap(client).CreateAWSCloudAccount(ctx, gqlarchival.CreateAWSCloudAccountParams{
-		Name:        d.Get(keyName).(string),
-		Description: d.Get(keyDescription).(string),
-		AccessKey:   secret.String(d.Get(keyAccessKey).(string)),
-		SecretKey:   secret.String(d.Get(keySecretKey).(string)),
+		Name:        d.Get(shared.KeyName).(string),
+		Description: d.Get(shared.KeyDescription).(string),
+		AccessKey:   secret.String(d.Get(shared.KeyAccessKey).(string)),
+		SecretKey:   secret.String(d.Get(shared.KeySecretKey).(string)),
 	})
 	if err != nil {
 		return diag.FromErr(err)
@@ -118,7 +119,7 @@ func dataCenterAWSCreateAccount(ctx context.Context, d *schema.ResourceData, m i
 func dataCenterAWSReadAccount(ctx context.Context, d *schema.ResourceData, m interface{}) diag.Diagnostics {
 	tflog.Trace(ctx, "dataCenterAWSReadAccount")
 
-	client, err := m.(*client).polaris()
+	client, err := m.(*shared.Client).Polaris()
 	if err != nil {
 		return diag.FromErr(err)
 	}
@@ -136,13 +137,13 @@ func dataCenterAWSReadAccount(ctx context.Context, d *schema.ResourceData, m int
 	if err != nil {
 		return diag.FromErr(err)
 	}
-	if err := d.Set(keyName, cloudAccount.Name); err != nil {
+	if err := d.Set(shared.KeyName, cloudAccount.Name); err != nil {
 		return diag.FromErr(err)
 	}
-	if err := d.Set(keyDescription, cloudAccount.Description); err != nil {
+	if err := d.Set(shared.KeyDescription, cloudAccount.Description); err != nil {
 		return diag.FromErr(err)
 	}
-	if err := d.Set(keyAccessKey, cloudAccount.AccessKey); err != nil {
+	if err := d.Set(shared.KeyAccessKey, cloudAccount.AccessKey); err != nil {
 		return diag.FromErr(err)
 	}
 
@@ -152,7 +153,7 @@ func dataCenterAWSReadAccount(ctx context.Context, d *schema.ResourceData, m int
 func dataCenterAWSUpdateAccount(ctx context.Context, d *schema.ResourceData, m interface{}) diag.Diagnostics {
 	tflog.Trace(ctx, "dataCenterAWSUpdateAccount")
 
-	client, err := m.(*client).polaris()
+	client, err := m.(*shared.Client).Polaris()
 	if err != nil {
 		return diag.FromErr(err)
 	}
@@ -163,10 +164,10 @@ func dataCenterAWSUpdateAccount(ctx context.Context, d *schema.ResourceData, m i
 	}
 
 	err = archival.Wrap(client).UpdateAWSCloudAccount(ctx, id, gqlarchival.UpdateAWSCloudAccountParams{
-		Name:        d.Get(keyName).(string),
-		Description: d.Get(keyDescription).(string),
-		AccessKey:   secret.String(d.Get(keyAccessKey).(string)),
-		SecretKey:   secret.String(d.Get(keySecretKey).(string)),
+		Name:        d.Get(shared.KeyName).(string),
+		Description: d.Get(shared.KeyDescription).(string),
+		AccessKey:   secret.String(d.Get(shared.KeyAccessKey).(string)),
+		SecretKey:   secret.String(d.Get(shared.KeySecretKey).(string)),
 	})
 	if err != nil {
 		return diag.FromErr(err)
@@ -178,7 +179,7 @@ func dataCenterAWSUpdateAccount(ctx context.Context, d *schema.ResourceData, m i
 func dataCenterAWSDeleteAccount(ctx context.Context, d *schema.ResourceData, m interface{}) diag.Diagnostics {
 	tflog.Trace(ctx, "dataCenterAWSDeleteAccount")
 
-	client, err := m.(*client).polaris()
+	client, err := m.(*shared.Client).Polaris()
 	if err != nil {
 		return diag.FromErr(err)
 	}

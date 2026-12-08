@@ -36,6 +36,7 @@ import (
 	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/devops"
 	gqldevops "github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/graphql/devops"
 	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/graphql/hierarchy"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/shared"
 )
 
 const dataSourceAzureDevOpsProjectDescription = `
@@ -53,7 +54,7 @@ var (
 )
 
 type azureDevOpsProjectDataSource struct {
-	client *client
+	client *shared.Client
 	prefix string
 }
 
@@ -68,64 +69,64 @@ type azureDevOpsProjectDataSourceModel struct {
 }
 
 func newAzureDevOpsProjectDataSource() datasource.DataSource {
-	return &azureDevOpsProjectDataSource{prefix: keyRubrik}
+	return &azureDevOpsProjectDataSource{prefix: shared.KeyRubrik}
 }
 
 func newPolarisAzureDevOpsProjectDataSource() datasource.DataSource {
-	return &azureDevOpsProjectDataSource{prefix: keyPolaris}
+	return &azureDevOpsProjectDataSource{prefix: shared.KeyPolaris}
 }
 
 func (d *azureDevOpsProjectDataSource) Metadata(ctx context.Context, req datasource.MetadataRequest, res *datasource.MetadataResponse) {
 	tflog.Trace(ctx, "azureDevOpsProjectDataSource.Metadata")
 
-	res.TypeName = d.prefix + "_" + keyAzureDevOpsProject
+	res.TypeName = d.prefix + "_" + shared.KeyAzureDevOpsProject
 }
 
 func (d *azureDevOpsProjectDataSource) Schema(ctx context.Context, _ datasource.SchemaRequest, res *datasource.SchemaResponse) {
 	tflog.Trace(ctx, "azureDevOpsProjectDataSource.Schema")
 
 	res.Schema = schema.Schema{
-		Description: description(dataSourceAzureDevOpsProjectDescription),
+		Description: shared.Description(dataSourceAzureDevOpsProjectDescription),
 		Attributes: map[string]schema.Attribute{
-			keyID: schema.StringAttribute{
+			shared.KeyID: schema.StringAttribute{
 				Optional:    true,
 				Computed:    true,
 				Description: "RSC project ID (UUID). Exactly one of `id` or `name` must be set.",
 			},
-			keyName: schema.StringAttribute{
+			shared.KeyName: schema.StringAttribute{
 				Optional: true,
 				Computed: true,
 				Validators: []validator.String{
-					stringvalidator.ExactlyOneOf(path.MatchRoot(keyID)),
+					stringvalidator.ExactlyOneOf(path.MatchRoot(shared.KeyID)),
 				},
 				Description: "Project name. Exactly one of `id` or `name` must be set.",
 			},
-			keyNativeID: schema.StringAttribute{
+			shared.KeyNativeID: schema.StringAttribute{
 				Computed:    true,
 				Description: "Azure DevOps project native ID.",
 			},
-			keyOrgID: schema.StringAttribute{
+			shared.KeyOrgID: schema.StringAttribute{
 				Optional: true,
 				Computed: true,
 				Description: "RSC ID of the organization the project belongs to. May be set when looking up by " +
 					"`name` to disambiguate a project name shared across organizations.",
 			},
-			keyOrgName: schema.StringAttribute{
+			shared.KeyOrgName: schema.StringAttribute{
 				Computed:    true,
 				Description: "Name of the organization the project belongs to.",
 			},
-			keyURL: schema.StringAttribute{
+			shared.KeyURL: schema.StringAttribute{
 				Computed:    true,
 				Description: "Azure DevOps project URL.",
 			},
-			keyRepoCount: schema.Int64Attribute{
+			shared.KeyRepoCount: schema.Int64Attribute{
 				Computed:    true,
 				Description: "Number of repositories in the project.",
 			},
 		},
 	}
 
-	if d.prefix == keyPolaris {
+	if d.prefix == shared.KeyPolaris {
 		res.Schema.DeprecationMessage = "use the `rubrik_azure_devops_project` data source instead."
 	}
 }
@@ -136,7 +137,7 @@ func (d *azureDevOpsProjectDataSource) Configure(ctx context.Context, req dataso
 	if req.ProviderData == nil {
 		return
 	}
-	d.client = req.ProviderData.(*client)
+	d.client = req.ProviderData.(*shared.Client)
 }
 
 func (d *azureDevOpsProjectDataSource) Read(ctx context.Context, req datasource.ReadRequest, res *datasource.ReadResponse) {
@@ -148,7 +149,7 @@ func (d *azureDevOpsProjectDataSource) Read(ctx context.Context, req datasource.
 		return
 	}
 
-	polarisClient, err := d.client.polaris()
+	polarisClient, err := d.client.Polaris()
 	if err != nil {
 		res.Diagnostics.AddError("RSC client error", err.Error())
 		return

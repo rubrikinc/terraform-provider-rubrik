@@ -37,6 +37,7 @@ import (
 	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/graphql"
 	gqlarchival "github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/graphql/archival"
 	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/graphql/core"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/shared"
 )
 
 const dataSourceAzureRCVArchivalLocationDescription = `
@@ -62,7 +63,7 @@ var (
 )
 
 type azureRCVArchivalLocationDataSource struct {
-	client *client
+	client *shared.Client
 	prefix string
 }
 
@@ -83,92 +84,92 @@ type azureRCVArchivalLocationDataSourceModel struct {
 }
 
 func newAzureRCVArchivalLocationDataSource() datasource.DataSource {
-	return &azureRCVArchivalLocationDataSource{prefix: keyRubrik}
+	return &azureRCVArchivalLocationDataSource{prefix: shared.KeyRubrik}
 }
 
 func newPolarisAzureRCVArchivalLocationDataSource() datasource.DataSource {
-	return &azureRCVArchivalLocationDataSource{prefix: keyPolaris}
+	return &azureRCVArchivalLocationDataSource{prefix: shared.KeyPolaris}
 }
 
 func (d *azureRCVArchivalLocationDataSource) Metadata(ctx context.Context, req datasource.MetadataRequest, res *datasource.MetadataResponse) {
 	tflog.Trace(ctx, "azureRCVArchivalLocationDataSource.Metadata")
 
-	res.TypeName = d.prefix + "_" + keyAzureRCVArchivalLocation
+	res.TypeName = d.prefix + "_" + shared.KeyAzureRCVArchivalLocation
 }
 
 func (d *azureRCVArchivalLocationDataSource) Schema(ctx context.Context, _ datasource.SchemaRequest, res *datasource.SchemaResponse) {
 	tflog.Trace(ctx, "azureRCVArchivalLocationDataSource.Schema")
 
 	res.Schema = schema.Schema{
-		Description: description(dataSourceAzureRCVArchivalLocationDescription),
+		Description: shared.Description(dataSourceAzureRCVArchivalLocationDescription),
 		Attributes: map[string]schema.Attribute{
-			keyID: schema.StringAttribute{
+			shared.KeyID: schema.StringAttribute{
 				Optional:    true,
 				Computed:    true,
 				Description: "Archival location ID (UUID).",
 				Validators: []validator.String{
-					stringvalidator.ExactlyOneOf(path.MatchRoot(keyName)),
-					isUUID(),
+					stringvalidator.ExactlyOneOf(path.MatchRoot(shared.KeyName)),
+					shared.IsUUID(),
 				},
 			},
-			keyName: schema.StringAttribute{
+			shared.KeyName: schema.StringAttribute{
 				Optional:    true,
 				Computed:    true,
 				Description: "Archival location name.",
 				Validators: []validator.String{
-					isNotWhiteSpace(),
+					shared.IsNotWhiteSpace(),
 				},
 			},
-			keyRegion: schema.StringAttribute{
+			shared.KeyRegion: schema.StringAttribute{
 				Computed: true,
 				Description: "Azure region hosting the vault, e.g. `eastus2`. Null when the archival location " +
 					"follows the region of the workload being archived.",
 			},
-			keyTier: schema.StringAttribute{
+			shared.KeyTier: schema.StringAttribute{
 				Computed:    true,
-				Description: fmt.Sprintf("Storage tier. %s.", possibleValues(gqlarchival.RCVTierValues(core.CloudVendorAzure))),
+				Description: fmt.Sprintf("Storage tier. %s.", shared.PossibleValues(gqlarchival.RCVTierValues(core.CloudVendorAzure))),
 			},
-			keyRedundancy: schema.StringAttribute{
+			shared.KeyRedundancy: schema.StringAttribute{
 				Computed:    true,
-				Description: fmt.Sprintf("Storage redundancy. %s.", possibleValues(gqlarchival.RCVRedundancyValues())),
+				Description: fmt.Sprintf("Storage redundancy. %s.", shared.PossibleValues(gqlarchival.RCVRedundancyValues())),
 			},
-			keySourceWorkloadCloud: schema.StringAttribute{
+			shared.KeySourceWorkloadCloud: schema.StringAttribute{
 				Computed: true,
 				Description: fmt.Sprintf("Cloud the archived workloads originate from. %s.",
-					possibleValues(gqlarchival.SourceWorkloadCloudValues())),
+					shared.PossibleValues(gqlarchival.SourceWorkloadCloudValues())),
 			},
-			keyLockDurationDays: schema.Int64Attribute{
+			shared.KeyLockDurationDays: schema.Int64Attribute{
 				Computed:    true,
 				Description: "Number of days the archived data is locked, from the immutability settings.",
 			},
-			keyConnectionStatus: schema.StringAttribute{
+			shared.KeyConnectionStatus: schema.StringAttribute{
 				Computed:    true,
 				Description: "Connection status of the archival location.",
 			},
-			keyLocationTemplate: schema.StringAttribute{
+			shared.KeyLocationTemplate: schema.StringAttribute{
 				Computed:    true,
 				Description: "Location template, `SPECIFIC_REGION` or `SOURCE_REGION`.",
 			},
-			keyEncryptionType: schema.StringAttribute{
+			shared.KeyEncryptionType: schema.StringAttribute{
 				Computed: true,
 				Description: fmt.Sprintf("Encryption mode RSC applied to the archival location. %s.",
-					possibleValues(gqlarchival.RCVTargetEncryptionTypeValues(core.CloudVendorAzure))),
+					shared.PossibleValues(gqlarchival.RCVTargetEncryptionTypeValues(core.CloudVendorAzure))),
 			},
-			keyKeyVaultKey: schema.ListNestedAttribute{
+			shared.KeyKeyVaultKey: schema.ListNestedAttribute{
 				Computed: true,
 				Description: "Azure Key Vault key used for client-side encryption of the archived data. Empty " +
 					"when the archival location isn't encrypted with a key from a key manager.",
 				NestedObject: schema.NestedAttributeObject{
 					Attributes: map[string]schema.Attribute{
-						keyKeyManagerID: schema.StringAttribute{
+						shared.KeyKeyManagerID: schema.StringAttribute{
 							Computed:    true,
 							Description: "RSC key manager ID (UUID).",
 						},
-						keyKeyName: schema.StringAttribute{
+						shared.KeyKeyName: schema.StringAttribute{
 							Computed:    true,
 							Description: "Key Vault key name.",
 						},
-						keyKeyVersion: schema.StringAttribute{
+						shared.KeyKeyVersion: schema.StringAttribute{
 							Computed:    true,
 							Description: "Key Vault key version.",
 						},
@@ -178,7 +179,7 @@ func (d *azureRCVArchivalLocationDataSource) Schema(ctx context.Context, _ datas
 		},
 	}
 
-	if d.prefix == keyPolaris {
+	if d.prefix == shared.KeyPolaris {
 		res.Schema.DeprecationMessage = "use the `rubrik_azure_rcv_archival_location` data source instead."
 	}
 }
@@ -189,7 +190,7 @@ func (d *azureRCVArchivalLocationDataSource) Configure(ctx context.Context, req 
 	if req.ProviderData == nil {
 		return
 	}
-	d.client = req.ProviderData.(*client)
+	d.client = req.ProviderData.(*shared.Client)
 }
 
 func (d *azureRCVArchivalLocationDataSource) Read(ctx context.Context, req datasource.ReadRequest, res *datasource.ReadResponse) {
@@ -201,7 +202,7 @@ func (d *azureRCVArchivalLocationDataSource) Read(ctx context.Context, req datas
 		return
 	}
 
-	polarisClient, err := d.client.polaris()
+	polarisClient, err := d.client.Polaris()
 	if err != nil {
 		res.Diagnostics.AddError("RSC client error", err.Error())
 		return

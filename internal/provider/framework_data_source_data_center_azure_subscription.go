@@ -29,6 +29,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-log/tflog"
 	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/archival"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/shared"
 )
 
 const dataSourceDataCenterAzureSubscriptionDescription = `
@@ -49,7 +50,7 @@ var (
 )
 
 type dataCenterAzureSubscriptionDataSource struct {
-	client *client
+	client *shared.Client
 	prefix string
 }
 
@@ -63,56 +64,56 @@ type dataCenterAzureSubscriptionModel struct {
 }
 
 func newDataCenterAzureSubscriptionDataSource() datasource.DataSource {
-	return &dataCenterAzureSubscriptionDataSource{prefix: keyRubrik}
+	return &dataCenterAzureSubscriptionDataSource{prefix: shared.KeyRubrik}
 }
 
 func newPolarisDataCenterAzureSubscriptionDataSource() datasource.DataSource {
-	return &dataCenterAzureSubscriptionDataSource{prefix: keyPolaris}
+	return &dataCenterAzureSubscriptionDataSource{prefix: shared.KeyPolaris}
 }
 
 func (d *dataCenterAzureSubscriptionDataSource) Metadata(ctx context.Context, req datasource.MetadataRequest, res *datasource.MetadataResponse) {
 	tflog.Trace(ctx, "dataCenterAzureSubscriptionDataSource.Metadata")
 
-	res.TypeName = d.prefix + "_" + keyDataCenterAzureSubscription
+	res.TypeName = d.prefix + "_" + shared.KeyDataCenterAzureSubscription
 }
 
 func (d *dataCenterAzureSubscriptionDataSource) Schema(ctx context.Context, _ datasource.SchemaRequest, res *datasource.SchemaResponse) {
 	tflog.Trace(ctx, "dataCenterAzureSubscriptionDataSource.Schema")
 
 	res.Schema = schema.Schema{
-		Description: description(dataSourceDataCenterAzureSubscriptionDescription),
+		Description: shared.Description(dataSourceDataCenterAzureSubscriptionDescription),
 		Attributes: map[string]schema.Attribute{
-			keyID: schema.StringAttribute{
+			shared.KeyID: schema.StringAttribute{
 				Computed:    true,
 				Description: "RSC data center cloud account ID (UUID).",
 			},
-			keyConnectionStatus: schema.StringAttribute{
+			shared.KeyConnectionStatus: schema.StringAttribute{
 				Computed:    true,
 				Description: "Connection status.",
 			},
-			keyDescription: schema.StringAttribute{
+			shared.KeyDescription: schema.StringAttribute{
 				Computed:    true,
 				Description: "Data center subscription description.",
 			},
-			keyName: schema.StringAttribute{
+			shared.KeyName: schema.StringAttribute{
 				Required:    true,
 				Description: "Data center subscription name.",
 				Validators: []validator.String{
-					isNotWhiteSpace(),
+					shared.IsNotWhiteSpace(),
 				},
 			},
-			keySubscriptionID: schema.StringAttribute{
+			shared.KeySubscriptionID: schema.StringAttribute{
 				Computed:    true,
 				Description: "Azure subscription ID (UUID).",
 			},
-			keyTenantID: schema.StringAttribute{
+			shared.KeyTenantID: schema.StringAttribute{
 				Computed:    true,
 				Description: "Azure tenant ID (UUID).",
 			},
 		},
 	}
 
-	if d.prefix == keyPolaris {
+	if d.prefix == shared.KeyPolaris {
 		res.Schema.DeprecationMessage = "use the `rubrik_data_center_azure_subscription` data source instead."
 	}
 }
@@ -123,7 +124,7 @@ func (d *dataCenterAzureSubscriptionDataSource) Configure(ctx context.Context, r
 	if req.ProviderData == nil {
 		return
 	}
-	d.client = req.ProviderData.(*client)
+	d.client = req.ProviderData.(*shared.Client)
 }
 
 func (d *dataCenterAzureSubscriptionDataSource) Read(ctx context.Context, req datasource.ReadRequest, res *datasource.ReadResponse) {
@@ -135,7 +136,7 @@ func (d *dataCenterAzureSubscriptionDataSource) Read(ctx context.Context, req da
 		return
 	}
 
-	polarisClient, err := d.client.polaris()
+	polarisClient, err := d.client.Polaris()
 	if err != nil {
 		res.Diagnostics.AddError("RSC client error", err.Error())
 		return

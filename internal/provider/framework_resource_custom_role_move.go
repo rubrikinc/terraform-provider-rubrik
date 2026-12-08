@@ -28,6 +28,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-log/tflog"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/shared"
 )
 
 func (r *customRoleResource) MoveState(ctx context.Context) []resource.StateMover {
@@ -44,32 +45,32 @@ func (r *customRoleResource) moveStateV0() resource.StateMover {
 	return resource.StateMover{
 		SourceSchema: &schema.Schema{
 			Attributes: map[string]schema.Attribute{
-				keyID: schema.StringAttribute{
+				shared.KeyID: schema.StringAttribute{
 					Computed: true,
 				},
-				keyName: schema.StringAttribute{
+				shared.KeyName: schema.StringAttribute{
 					Required: true,
 				},
-				keyDescription: schema.StringAttribute{
+				shared.KeyDescription: schema.StringAttribute{
 					Optional: true,
 				},
 			},
 			Blocks: map[string]schema.Block{
-				keyPermission: schema.SetNestedBlock{
+				shared.KeyPermission: schema.SetNestedBlock{
 					NestedObject: schema.NestedBlockObject{
 						Attributes: map[string]schema.Attribute{
-							keyOperation: schema.StringAttribute{
+							shared.KeyOperation: schema.StringAttribute{
 								Required: true,
 							},
 						},
 						Blocks: map[string]schema.Block{
-							keyHierarchy: schema.SetNestedBlock{
+							shared.KeyHierarchy: schema.SetNestedBlock{
 								NestedObject: schema.NestedBlockObject{
 									Attributes: map[string]schema.Attribute{
-										keySnappableType: schema.StringAttribute{
+										shared.KeySnappableType: schema.StringAttribute{
 											Required: true,
 										},
-										keyObjectIDs: schema.SetAttribute{
+										shared.KeyObjectIDs: schema.SetAttribute{
 											ElementType: types.StringType,
 											Required:    true,
 										},
@@ -88,7 +89,7 @@ func (r *customRoleResource) moveStateV0() resource.StateMover {
 				!strings.HasSuffix(req.SourceProviderAddress, "rubrikinc/rubrik") {
 				return
 			}
-			if req.SourceTypeName != keyPolaris+"_"+keyCustomRole {
+			if req.SourceTypeName != shared.KeyPolaris+"_"+shared.KeyCustomRole {
 				return
 			}
 			if req.SourceSchemaVersion != 0 {

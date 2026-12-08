@@ -41,6 +41,7 @@ import (
 	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/azure"
 	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/graphql"
 	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/graphql/core"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/shared"
 )
 
 func TestAzureManagementGroupReadRecoversOnboarding(t *testing.T) {
@@ -129,12 +130,12 @@ func TestAzureManagementGroupReadRecoversOnboarding(t *testing.T) {
 			defer srv.Close()
 
 			ctx := t.Context()
-			r := &azureManagementGroupResource{client: &client{polarisClient: &polaris.Client{GQL: graphql.NewTestClient(srv)}}}
+			r := &azureManagementGroupResource{client: shared.NewTestClient(&polaris.Client{GQL: graphql.NewTestClient(srv)})}
 			var schemaRes resource.SchemaResponse
 			r.Schema(ctx, resource.SchemaRequest{}, &schemaRes)
 			var identityRes resource.IdentitySchemaResponse
 			r.IdentitySchema(ctx, resource.IdentitySchemaRequest{}, &identityRes)
-			timeoutAttrs := schemaRes.Schema.Attributes[keyTimeouts].GetType().(timeouts.Type).AttrTypes
+			timeoutAttrs := schemaRes.Schema.Attributes[shared.KeyTimeouts].GetType().(timeouts.Type).AttrTypes
 			timeoutValue := types.ObjectNull(timeoutAttrs)
 			if tc.readTimeout != "" {
 				values := map[string]attr.Value{
@@ -209,12 +210,12 @@ func TestAzureManagementGroupHierarchyKnownEmptyCollections(t *testing.T) {
 	if diags := model.setHierarchy(t.Context(), azure.ManagementGroupHierarchy{}); diags.HasError() {
 		t.Fatal(diags)
 	}
-	for name, list := range map[string]types.List{keyManagementGroups: model.ManagementGroups, keySubscriptions: model.Subscriptions} {
+	for name, list := range map[string]types.List{shared.KeyManagementGroups: model.ManagementGroups, shared.KeySubscriptions: model.Subscriptions} {
 		if list.IsNull() || list.IsUnknown() || len(list.Elements()) != 0 {
 			t.Errorf("%s = %v, want known empty list", name, list)
 		}
 	}
-	for name, set := range map[string]types.Set{keyAllSubscriptionIDs: model.AllSubscriptionIDs, keyEligibleSubscriptionIDs: model.EligibleSubscriptionIDs} {
+	for name, set := range map[string]types.Set{shared.KeyAllSubscriptionIDs: model.AllSubscriptionIDs, shared.KeyEligibleSubscriptionIDs: model.EligibleSubscriptionIDs} {
 		if set.IsNull() || set.IsUnknown() || len(set.Elements()) != 0 {
 			t.Errorf("%s = %v, want known empty set", name, set)
 		}
@@ -232,18 +233,18 @@ func TestAzureManagementGroupModifyPlanWithUnknownValues(t *testing.T) {
 	addRegion := types.SetValueMust(types.StringType, []attr.Value{east, west})
 	featureType := types.ObjectType{AttrTypes: azureManagementGroupFeatureAttrTypes}
 	feature := map[string]attr.Value{
-		keyName:                types.StringValue(core.CloudDiscovery),
-		keyPermissionGroups:    types.SetValueMust(types.StringType, []attr.Value{types.StringValue(string(core.PermissionGroupBasic))}),
-		keyResourceGroupName:   types.StringNull(),
-		keyResourceGroupRegion: types.StringNull(),
-		keyResourceGroupTags:   types.MapNull(types.StringType),
+		shared.KeyName:                types.StringValue(core.CloudDiscovery),
+		shared.KeyPermissionGroups:    types.SetValueMust(types.StringType, []attr.Value{types.StringValue(string(core.PermissionGroupBasic))}),
+		shared.KeyResourceGroupName:   types.StringNull(),
+		shared.KeyResourceGroupRegion: types.StringNull(),
+		shared.KeyResourceGroupTags:   types.MapNull(types.StringType),
 	}
 	existingFeature := types.ObjectValueMust(azureManagementGroupFeatureAttrTypes, maps.Clone(feature))
-	feature[keyPermissionGroups] = types.SetValueMust(types.StringType, []attr.Value{types.StringUnknown()})
+	feature[shared.KeyPermissionGroups] = types.SetValueMust(types.StringType, []attr.Value{types.StringUnknown()})
 	unknownFeature := types.ObjectValueMust(azureManagementGroupFeatureAttrTypes, maps.Clone(feature))
-	feature[keyPermissionGroups] = types.SetValueMust(types.StringType, []attr.Value{types.StringValue(string(core.PermissionGroupRecovery))})
+	feature[shared.KeyPermissionGroups] = types.SetValueMust(types.StringType, []attr.Value{types.StringValue(string(core.PermissionGroupRecovery))})
 	changedFeature := types.ObjectValueMust(azureManagementGroupFeatureAttrTypes, feature)
-	timeoutAttrs := schemaRes.Schema.Attributes[keyTimeouts].GetType().(timeouts.Type).AttrTypes
+	timeoutAttrs := schemaRes.Schema.Attributes[shared.KeyTimeouts].GetType().(timeouts.Type).AttrTypes
 	original := azureManagementGroupModel{
 		Regions:                     types.SetValueMust(types.StringType, []attr.Value{east}),
 		SubscriptionIDs:             types.SetValueMust(types.StringType, []attr.Value{types.StringValue(uuid.NewString())}),

@@ -41,6 +41,7 @@ import (
 	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/devops"
 	gqlazure "github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/graphql/azure"
 	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/graphql/hierarchy"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/shared"
 )
 
 const dataSourceObjectDescription = `
@@ -89,7 +90,7 @@ var (
 )
 
 type objectDataSource struct {
-	client *client
+	client *shared.Client
 	prefix string
 }
 
@@ -105,17 +106,17 @@ type objectModel struct {
 }
 
 func newObjectDataSource() datasource.DataSource {
-	return &objectDataSource{prefix: keyRubrik}
+	return &objectDataSource{prefix: shared.KeyRubrik}
 }
 
 func newPolarisObjectDataSource() datasource.DataSource {
-	return &objectDataSource{prefix: keyPolaris}
+	return &objectDataSource{prefix: shared.KeyPolaris}
 }
 
 func (d *objectDataSource) Metadata(ctx context.Context, req datasource.MetadataRequest, res *datasource.MetadataResponse) {
 	tflog.Trace(ctx, "objectDataSource.Metadata")
 
-	res.TypeName = d.prefix + "_" + keyObject
+	res.TypeName = d.prefix + "_" + shared.KeyObject
 }
 
 func (d *objectDataSource) Schema(ctx context.Context, _ datasource.SchemaRequest, res *datasource.SchemaResponse) {
@@ -143,44 +144,44 @@ func (d *objectDataSource) Schema(ctx context.Context, _ datasource.SchemaReques
 	}
 
 	res.Schema = schema.Schema{
-		Description: description(dataSourceObjectDescription),
+		Description: shared.Description(dataSourceObjectDescription),
 		Attributes: map[string]schema.Attribute{
-			keyID: schema.StringAttribute{
+			shared.KeyID: schema.StringAttribute{
 				Computed:    true,
 				Description: "Object ID (UUID).",
 			},
-			keyAuthType: schema.StringAttribute{
+			shared.KeyAuthType: schema.StringAttribute{
 				Computed: true,
 				Description: "The authentication mechanisms the object supports. Only returned when " +
 					"`object_type` is `AzureSqlManagedInstanceServer`, null for all other object types. " +
 					"One of `SQL_AUTH_ONLY`, `SQL_AUTH_AND_AAD`, `AAD_ONLY` or `AUTH_TYPE_UNSPECIFIED`. " +
 					"RSC spells Microsoft Entra ID by its former name, AAD.",
 			},
-			keyName: schema.StringAttribute{
+			shared.KeyName: schema.StringAttribute{
 				Required:    true,
 				Description: "Exact object name to search for.",
 				Validators: []validator.String{
-					isNotWhiteSpace(),
+					shared.IsNotWhiteSpace(),
 				},
 			},
-			keyObjectType: schema.StringAttribute{
+			shared.KeyObjectType: schema.StringAttribute{
 				Required:    true,
-				Description: fmt.Sprintf("Object type. %s.", possibleValues(objectTypes)),
+				Description: fmt.Sprintf("Object type. %s.", shared.PossibleValues(objectTypes)),
 				Validators: []validator.String{
 					stringvalidator.OneOf(objectTypes...),
 				},
 			},
-			keySubscriptionID: schema.StringAttribute{
+			shared.KeySubscriptionID: schema.StringAttribute{
 				Optional: true,
 				Description: "RSC cloud account ID of the parent Azure subscription (UUID). May be set when " +
 					"`object_type` is `AzureNativeResourceGroup`, `AzurePostgresFlexibleServer` or " +
 					"`AzureSqlManagedInstanceServer` to disambiguate a name shared across subscriptions; must " +
 					"not be set for other object types.",
 				Validators: []validator.String{
-					isUUID(),
+					shared.IsUUID(),
 				},
 			},
-			keyOrgID: schema.StringAttribute{
+			shared.KeyOrgID: schema.StringAttribute{
 				Optional: true,
 				Description: "RSC object ID of the parent organization (UUID). May be set when `object_type` is " +
 					"`AzureDevOpsProject` to disambiguate a project name shared across organizations, when " +
@@ -188,28 +189,28 @@ func (d *objectDataSource) Schema(ctx context.Context, _ datasource.SchemaReques
 					"projects, or when `object_type` is `GitHubRepository` to disambiguate a repository name " +
 					"shared across organizations; must not be set for other object types.",
 				Validators: []validator.String{
-					isUUID(),
+					shared.IsUUID(),
 				},
 			},
-			keyProjectID: schema.StringAttribute{
+			shared.KeyProjectID: schema.StringAttribute{
 				Optional: true,
 				Description: "RSC object ID of the parent Azure DevOps project (UUID). May be set when `object_type` " +
 					"is `AzureDevOpsRepository` to disambiguate a repository name shared across projects; must not " +
 					"be set for other object types.",
 				Validators: []validator.String{
-					isUUID(),
+					shared.IsUUID(),
 				},
 			},
 			// The read timeout is used by the AwsNativeAccount retry loop which
 			// polls the hierarchy until an active account appears. Other object
 			// types return immediately and are unaffected by this timeout.
-			keyTimeouts: timeouts.AttributesWithOpts(ctx, timeouts.Opts{
+			shared.KeyTimeouts: timeouts.AttributesWithOpts(ctx, timeouts.Opts{
 				ReadDescription: "How long to wait for the object to appear in the hierarchy. Default is `5m`.",
 			}),
 		},
 	}
 
-	if d.prefix == keyPolaris {
+	if d.prefix == shared.KeyPolaris {
 		res.Schema.DeprecationMessage = "use the `rubrik_object` data source instead."
 	}
 }
@@ -220,7 +221,7 @@ func (d *objectDataSource) Configure(ctx context.Context, req datasource.Configu
 	if req.ProviderData == nil {
 		return
 	}
-	d.client = req.ProviderData.(*client)
+	d.client = req.ProviderData.(*shared.Client)
 }
 
 func (d *objectDataSource) ValidateConfig(ctx context.Context, req datasource.ValidateConfigRequest, res *datasource.ValidateConfigResponse) {
@@ -254,15 +255,15 @@ func validateObjectConfig(config objectModel) diag.Diagnostics {
 		value   types.String
 		allowed []string
 	}{{
-		key:     keySubscriptionID,
+		key:     shared.KeySubscriptionID,
 		value:   config.SubscriptionID,
 		allowed: []string{"AzureNativeResourceGroup", "AzurePostgresFlexibleServer", "AzureSqlManagedInstanceServer"},
 	}, {
-		key:     keyOrgID,
+		key:     shared.KeyOrgID,
 		value:   config.OrgID,
 		allowed: []string{"AzureDevOpsProject", "AzureDevOpsRepository", "GitHubRepository"},
 	}, {
-		key:     keyProjectID,
+		key:     shared.KeyProjectID,
 		value:   config.ProjectID,
 		allowed: []string{"AzureDevOpsRepository"},
 	}}
@@ -277,7 +278,7 @@ func validateObjectConfig(config objectModel) diag.Diagnostics {
 		}
 
 		diags.AddAttributeError(path.Root(c.key), fmt.Sprintf("Invalid %s", c.key),
-			fmt.Sprintf("%s may only be set when %s is one of: %s.", c.key, keyObjectType, strings.Join(c.allowed, ", ")))
+			fmt.Sprintf("%s may only be set when %s is one of: %s.", c.key, shared.KeyObjectType, strings.Join(c.allowed, ", ")))
 	}
 
 	return diags
@@ -300,7 +301,7 @@ func (d *objectDataSource) Read(ctx context.Context, req datasource.ReadRequest,
 	ctx, cancel := context.WithTimeout(ctx, readTimeout)
 	defer cancel()
 
-	polarisClient, err := d.client.polaris()
+	polarisClient, err := d.client.Polaris()
 	if err != nil {
 		res.Diagnostics.AddError("RSC client error", err.Error())
 		return

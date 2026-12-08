@@ -24,6 +24,7 @@ import (
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/shared"
 )
 
 // TestNCDArchivalLocationDataSourceSchema verifies that the migrated data
@@ -50,9 +51,9 @@ func TestNCDArchivalLocationDataSourceSchema(t *testing.T) {
 		},
 	}
 
-	required := map[string]bool{keyClusterID: true, keyName: true}
-	computed := []string{keyID, keyStatus, keyTargetType, keyActive, keyClusterName, keyClusterStatus,
-		keyClusterVersion}
+	required := map[string]bool{shared.KeyClusterID: true, shared.KeyName: true}
+	computed := []string{shared.KeyID, shared.KeyStatus, shared.KeyTargetType, shared.KeyActive, shared.KeyClusterName, shared.KeyClusterStatus,
+		shared.KeyClusterVersion}
 
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {

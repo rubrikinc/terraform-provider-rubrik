@@ -29,6 +29,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-log/tflog"
 	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/access"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/shared"
 )
 
 const listResourceUserDescription = `
@@ -41,7 +42,7 @@ var (
 )
 
 type userListResource struct {
-	client *client
+	client *shared.Client
 	prefix string
 }
 
@@ -50,33 +51,33 @@ type userListConfigModel struct {
 }
 
 func newUserListResource() list.ListResource {
-	return &userListResource{prefix: keyRubrik}
+	return &userListResource{prefix: shared.KeyRubrik}
 }
 
 func newPolarisUserListResource() list.ListResource {
-	return &userListResource{prefix: keyPolaris}
+	return &userListResource{prefix: shared.KeyPolaris}
 }
 
 func (r *userListResource) Metadata(ctx context.Context, req resource.MetadataRequest, res *resource.MetadataResponse) {
 	tflog.Trace(ctx, "userListResource.Metadata")
 
-	res.TypeName = r.prefix + "_" + keyUser
+	res.TypeName = r.prefix + "_" + shared.KeyUser
 }
 
 func (r *userListResource) ListResourceConfigSchema(ctx context.Context, _ list.ListResourceSchemaRequest, res *list.ListResourceSchemaResponse) {
 	tflog.Trace(ctx, "userListResource.ListResourceConfigSchema")
 
 	res.Schema = listschema.Schema{
-		Description: description(listResourceUserDescription),
+		Description: shared.Description(listResourceUserDescription),
 		Attributes: map[string]listschema.Attribute{
-			keyEmail: listschema.StringAttribute{
+			shared.KeyEmail: listschema.StringAttribute{
 				Optional:    true,
 				Description: "Filter users by email. Matches users whose email contains the given value (case-insensitive).",
 			},
 		},
 	}
 
-	if r.prefix == keyPolaris {
+	if r.prefix == shared.KeyPolaris {
 		res.Schema.DeprecationMessage = "use the `rubrik_user` list resource instead."
 	}
 }
@@ -87,7 +88,7 @@ func (r *userListResource) Configure(ctx context.Context, req resource.Configure
 	if req.ProviderData == nil {
 		return
 	}
-	r.client = req.ProviderData.(*client)
+	r.client = req.ProviderData.(*shared.Client)
 }
 
 func (r *userListResource) List(ctx context.Context, req list.ListRequest, stream *list.ListResultsStream) {
@@ -100,7 +101,7 @@ func (r *userListResource) List(ctx context.Context, req list.ListRequest, strea
 		return
 	}
 
-	polarisClient, err := r.client.polaris()
+	polarisClient, err := r.client.Polaris()
 	if err != nil {
 		diags.AddError("RSC client error", err.Error())
 		stream.Results = list.ListResultsStreamDiagnostics(diags)

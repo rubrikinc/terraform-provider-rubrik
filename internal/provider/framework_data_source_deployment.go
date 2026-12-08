@@ -31,6 +31,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-log/tflog"
 	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/graphql/core"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/shared"
 )
 
 const dataSourceDeploymentDescription = `
@@ -41,7 +42,7 @@ deployment.
 var _ datasource.DataSource = &deploymentDataSource{}
 
 type deploymentDataSource struct {
-	client *client
+	client *shared.Client
 	prefix string
 }
 
@@ -53,42 +54,42 @@ type deploymentModel struct {
 }
 
 func newDeploymentDataSource() datasource.DataSource {
-	return &deploymentDataSource{prefix: keyRubrik}
+	return &deploymentDataSource{prefix: shared.KeyRubrik}
 }
 
 func newPolarisDeploymentDataSource() datasource.DataSource {
-	return &deploymentDataSource{prefix: keyPolaris}
+	return &deploymentDataSource{prefix: shared.KeyPolaris}
 }
 
 func (d *deploymentDataSource) Metadata(ctx context.Context, req datasource.MetadataRequest, res *datasource.MetadataResponse) {
 	tflog.Trace(ctx, "deploymentDataSource.Metadata")
 
-	res.TypeName = d.prefix + "_" + keyDeployment
+	res.TypeName = d.prefix + "_" + shared.KeyDeployment
 }
 
 func (d *deploymentDataSource) Schema(ctx context.Context, _ datasource.SchemaRequest, res *datasource.SchemaResponse) {
 	tflog.Trace(ctx, "deploymentDataSource.Schema")
 
 	res.Schema = schema.Schema{
-		Description: description(dataSourceDeploymentDescription),
+		Description: shared.Description(dataSourceDeploymentDescription),
 		Attributes: map[string]schema.Attribute{
-			keyID: schema.StringAttribute{
+			shared.KeyID: schema.StringAttribute{
 				Computed:    true,
 				Description: "SHA-256 hash of the fields in order.",
 			},
-			keyIPAddresses: schema.SetAttribute{
+			shared.KeyIPAddresses: schema.SetAttribute{
 				ElementType: types.StringType,
 				Computed:    true,
 				Description: "Deployment IP addresses.",
 			},
-			keyVersion: schema.StringAttribute{
+			shared.KeyVersion: schema.StringAttribute{
 				Computed:    true,
 				Description: "Deployment version.",
 			},
 		},
 	}
 
-	if d.prefix == keyPolaris {
+	if d.prefix == shared.KeyPolaris {
 		res.Schema.DeprecationMessage = "use the `rubrik_deployment` data source instead."
 	}
 }
@@ -99,13 +100,13 @@ func (d *deploymentDataSource) Configure(ctx context.Context, req datasource.Con
 	if req.ProviderData == nil {
 		return
 	}
-	d.client = req.ProviderData.(*client)
+	d.client = req.ProviderData.(*shared.Client)
 }
 
 func (d *deploymentDataSource) Read(ctx context.Context, req datasource.ReadRequest, res *datasource.ReadResponse) {
 	tflog.Trace(ctx, "deploymentDataSource.Read")
 
-	polarisClient, err := d.client.polaris()
+	polarisClient, err := d.client.Polaris()
 	if err != nil {
 		res.Diagnostics.AddError("RSC client error", err.Error())
 		return

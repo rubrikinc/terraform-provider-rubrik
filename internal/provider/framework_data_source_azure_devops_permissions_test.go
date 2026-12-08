@@ -28,10 +28,12 @@ import (
 	"github.com/hashicorp/terraform-plugin-testing/knownvalue"
 	"github.com/hashicorp/terraform-plugin-testing/statecheck"
 	"github.com/hashicorp/terraform-plugin-testing/tfjsonpath"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/acctest"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/shared"
 )
 
 func TestAccAzureDevOpsPermissionsDataSource(t *testing.T) {
-	skipUnlessFeatureEnabled(t, FeatureFlagAzureDevOpsProtection)
+	acctest.SkipUnlessFeatureEnabled(t, shared.FeatureFlagAzureDevOpsProtection)
 
 	resource.Test(t, resource.TestCase{
 		ProtoV6ProviderFactories: protoV6ProviderFactories,
@@ -44,15 +46,15 @@ func TestAccAzureDevOpsPermissionsDataSource(t *testing.T) {
 				`,
 			ConfigStateChecks: []statecheck.StateCheck{
 				// id is a SHA-256 hex digest.
-				statecheck.ExpectKnownValue("data.rubrik_azure_devops_permissions.basic", tfjsonpath.New(keyID),
-					knownvalue.StringRegexp(sha256Hex)),
+				statecheck.ExpectKnownValue("data.rubrik_azure_devops_permissions.basic", tfjsonpath.New(shared.KeyID),
+					knownvalue.StringRegexp(acctest.SHA256Hex)),
 
 				// Input feature is echoed back on the state.
-				statecheck.ExpectKnownValue("data.rubrik_azure_devops_permissions.basic", tfjsonpath.New(keyFeature),
+				statecheck.ExpectKnownValue("data.rubrik_azure_devops_permissions.basic", tfjsonpath.New(shared.KeyFeature),
 					knownvalue.StringExact("AZURE_DEVOPS_REPOSITORY_PROTECTION")),
 
 				// The requested permission group has a version recorded.
-				statecheck.ExpectKnownValue("data.rubrik_azure_devops_permissions.basic", tfjsonpath.New(keyPermissionGroupVersions),
+				statecheck.ExpectKnownValue("data.rubrik_azure_devops_permissions.basic", tfjsonpath.New(shared.KeyPermissionGroupVersions),
 					knownvalue.MapPartial(map[string]knownvalue.Check{
 						"BASIC": knownvalue.NotNull(),
 					})),
@@ -63,7 +65,7 @@ func TestAccAzureDevOpsPermissionsDataSource(t *testing.T) {
 				// which the RSC catalog evolves over time. This fails if the RSC
 				// permission JSON format drifts away from what sortPermissionJSON
 				// in the SDK can order.
-				statecheck.ExpectKnownValue("data.rubrik_azure_devops_permissions.basic", tfjsonpath.New(keyPermissions),
+				statecheck.ExpectKnownValue("data.rubrik_azure_devops_permissions.basic", tfjsonpath.New(shared.KeyPermissions),
 					knownvalue.StringRegexp(regexp.MustCompile(`^\[\{.*"permission":.*\}\]$`))),
 			},
 		}},

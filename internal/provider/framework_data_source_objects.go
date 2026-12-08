@@ -37,6 +37,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-log/tflog"
 	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/azure"
 	gqlazure "github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/graphql/azure"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/shared"
 )
 
 const dataSourceObjectsDescription = `
@@ -58,7 +59,7 @@ var (
 )
 
 type objectsDataSource struct {
-	client *client
+	client *shared.Client
 	prefix string
 }
 
@@ -70,59 +71,59 @@ type objectsModel struct {
 }
 
 func newObjectsDataSource() datasource.DataSource {
-	return &objectsDataSource{prefix: keyRubrik}
+	return &objectsDataSource{prefix: shared.KeyRubrik}
 }
 
 func newPolarisObjectsDataSource() datasource.DataSource {
-	return &objectsDataSource{prefix: keyPolaris}
+	return &objectsDataSource{prefix: shared.KeyPolaris}
 }
 
 func (d *objectsDataSource) Metadata(ctx context.Context, req datasource.MetadataRequest, res *datasource.MetadataResponse) {
 	tflog.Trace(ctx, "objectsDataSource.Metadata")
 
-	res.TypeName = d.prefix + "_" + keyObjects
+	res.TypeName = d.prefix + "_" + shared.KeyObjects
 }
 
 func (d *objectsDataSource) Schema(ctx context.Context, _ datasource.SchemaRequest, res *datasource.SchemaResponse) {
 	tflog.Trace(ctx, "objectsDataSource.Schema")
 
 	res.Schema = schema.Schema{
-		Description: description(dataSourceObjectsDescription),
+		Description: shared.Description(dataSourceObjectsDescription),
 		Attributes: map[string]schema.Attribute{
-			keyID: schema.StringAttribute{
+			shared.KeyID: schema.StringAttribute{
 				Computed:    true,
 				Description: "SHA-256 hash of the object type, subscription ID and objects returned.",
 			},
-			keyObjectType: schema.StringAttribute{
+			shared.KeyObjectType: schema.StringAttribute{
 				Required:    true,
 				Description: "Object type. The only value currently supported is `AzureNativeResourceGroup`.",
 				Validators: []validator.String{
 					stringvalidator.OneOf("AzureNativeResourceGroup"),
 				},
 			},
-			keySubscriptionID: schema.StringAttribute{
+			shared.KeySubscriptionID: schema.StringAttribute{
 				Optional: true,
 				Description: "RSC cloud account ID of an Azure subscription (UUID) to scope the search to. " +
 					"When omitted, resource groups across all subscriptions managed by RSC are returned. " +
 					"Only used when `object_type` is `AzureNativeResourceGroup`.",
 				Validators: []validator.String{
-					isUUID(),
+					shared.IsUUID(),
 				},
 			},
-			keyObjects: schema.SetNestedAttribute{
+			shared.KeyObjects: schema.SetNestedAttribute{
 				Computed:    true,
 				Description: "Objects matching `object_type` (and `subscription_id`, if specified).",
 				NestedObject: schema.NestedAttributeObject{
 					Attributes: map[string]schema.Attribute{
-						keyID: schema.StringAttribute{
+						shared.KeyID: schema.StringAttribute{
 							Computed:    true,
 							Description: "Object ID (UUID).",
 						},
-						keyName: schema.StringAttribute{
+						shared.KeyName: schema.StringAttribute{
 							Computed:    true,
 							Description: "Object name.",
 						},
-						keySubscriptionID: schema.StringAttribute{
+						shared.KeySubscriptionID: schema.StringAttribute{
 							Computed:    true,
 							Description: "RSC cloud account ID of the parent Azure subscription (UUID).",
 						},
@@ -132,7 +133,7 @@ func (d *objectsDataSource) Schema(ctx context.Context, _ datasource.SchemaReque
 		},
 	}
 
-	if d.prefix == keyPolaris {
+	if d.prefix == shared.KeyPolaris {
 		res.Schema.DeprecationMessage = "use the `rubrik_objects` data source instead."
 	}
 }
@@ -143,7 +144,7 @@ func (d *objectsDataSource) Configure(ctx context.Context, req datasource.Config
 	if req.ProviderData == nil {
 		return
 	}
-	d.client = req.ProviderData.(*client)
+	d.client = req.ProviderData.(*shared.Client)
 }
 
 func (d *objectsDataSource) Read(ctx context.Context, req datasource.ReadRequest, res *datasource.ReadResponse) {
@@ -155,7 +156,7 @@ func (d *objectsDataSource) Read(ctx context.Context, req datasource.ReadRequest
 		return
 	}
 
-	polarisClient, err := d.client.polaris()
+	polarisClient, err := d.client.Polaris()
 	if err != nil {
 		res.Diagnostics.AddError("RSC client error", err.Error())
 		return
@@ -212,9 +213,9 @@ func (d *objectsDataSource) Read(ctx context.Context, req datasource.ReadRequest
 			idHash.Write([]byte(object.Subscription.CloudAccountID.String()))
 
 			objectValue, diags := types.ObjectValue(objectAttrTypes(), map[string]attr.Value{
-				keyID:             types.StringValue(object.ID),
-				keyName:           types.StringValue(object.Name),
-				keySubscriptionID: types.StringValue(object.Subscription.CloudAccountID.String()),
+				shared.KeyID:             types.StringValue(object.ID),
+				shared.KeyName:           types.StringValue(object.Name),
+				shared.KeySubscriptionID: types.StringValue(object.Subscription.CloudAccountID.String()),
 			})
 			res.Diagnostics.Append(diags...)
 			if res.Diagnostics.HasError() {
@@ -237,8 +238,8 @@ func (d *objectsDataSource) Read(ctx context.Context, req datasource.ReadRequest
 
 func objectAttrTypes() map[string]attr.Type {
 	return map[string]attr.Type{
-		keyID:             types.StringType,
-		keyName:           types.StringType,
-		keySubscriptionID: types.StringType,
+		shared.KeyID:             types.StringType,
+		shared.KeyName:           types.StringType,
+		shared.KeySubscriptionID: types.StringType,
 	}
 }

@@ -29,6 +29,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-log/tflog"
 	gqlaccess "github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/graphql/access"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/shared"
 )
 
 const listResourceSSOGroupDescription = `
@@ -41,7 +42,7 @@ var (
 )
 
 type ssoGroupListResource struct {
-	client *client
+	client *shared.Client
 	prefix string
 }
 
@@ -51,37 +52,37 @@ type ssoGroupListConfigModel struct {
 }
 
 func newSSOGroupListResource() list.ListResource {
-	return &ssoGroupListResource{prefix: keyRubrik}
+	return &ssoGroupListResource{prefix: shared.KeyRubrik}
 }
 
 func newPolarisSSOGroupListResource() list.ListResource {
-	return &ssoGroupListResource{prefix: keyPolaris}
+	return &ssoGroupListResource{prefix: shared.KeyPolaris}
 }
 
 func (r *ssoGroupListResource) Metadata(ctx context.Context, req resource.MetadataRequest, res *resource.MetadataResponse) {
 	tflog.Trace(ctx, "ssoGroupListResource.Metadata")
 
-	res.TypeName = r.prefix + "_" + keySSOGroup
+	res.TypeName = r.prefix + "_" + shared.KeySSOGroup
 }
 
 func (r *ssoGroupListResource) ListResourceConfigSchema(ctx context.Context, _ list.ListResourceSchemaRequest, res *list.ListResourceSchemaResponse) {
 	tflog.Trace(ctx, "ssoGroupListResource.ListResourceConfigSchema")
 
 	res.Schema = listschema.Schema{
-		Description: description(listResourceSSOGroupDescription),
+		Description: shared.Description(listResourceSSOGroupDescription),
 		Attributes: map[string]listschema.Attribute{
-			keyAuthDomainID: listschema.StringAttribute{
+			shared.KeyAuthDomainID: listschema.StringAttribute{
 				Required:    true,
 				Description: "Auth domain ID (identity provider ID) to list SSO groups in.",
 			},
-			keyName: listschema.StringAttribute{
+			shared.KeyName: listschema.StringAttribute{
 				Optional:    true,
 				Description: "Filter SSO groups by name. Matches groups whose name contains the given value (case-insensitive).",
 			},
 		},
 	}
 
-	if r.prefix == keyPolaris {
+	if r.prefix == shared.KeyPolaris {
 		res.Schema.DeprecationMessage = "use the `rubrik_sso_group` list resource instead."
 	}
 }
@@ -92,7 +93,7 @@ func (r *ssoGroupListResource) Configure(ctx context.Context, req resource.Confi
 	if req.ProviderData == nil {
 		return
 	}
-	r.client = req.ProviderData.(*client)
+	r.client = req.ProviderData.(*shared.Client)
 }
 
 func (r *ssoGroupListResource) List(ctx context.Context, req list.ListRequest, stream *list.ListResultsStream) {
@@ -105,7 +106,7 @@ func (r *ssoGroupListResource) List(ctx context.Context, req list.ListRequest, s
 		return
 	}
 
-	polarisClient, err := r.client.polaris()
+	polarisClient, err := r.client.Polaris()
 	if err != nil {
 		diags.AddError("RSC client error", err.Error())
 		stream.Results = list.ListResultsStreamDiagnostics(diags)
