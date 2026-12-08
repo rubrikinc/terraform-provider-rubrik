@@ -39,6 +39,7 @@ import (
 	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris"
 	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/graphql/core/secret"
 	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/pcr"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/shared"
 )
 
 const resourceGCPPrivateContainerRegistryDescription = `
@@ -167,7 +168,7 @@ var (
 )
 
 type gcpPrivateContainerRegistryResource struct {
-	client *client
+	client *shared.Client
 	prefix string
 }
 
@@ -185,33 +186,33 @@ type gcpPrivateContainerRegistryIdentityModel struct {
 }
 
 func newGcpPrivateContainerRegistryResource() resource.Resource {
-	return &gcpPrivateContainerRegistryResource{prefix: keyRubrik}
+	return &gcpPrivateContainerRegistryResource{prefix: shared.KeyRubrik}
 }
 
 func newPolarisGcpPrivateContainerRegistryResource() resource.Resource {
-	return &gcpPrivateContainerRegistryResource{prefix: keyPolaris}
+	return &gcpPrivateContainerRegistryResource{prefix: shared.KeyPolaris}
 }
 
 func (r *gcpPrivateContainerRegistryResource) Metadata(ctx context.Context, _ resource.MetadataRequest, res *resource.MetadataResponse) {
 	tflog.Trace(ctx, "gcpPrivateContainerRegistryResource.Metadata")
 
-	res.TypeName = r.prefix + "_" + keyGCPPrivateContainerRegistry
+	res.TypeName = r.prefix + "_" + shared.KeyGCPPrivateContainerRegistry
 }
 
 func (r *gcpPrivateContainerRegistryResource) Schema(ctx context.Context, _ resource.SchemaRequest, res *resource.SchemaResponse) {
 	tflog.Trace(ctx, "gcpPrivateContainerRegistryResource.Schema")
 
 	res.Schema = schema.Schema{
-		Description: description(resourceGCPPrivateContainerRegistryDescription),
+		Description: shared.Description(resourceGCPPrivateContainerRegistryDescription),
 		Attributes: map[string]schema.Attribute{
-			keyID: schema.StringAttribute{
+			shared.KeyID: schema.StringAttribute{
 				Computed:    true,
 				Description: "RSC cloud account ID (UUID). Same value as `cloud_account_id`.",
 				PlanModifiers: []planmodifier.String{
 					stringplanmodifier.UseStateForUnknown(),
 				},
 			},
-			keyCloudAccountID: schema.StringAttribute{
+			shared.KeyCloudAccountID: schema.StringAttribute{
 				Required: true,
 				Description: "RSC cloud account ID (UUID) of the GCP project running Exocompute. Changing this " +
 					"forces a new resource to be created.",
@@ -219,10 +220,10 @@ func (r *gcpPrivateContainerRegistryResource) Schema(ctx context.Context, _ reso
 					stringplanmodifier.RequiresReplace(),
 				},
 				Validators: []validator.String{
-					isUUID(),
+					shared.IsUUID(),
 				},
 			},
-			keyServiceAccountEmail: schema.StringAttribute{
+			shared.KeyServiceAccountEmail: schema.StringAttribute{
 				Required: true,
 				Description: "Email of the GCP service account used to pull the Exocompute images from the Rubrik " +
 					"Artifact Registry.",
@@ -231,7 +232,7 @@ func (r *gcpPrivateContainerRegistryResource) Schema(ctx context.Context, _ reso
 						"must be a service account email, e.g. name@project.iam.gserviceaccount.com"),
 				},
 			},
-			keyServiceAccountOwnershipToken: schema.StringAttribute{
+			shared.KeyServiceAccountOwnershipToken: schema.StringAttribute{
 				Required:  true,
 				Sensitive: true,
 				WriteOnly: true,
@@ -240,10 +241,10 @@ func (r *gcpPrivateContainerRegistryResource) Schema(ctx context.Context, _ reso
 					"token must be less than one hour old. The token is verified by RSC and then discarded, it is " +
 					"never stored. Requires Terraform v1.11.0 or later.",
 				Validators: []validator.String{
-					isNotWhiteSpace(),
+					shared.IsNotWhiteSpace(),
 				},
 			},
-			keyURL: schema.StringAttribute{
+			shared.KeyURL: schema.StringAttribute{
 				Required: true,
 				Description: "URL of the customer owned Artifact Registry repository, on the form " +
 					"`<location>-docker.pkg.dev/<project>/<repository>`.",
@@ -255,7 +256,7 @@ func (r *gcpPrivateContainerRegistryResource) Schema(ctx context.Context, _ reso
 		},
 	}
 
-	if r.prefix == keyPolaris {
+	if r.prefix == shared.KeyPolaris {
 		res.Schema.DeprecationMessage = "use `rubrik_gcp_private_container_registry` instead."
 	}
 }
@@ -265,7 +266,7 @@ func (r *gcpPrivateContainerRegistryResource) IdentitySchema(ctx context.Context
 
 	res.IdentitySchema = identityschema.Schema{
 		Attributes: map[string]identityschema.Attribute{
-			keyID: identityschema.StringAttribute{
+			shared.KeyID: identityschema.StringAttribute{
 				RequiredForImport: true,
 				Description:       "RSC cloud account ID (UUID).",
 			},
@@ -279,7 +280,7 @@ func (r *gcpPrivateContainerRegistryResource) Configure(ctx context.Context, req
 	if req.ProviderData == nil {
 		return
 	}
-	r.client = req.ProviderData.(*client)
+	r.client = req.ProviderData.(*shared.Client)
 }
 
 func (r *gcpPrivateContainerRegistryResource) Create(ctx context.Context, req resource.CreateRequest, res *resource.CreateResponse) {
@@ -293,19 +294,19 @@ func (r *gcpPrivateContainerRegistryResource) Create(ctx context.Context, req re
 	// Write-only values are always null in the plan, read the token from the
 	// configuration.
 	var token types.String
-	res.Diagnostics.Append(req.Config.GetAttribute(ctx, path.Root(keyServiceAccountOwnershipToken), &token)...)
+	res.Diagnostics.Append(req.Config.GetAttribute(ctx, path.Root(shared.KeyServiceAccountOwnershipToken), &token)...)
 	if res.Diagnostics.HasError() {
 		return
 	}
 
-	polarisClient, err := r.client.polaris()
+	polarisClient, err := r.client.Polaris()
 	if err != nil {
 		res.Diagnostics.AddError("RSC client error", err.Error())
 		return
 	}
 	id, err := uuid.Parse(plan.CloudAccountID.ValueString())
 	if err != nil {
-		res.Diagnostics.AddAttributeError(path.Root(keyCloudAccountID), "Invalid cloud account ID", err.Error())
+		res.Diagnostics.AddAttributeError(path.Root(shared.KeyCloudAccountID), "Invalid cloud account ID", err.Error())
 		return
 	}
 
@@ -345,7 +346,7 @@ func (r *gcpPrivateContainerRegistryResource) Read(ctx context.Context, req reso
 		return
 	}
 
-	polarisClient, err := r.client.polaris()
+	polarisClient, err := r.client.Polaris()
 	if err != nil {
 		res.Diagnostics.AddError("RSC client error", err.Error())
 		return
@@ -372,12 +373,12 @@ func (r *gcpPrivateContainerRegistryResource) Update(ctx context.Context, req re
 		return
 	}
 	var token types.String
-	res.Diagnostics.Append(req.Config.GetAttribute(ctx, path.Root(keyServiceAccountOwnershipToken), &token)...)
+	res.Diagnostics.Append(req.Config.GetAttribute(ctx, path.Root(shared.KeyServiceAccountOwnershipToken), &token)...)
 	if res.Diagnostics.HasError() {
 		return
 	}
 
-	polarisClient, err := r.client.polaris()
+	polarisClient, err := r.client.Polaris()
 	if err != nil {
 		res.Diagnostics.AddError("RSC client error", err.Error())
 		return
@@ -417,7 +418,7 @@ func (r *gcpPrivateContainerRegistryResource) Delete(ctx context.Context, req re
 		return
 	}
 
-	polarisClient, err := r.client.polaris()
+	polarisClient, err := r.client.Polaris()
 	if err != nil {
 		res.Diagnostics.AddError("RSC client error", err.Error())
 		return
@@ -438,7 +439,7 @@ func (r *gcpPrivateContainerRegistryResource) ImportState(ctx context.Context, r
 
 	// Handles both `import { id = "..." }` and `import { identity = { id = "..." } }`.
 	// Read fills in cloud_account_id from the ID.
-	resource.ImportStatePassthroughWithIdentity(ctx, path.Root(keyID), path.Root(keyID), req, res)
+	resource.ImportStatePassthroughWithIdentity(ctx, path.Root(shared.KeyID), path.Root(shared.KeyID), req, res)
 }
 
 // readRegistry reads the private container registry for the cloud account in

@@ -28,6 +28,8 @@ import (
 	"github.com/hashicorp/terraform-plugin-testing/knownvalue"
 	"github.com/hashicorp/terraform-plugin-testing/statecheck"
 	"github.com/hashicorp/terraform-plugin-testing/tfjsonpath"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/acctest"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/shared"
 )
 
 func TestAccAzurePermissionGroupsDataSource(t *testing.T) {
@@ -55,11 +57,11 @@ func TestAccAzurePermissionGroupsDataSource(t *testing.T) {
 				`,
 			ConfigStateChecks: []statecheck.StateCheck{
 				// id is a SHA-256 hex digest.
-				statecheck.ExpectKnownValue("data.rubrik_azure_permission_groups.cnp", tfjsonpath.New(keyID),
-					knownvalue.StringRegexp(sha256Hex)),
+				statecheck.ExpectKnownValue("data.rubrik_azure_permission_groups.cnp", tfjsonpath.New(shared.KeyID),
+					knownvalue.StringRegexp(acctest.SHA256Hex)),
 
 				// Input feature is echoed back on the state.
-				statecheck.ExpectKnownValue("data.rubrik_azure_permission_groups.cnp", tfjsonpath.New(keyFeature),
+				statecheck.ExpectKnownValue("data.rubrik_azure_permission_groups.cnp", tfjsonpath.New(shared.KeyFeature),
 					knownvalue.StringExact("CLOUD_NATIVE_PROTECTION")),
 
 				// CLOUD_NATIVE_PROTECTION always exposes the BASIC permission
@@ -69,17 +71,17 @@ func TestAccAzurePermissionGroupsDataSource(t *testing.T) {
 				// non-null permission) without pinning specific permission
 				// strings or use cases, which the RSC catalog evolves over
 				// time.
-				statecheck.ExpectKnownValue("data.rubrik_azure_permission_groups.cnp", tfjsonpath.New(keyPermissionGroups),
+				statecheck.ExpectKnownValue("data.rubrik_azure_permission_groups.cnp", tfjsonpath.New(shared.KeyPermissionGroups),
 					knownvalue.SetPartial([]knownvalue.Check{
 						knownvalue.ObjectPartial(map[string]knownvalue.Check{
-							keyName:    knownvalue.StringExact("BASIC"),
-							keyVersion: knownvalue.NotNull(),
-							keyStatements: knownvalue.SetPartial([]knownvalue.Check{
+							shared.KeyName:    knownvalue.StringExact("BASIC"),
+							shared.KeyVersion: knownvalue.NotNull(),
+							shared.KeyStatements: knownvalue.SetPartial([]knownvalue.Check{
 								knownvalue.ObjectPartial(map[string]knownvalue.Check{
-									keyScope:      knownvalue.StringExact("subscription"),
-									keyKind:       knownvalue.StringExact("action"),
-									keyPermission: knownvalue.NotNull(),
-									keyUseCase:    knownvalue.NotNull(),
+									shared.KeyScope:      knownvalue.StringExact("subscription"),
+									shared.KeyKind:       knownvalue.StringExact("action"),
+									shared.KeyPermission: knownvalue.NotNull(),
+									shared.KeyUseCase:    knownvalue.NotNull(),
 								}),
 							}),
 						}),
@@ -88,19 +90,19 @@ func TestAccAzurePermissionGroupsDataSource(t *testing.T) {
 				// Counted lookup for CLOUD_NATIVE_PROTECTION (index 0) returns
 				// identical data to the directly-targeted lookup.
 				statecheck.CompareValuePairs(
-					"data.rubrik_azure_permission_groups.cnp", tfjsonpath.New(keyID),
-					"data.rubrik_azure_permission_groups.all[0]", tfjsonpath.New(keyID),
+					"data.rubrik_azure_permission_groups.cnp", tfjsonpath.New(shared.KeyID),
+					"data.rubrik_azure_permission_groups.all[0]", tfjsonpath.New(shared.KeyID),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.rubrik_azure_permission_groups.cnp", tfjsonpath.New(keyPermissionGroups),
-					"data.rubrik_azure_permission_groups.all[0]", tfjsonpath.New(keyPermissionGroups),
+					"data.rubrik_azure_permission_groups.cnp", tfjsonpath.New(shared.KeyPermissionGroups),
+					"data.rubrik_azure_permission_groups.all[0]", tfjsonpath.New(shared.KeyPermissionGroups),
 					compare.ValuesSame()),
 
 				// EXOCOMPUTE (index 1) produces a distinct id, confirming the
 				// data source is keyed on the input feature.
 				statecheck.CompareValuePairs(
-					"data.rubrik_azure_permission_groups.all[0]", tfjsonpath.New(keyID),
-					"data.rubrik_azure_permission_groups.all[1]", tfjsonpath.New(keyID),
+					"data.rubrik_azure_permission_groups.all[0]", tfjsonpath.New(shared.KeyID),
+					"data.rubrik_azure_permission_groups.all[1]", tfjsonpath.New(shared.KeyID),
 					compare.ValuesDiffer()),
 			},
 		}},

@@ -27,6 +27,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-log/tflog"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/shared"
 )
 
 func (r *azureServicePrincipalResource) MoveState(ctx context.Context) []resource.StateMover {
@@ -47,26 +48,26 @@ func (r *azureServicePrincipalResource) moveStateV0() resource.StateMover {
 	return resource.StateMover{
 		SourceSchema: &schema.Schema{
 			Attributes: map[string]schema.Attribute{
-				keyID: schema.StringAttribute{
+				shared.KeyID: schema.StringAttribute{
 					Computed: true,
 				},
-				keyAppID: schema.StringAttribute{
+				shared.KeyAppID: schema.StringAttribute{
 					Optional: true,
 				},
-				keyAppName: schema.StringAttribute{
+				shared.KeyAppName: schema.StringAttribute{
 					Optional: true,
 				},
-				keyAppSecret: schema.StringAttribute{
+				shared.KeyAppSecret: schema.StringAttribute{
 					Optional:  true,
 					Sensitive: true,
 				},
-				keyCredentials: schema.StringAttribute{
+				shared.KeyCredentials: schema.StringAttribute{
 					Optional: true,
 				},
-				keyTenantDomain: schema.StringAttribute{
+				shared.KeyTenantDomain: schema.StringAttribute{
 					Optional: true,
 				},
-				keyTenantID: schema.StringAttribute{
+				shared.KeyTenantID: schema.StringAttribute{
 					Optional: true,
 				},
 			},
@@ -78,7 +79,7 @@ func (r *azureServicePrincipalResource) moveStateV0() resource.StateMover {
 				!strings.HasSuffix(req.SourceProviderAddress, "rubrikinc/rubrik") {
 				return
 			}
-			if req.SourceTypeName != keyPolaris+"_"+keyAzureServicePrincipal {
+			if req.SourceTypeName != shared.KeyPolaris+"_"+shared.KeyAzureServicePrincipal {
 				return
 			}
 			if req.SourceSchemaVersion != 0 {
@@ -108,38 +109,38 @@ func (r *azureServicePrincipalResource) moveStateV1() resource.StateMover {
 	return resource.StateMover{
 		SourceSchema: &schema.Schema{
 			Attributes: map[string]schema.Attribute{
-				keyID: schema.StringAttribute{
+				shared.KeyID: schema.StringAttribute{
 					Computed: true,
 				},
-				keyAppID: schema.StringAttribute{
+				shared.KeyAppID: schema.StringAttribute{
 					Optional: true,
 				},
-				keyAppName: schema.StringAttribute{
+				shared.KeyAppName: schema.StringAttribute{
 					Optional: true,
 				},
-				keyAppSecret: schema.StringAttribute{
+				shared.KeyAppSecret: schema.StringAttribute{
 					Optional:  true,
 					Sensitive: true,
 				},
-				keyCredentials: schema.StringAttribute{
+				shared.KeyCredentials: schema.StringAttribute{
 					Optional: true,
 				},
-				keySDKAuth: schema.StringAttribute{
+				shared.KeySDKAuth: schema.StringAttribute{
 					Optional: true,
 				},
-				keyPermissions: schema.StringAttribute{
+				shared.KeyPermissions: schema.StringAttribute{
 					Optional: true,
 				},
-				keyPermissionsHash: schema.StringAttribute{
+				shared.KeyPermissionsHash: schema.StringAttribute{
 					Optional: true,
 				},
-				keyTenantDomain: schema.StringAttribute{
+				shared.KeyTenantDomain: schema.StringAttribute{
 					Required: true,
 				},
-				keyTenantID: schema.StringAttribute{
+				shared.KeyTenantID: schema.StringAttribute{
 					Optional: true,
 				},
-				keyUseCase: schema.StringAttribute{
+				shared.KeyUseCase: schema.StringAttribute{
 					Optional: true,
 				},
 			},
@@ -151,7 +152,7 @@ func (r *azureServicePrincipalResource) moveStateV1() resource.StateMover {
 				!strings.HasSuffix(req.SourceProviderAddress, "rubrikinc/rubrik") {
 				return
 			}
-			if req.SourceTypeName != keyPolaris+"_"+keyAzureServicePrincipal {
+			if req.SourceTypeName != shared.KeyPolaris+"_"+shared.KeyAzureServicePrincipal {
 				return
 			}
 			if req.SourceSchemaVersion != 1 {

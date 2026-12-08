@@ -38,6 +38,7 @@ import (
 	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/archival"
 	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/graphql"
 	gqlarchival "github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/graphql/archival"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/shared"
 )
 
 const dataSourceGCPArchivalLocationDescription = `
@@ -56,7 +57,7 @@ var (
 )
 
 type gcpArchivalLocationDataSource struct {
-	client *client
+	client *shared.Client
 	prefix string
 }
 
@@ -74,52 +75,52 @@ type gcpArchivalLocationModel struct {
 }
 
 func newGcpArchivalLocationDataSource() datasource.DataSource {
-	return &gcpArchivalLocationDataSource{prefix: keyRubrik}
+	return &gcpArchivalLocationDataSource{prefix: shared.KeyRubrik}
 }
 
 func newPolarisGcpArchivalLocationDataSource() datasource.DataSource {
-	return &gcpArchivalLocationDataSource{prefix: keyPolaris}
+	return &gcpArchivalLocationDataSource{prefix: shared.KeyPolaris}
 }
 
 func (d *gcpArchivalLocationDataSource) Metadata(ctx context.Context, req datasource.MetadataRequest, res *datasource.MetadataResponse) {
 	tflog.Trace(ctx, "gcpArchivalLocationDataSource.Metadata")
 
-	res.TypeName = d.prefix + "_" + keyGCPArchivalLocation
+	res.TypeName = d.prefix + "_" + shared.KeyGCPArchivalLocation
 }
 
 func (d *gcpArchivalLocationDataSource) Schema(ctx context.Context, _ datasource.SchemaRequest, res *datasource.SchemaResponse) {
 	tflog.Trace(ctx, "gcpArchivalLocationDataSource.Schema")
 
 	res.Schema = schema.Schema{
-		Description: description(dataSourceGCPArchivalLocationDescription),
+		Description: shared.Description(dataSourceGCPArchivalLocationDescription),
 		Attributes: map[string]schema.Attribute{
-			keyID: schema.StringAttribute{
+			shared.KeyID: schema.StringAttribute{
 				Optional:    true,
 				Computed:    true,
 				Description: "Cloud native archival location ID (UUID).",
 				Validators: []validator.String{
-					stringvalidator.ExactlyOneOf(path.MatchRoot(keyID), path.MatchRoot(keyName)),
-					isUUID(),
+					stringvalidator.ExactlyOneOf(path.MatchRoot(shared.KeyID), path.MatchRoot(shared.KeyName)),
+					shared.IsUUID(),
 				},
 			},
-			keyBucketLabels: schema.MapAttribute{
+			shared.KeyBucketLabels: schema.MapAttribute{
 				ElementType: types.StringType,
 				Computed:    true,
 				Description: "GCP bucket labels.",
 			},
-			keyBucketPrefix: schema.StringAttribute{
+			shared.KeyBucketPrefix: schema.StringAttribute{
 				Computed:    true,
 				Description: "GCP bucket prefix. Note, `rubrik-` will always be prepended to the prefix.",
 			},
-			keyCloudAccountID: schema.StringAttribute{
+			shared.KeyCloudAccountID: schema.StringAttribute{
 				Computed:    true,
 				Description: "RSC cloud account ID (UUID).",
 			},
-			keyConnectionStatus: schema.StringAttribute{
+			shared.KeyConnectionStatus: schema.StringAttribute{
 				Computed:    true,
 				Description: "Connection status of the archival location.",
 			},
-			keyCustomerManagedKey: schema.SetNestedAttribute{
+			shared.KeyCustomerManagedKey: schema.SetNestedAttribute{
 				Computed: true,
 				Description: "Customer managed storage encryption. For `SPECIFIC_REGION`, a customer managed key " +
 					"for the specific region will be returned. For `SOURCE_REGION`, a customer managed key for each " +
@@ -127,40 +128,40 @@ func (d *gcpArchivalLocationDataSource) Schema(ctx context.Context, _ datasource
 					"managed keys.",
 				NestedObject: schema.NestedAttributeObject{
 					Attributes: map[string]schema.Attribute{
-						keyName: schema.StringAttribute{
+						shared.KeyName: schema.StringAttribute{
 							Computed:    true,
 							Description: "Key name.",
 						},
-						keyRegion: schema.StringAttribute{
+						shared.KeyRegion: schema.StringAttribute{
 							Computed:    true,
 							Description: "The region in which the key will be used.",
 						},
-						keyRingName: schema.StringAttribute{
+						shared.KeyRingName: schema.StringAttribute{
 							Computed:    true,
 							Description: "Key ring name.",
 						},
 					},
 				},
 			},
-			keyLocationTemplate: schema.StringAttribute{
+			shared.KeyLocationTemplate: schema.StringAttribute{
 				Computed: true,
 				Description: "RSC location template. If a region was specified, it will be `SPECIFIC_REGION`, " +
 					"otherwise `SOURCE_REGION`.",
 			},
-			keyName: schema.StringAttribute{
+			shared.KeyName: schema.StringAttribute{
 				Optional:    true,
 				Computed:    true,
 				Description: "Name of the cloud native archival location.",
 				Validators: []validator.String{
-					isNotWhiteSpace(),
+					shared.IsNotWhiteSpace(),
 				},
 			},
-			keyRegion: schema.StringAttribute{
+			shared.KeyRegion: schema.StringAttribute{
 				Computed: true,
 				Description: "GCP region to store the snapshots in (`SPECIFIC_REGION`). If not specified, the " +
 					"snapshots will be stored in the same region as the workload (`SOURCE_REGION`).",
 			},
-			keyStorageClass: schema.StringAttribute{
+			shared.KeyStorageClass: schema.StringAttribute{
 				Computed: true,
 				Description: "GCP bucket storage class. Possible values are `ARCHIVE`, `COLDLINE`, " +
 					"`NEARLINE`, `STANDARD` and `DURABLE_REDUCED_AVAILABILITY`.",
@@ -168,7 +169,7 @@ func (d *gcpArchivalLocationDataSource) Schema(ctx context.Context, _ datasource
 		},
 	}
 
-	if d.prefix == keyPolaris {
+	if d.prefix == shared.KeyPolaris {
 		res.Schema.DeprecationMessage = "use the `rubrik_gcp_archival_location` data source instead."
 	}
 }
@@ -179,7 +180,7 @@ func (d *gcpArchivalLocationDataSource) Configure(ctx context.Context, req datas
 	if req.ProviderData == nil {
 		return
 	}
-	d.client = req.ProviderData.(*client)
+	d.client = req.ProviderData.(*shared.Client)
 }
 
 func (d *gcpArchivalLocationDataSource) Read(ctx context.Context, req datasource.ReadRequest, res *datasource.ReadResponse) {
@@ -191,7 +192,7 @@ func (d *gcpArchivalLocationDataSource) Read(ctx context.Context, req datasource
 		return
 	}
 
-	polarisClient, err := d.client.polaris()
+	polarisClient, err := d.client.Polaris()
 	if err != nil {
 		res.Diagnostics.AddError("RSC client error", err.Error())
 		return
@@ -249,16 +250,16 @@ func (d *gcpArchivalLocationDataSource) Read(ctx context.Context, req datasource
 	}
 
 	keyAttrTypes := map[string]attr.Type{
-		keyName:     types.StringType,
-		keyRegion:   types.StringType,
-		keyRingName: types.StringType,
+		shared.KeyName:     types.StringType,
+		shared.KeyRegion:   types.StringType,
+		shared.KeyRingName: types.StringType,
 	}
 	keyValues := make([]attr.Value, 0, len(targetTemplate.CMKInfo))
 	for _, key := range targetTemplate.CMKInfo {
 		keyValue, diags := types.ObjectValue(keyAttrTypes, map[string]attr.Value{
-			keyName:     types.StringValue(key.Name),
-			keyRegion:   types.StringValue(key.Region.Name()),
-			keyRingName: types.StringValue(key.RingName),
+			shared.KeyName:     types.StringValue(key.Name),
+			shared.KeyRegion:   types.StringValue(key.Region.Name()),
+			shared.KeyRingName: types.StringValue(key.RingName),
 		})
 		res.Diagnostics.Append(diags...)
 		if res.Diagnostics.HasError() {

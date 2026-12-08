@@ -28,21 +28,23 @@ import (
 	"github.com/hashicorp/terraform-plugin-testing/knownvalue"
 	"github.com/hashicorp/terraform-plugin-testing/querycheck"
 	"github.com/hashicorp/terraform-plugin-testing/tfversion"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/acctest"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/shared"
 )
 
 // TestAccGCPRCVArchivalLocationListResource lists RCV GCP archival locations,
 // filtered by the name of an archival location created by the test.
 func TestAccGCPRCVArchivalLocationListResource(t *testing.T) {
-	skipUnlessGCPRCVDefined(t)
+	acctest.SkipUnlessGCPRCVDefined(t)
 
-	name := testUniqueName(t)
+	name := acctest.UniqueName(t)
 
 	resource.Test(t, resource.TestCase{
 		TerraformVersionChecks: []tfversion.TerraformVersionCheck{
 			tfversion.SkipBelow(tfversion.Version1_14_0),
 		},
 		ProtoV6ProviderFactories: protoV6ProviderFactories,
-		CheckDestroy:             gcpRCVArchivalLocationCheckDestroy(t),
+		CheckDestroy:             acctest.GCPRCVArchivalLocationCheckDestroy(t),
 		Steps: []resource.TestStep{{
 			// Create an archival location so the list resource has something
 			// deterministic to return.
@@ -61,7 +63,7 @@ func TestAccGCPRCVArchivalLocationListResource(t *testing.T) {
 			`,
 			ConfigVariables: config.Variables{
 				"name":   config.StringVariable(name),
-				"region": config.StringVariable(testGCPRCVRegion(t)),
+				"region": config.StringVariable(acctest.GCPRCVRegion(t)),
 			},
 		}, {
 			// Verify that filtering by the unique name returns the archival
@@ -80,11 +82,11 @@ func TestAccGCPRCVArchivalLocationListResource(t *testing.T) {
 			`,
 			ConfigVariables: config.Variables{
 				"name":   config.StringVariable(name),
-				"region": config.StringVariable(testGCPRCVRegion(t)),
+				"region": config.StringVariable(acctest.GCPRCVRegion(t)),
 			},
 			QueryResultChecks: []querycheck.QueryResultCheck{
 				querycheck.ExpectIdentity("rubrik_gcp_rcv_archival_location.filtered", map[string]knownvalue.Check{
-					keyID: NonNullUUID(),
+					shared.KeyID: acctest.NonNullUUID(),
 				}),
 				querycheck.ExpectLength("rubrik_gcp_rcv_archival_location.filtered", 1),
 			},

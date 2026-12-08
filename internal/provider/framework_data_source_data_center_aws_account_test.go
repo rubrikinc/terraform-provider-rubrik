@@ -29,6 +29,8 @@ import (
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	"github.com/hashicorp/terraform-plugin-testing/statecheck"
 	"github.com/hashicorp/terraform-plugin-testing/tfjsonpath"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/acctest"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/shared"
 )
 
 func TestAccDataCenterAWSAccountDataSourceInvalidConfigs(t *testing.T) {
@@ -77,13 +79,13 @@ func TestAccDataCenterAWSAccountDataSourceInvalidConfigs(t *testing.T) {
 // Framework data source returns the same values as Polaris 1.12.0 for an
 // existing data center AWS account.
 func TestAccDataCenterAWSAccountDataSourceFrameworkMigration(t *testing.T) {
-	_, fixture := loadRSCTestConfig(t)
+	_, fixture := acctest.LoadRSCConfig(t)
 	if fixture.AWSDataCenterAccountName == "" {
 		t.Skip("AWS data center account fixture not available: awsDataCenterAccountName not set")
 	}
 
 	var checks []statecheck.StateCheck
-	for _, attr := range []string{keyID, keyAccessKey, keyConnectionStatus, keyDescription, keyName} {
+	for _, attr := range []string{shared.KeyID, shared.KeyAccessKey, shared.KeyConnectionStatus, shared.KeyDescription, shared.KeyName} {
 		checks = append(checks, statecheck.CompareValuePairs(
 			"data.polaris_data_center_aws_account.old", tfjsonpath.New(attr),
 			"data.rubrik_data_center_aws_account.new", tfjsonpath.New(attr),

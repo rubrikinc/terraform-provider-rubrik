@@ -30,6 +30,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-log/tflog"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/shared"
 )
 
 func (r *gcpServiceAccountResource) MoveState(ctx context.Context) []resource.StateMover {
@@ -46,10 +47,10 @@ func (r *gcpServiceAccountResource) MoveState(ctx context.Context) []resource.St
 // v1, only the meaning of the ID differs.
 var gcpServiceAccountSourceSchema = &schema.Schema{
 	Attributes: map[string]schema.Attribute{
-		keyID:              schema.StringAttribute{Computed: true},
-		keyCredentials:     schema.StringAttribute{Required: true},
-		keyName:            schema.StringAttribute{Optional: true, Computed: true},
-		keyPermissionsHash: schema.StringAttribute{Optional: true},
+		shared.KeyID:              schema.StringAttribute{Computed: true},
+		shared.KeyCredentials:     schema.StringAttribute{Required: true},
+		shared.KeyName:            schema.StringAttribute{Optional: true, Computed: true},
+		shared.KeyPermissionsHash: schema.StringAttribute{Optional: true},
 	},
 }
 
@@ -72,7 +73,7 @@ func (r *gcpServiceAccountResource) moveStateV0() resource.StateMover {
 				!strings.HasSuffix(req.SourceProviderAddress, "rubrikinc/rubrik") {
 				return
 			}
-			if req.SourceTypeName != keyPolaris+"_"+keyGCPServiceAccount {
+			if req.SourceTypeName != shared.KeyPolaris+"_"+shared.KeyGCPServiceAccount {
 				return
 			}
 			if req.SourceSchemaVersion != 0 {
@@ -108,7 +109,7 @@ func (r *gcpServiceAccountResource) moveStateV1() resource.StateMover {
 				!strings.HasSuffix(req.SourceProviderAddress, "rubrikinc/rubrik") {
 				return
 			}
-			if req.SourceTypeName != keyPolaris+"_"+keyGCPServiceAccount {
+			if req.SourceTypeName != shared.KeyPolaris+"_"+shared.KeyGCPServiceAccount {
 				return
 			}
 			if req.SourceSchemaVersion != 1 {

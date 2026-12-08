@@ -31,6 +31,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-testing/knownvalue"
 	"github.com/hashicorp/terraform-plugin-testing/statecheck"
 	"github.com/hashicorp/terraform-plugin-testing/tfjsonpath"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/shared"
 )
 
 func TestAccCDMDataCenterArchivalLocationDataSource(t *testing.T) {
@@ -60,17 +61,17 @@ func TestAccCDMDataCenterArchivalLocationDataSource(t *testing.T) {
 						"name":       config.StringVariable(loc.LocationName),
 					},
 					ConfigStateChecks: []statecheck.StateCheck{
-						statecheck.ExpectKnownValue(ds, tfjsonpath.New(keyID), knownvalue.StringExact(loc.LocationID)),
-						statecheck.ExpectKnownValue(ds, tfjsonpath.New(keyClusterID),
+						statecheck.ExpectKnownValue(ds, tfjsonpath.New(shared.KeyID), knownvalue.StringExact(loc.LocationID)),
+						statecheck.ExpectKnownValue(ds, tfjsonpath.New(shared.KeyClusterID),
 							knownvalue.StringExact(testClusterID(t))),
-						statecheck.ExpectKnownValue(ds, tfjsonpath.New(keyName), knownvalue.StringExact(loc.LocationName)),
-						statecheck.ExpectKnownValue(ds, tfjsonpath.New(keyTargetType),
+						statecheck.ExpectKnownValue(ds, tfjsonpath.New(shared.KeyName), knownvalue.StringExact(loc.LocationName)),
+						statecheck.ExpectKnownValue(ds, tfjsonpath.New(shared.KeyTargetType),
 							knownvalue.StringExact(loc.LocationType)),
-						statecheck.ExpectKnownValue(ds, tfjsonpath.New(keyStatus), knownvalue.NotNull()),
-						statecheck.ExpectKnownValue(ds, tfjsonpath.New(keyActive), knownvalue.NotNull()),
-						statecheck.ExpectKnownValue(ds, tfjsonpath.New(keyClusterName), knownvalue.NotNull()),
-						statecheck.ExpectKnownValue(ds, tfjsonpath.New(keyClusterStatus), knownvalue.NotNull()),
-						statecheck.ExpectKnownValue(ds, tfjsonpath.New(keyClusterVersion), knownvalue.NotNull()),
+						statecheck.ExpectKnownValue(ds, tfjsonpath.New(shared.KeyStatus), knownvalue.NotNull()),
+						statecheck.ExpectKnownValue(ds, tfjsonpath.New(shared.KeyActive), knownvalue.NotNull()),
+						statecheck.ExpectKnownValue(ds, tfjsonpath.New(shared.KeyClusterName), knownvalue.NotNull()),
+						statecheck.ExpectKnownValue(ds, tfjsonpath.New(shared.KeyClusterStatus), knownvalue.NotNull()),
+						statecheck.ExpectKnownValue(ds, tfjsonpath.New(shared.KeyClusterVersion), knownvalue.NotNull()),
 					},
 				}},
 			})
@@ -123,36 +124,36 @@ func TestAccCDMDataCenterArchivalLocationDataSource_FrameworkMigration(t *testin
 			},
 			ConfigStateChecks: []statecheck.StateCheck{
 				statecheck.CompareValuePairs(
-					"data.rubrik_data_center_archival_location.old", tfjsonpath.New(keyID),
-					"data.rubrik_data_center_archival_location.new", tfjsonpath.New(keyID),
+					"data.rubrik_data_center_archival_location.old", tfjsonpath.New(shared.KeyID),
+					"data.rubrik_data_center_archival_location.new", tfjsonpath.New(shared.KeyID),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.rubrik_data_center_archival_location.old", tfjsonpath.New(keyName),
-					"data.rubrik_data_center_archival_location.new", tfjsonpath.New(keyName),
+					"data.rubrik_data_center_archival_location.old", tfjsonpath.New(shared.KeyName),
+					"data.rubrik_data_center_archival_location.new", tfjsonpath.New(shared.KeyName),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.rubrik_data_center_archival_location.old", tfjsonpath.New(keyStatus),
-					"data.rubrik_data_center_archival_location.new", tfjsonpath.New(keyStatus),
+					"data.rubrik_data_center_archival_location.old", tfjsonpath.New(shared.KeyStatus),
+					"data.rubrik_data_center_archival_location.new", tfjsonpath.New(shared.KeyStatus),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.rubrik_data_center_archival_location.old", tfjsonpath.New(keyTargetType),
-					"data.rubrik_data_center_archival_location.new", tfjsonpath.New(keyTargetType),
+					"data.rubrik_data_center_archival_location.old", tfjsonpath.New(shared.KeyTargetType),
+					"data.rubrik_data_center_archival_location.new", tfjsonpath.New(shared.KeyTargetType),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.rubrik_data_center_archival_location.old", tfjsonpath.New(keyActive),
-					"data.rubrik_data_center_archival_location.new", tfjsonpath.New(keyActive),
+					"data.rubrik_data_center_archival_location.old", tfjsonpath.New(shared.KeyActive),
+					"data.rubrik_data_center_archival_location.new", tfjsonpath.New(shared.KeyActive),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.rubrik_data_center_archival_location.old", tfjsonpath.New(keyClusterName),
-					"data.rubrik_data_center_archival_location.new", tfjsonpath.New(keyClusterName),
+					"data.rubrik_data_center_archival_location.old", tfjsonpath.New(shared.KeyClusterName),
+					"data.rubrik_data_center_archival_location.new", tfjsonpath.New(shared.KeyClusterName),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.rubrik_data_center_archival_location.old", tfjsonpath.New(keyClusterStatus),
-					"data.rubrik_data_center_archival_location.new", tfjsonpath.New(keyClusterStatus),
+					"data.rubrik_data_center_archival_location.old", tfjsonpath.New(shared.KeyClusterStatus),
+					"data.rubrik_data_center_archival_location.new", tfjsonpath.New(shared.KeyClusterStatus),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.rubrik_data_center_archival_location.old", tfjsonpath.New(keyClusterVersion),
-					"data.rubrik_data_center_archival_location.new", tfjsonpath.New(keyClusterVersion),
+					"data.rubrik_data_center_archival_location.old", tfjsonpath.New(shared.KeyClusterVersion),
+					"data.rubrik_data_center_archival_location.new", tfjsonpath.New(shared.KeyClusterVersion),
 					compare.ValuesSame()),
 			},
 		}},

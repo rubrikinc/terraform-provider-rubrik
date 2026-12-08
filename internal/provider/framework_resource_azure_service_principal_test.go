@@ -31,6 +31,8 @@ import (
 	"github.com/hashicorp/terraform-plugin-testing/statecheck"
 	"github.com/hashicorp/terraform-plugin-testing/tfjsonpath"
 	"github.com/hashicorp/terraform-plugin-testing/tfversion"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/acctest"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/shared"
 )
 
 // TestAccAzureServicePrincipalResource adds the Azure service principal to RSC,
@@ -56,26 +58,26 @@ func TestAccAzureServicePrincipalResource(t *testing.T) {
 				}
 			`,
 			ConfigVariables: config.Variables{
-				"credentials":   config.StringVariable(testAzureCredentials(t)),
-				"tenant_domain": config.StringVariable(testAzureTenantDomain(t)),
+				"credentials":   config.StringVariable(acctest.AzureCredentials(t)),
+				"tenant_domain": config.StringVariable(acctest.AzureTenantDomain(t)),
 			},
 			ConfigStateChecks: []statecheck.StateCheck{
 				statecheck.ExpectKnownValue("rubrik_azure_service_principal.service_principal",
-					tfjsonpath.New(keyID), knownvalue.StringExact(testAzurePrincipalID(t))),
+					tfjsonpath.New(shared.KeyID), knownvalue.StringExact(acctest.AzurePrincipalID(t))),
 				statecheck.ExpectKnownValue("rubrik_azure_service_principal.service_principal",
-					tfjsonpath.New(keyCredentials), knownvalue.StringExact(testAzureCredentials(t))),
+					tfjsonpath.New(shared.KeyCredentials), knownvalue.StringExact(acctest.AzureCredentials(t))),
 				statecheck.ExpectKnownValue("rubrik_azure_service_principal.service_principal",
-					tfjsonpath.New(keyTenantDomain), knownvalue.StringExact(testAzureTenantDomain(t))),
+					tfjsonpath.New(shared.KeyTenantDomain), knownvalue.StringExact(acctest.AzureTenantDomain(t))),
 				statecheck.ExpectKnownValue("rubrik_azure_service_principal.service_principal",
-					tfjsonpath.New(keyUseCase), knownvalue.StringExact(useCaseCloudNativeProtection)),
+					tfjsonpath.New(shared.KeyUseCase), knownvalue.StringExact(useCaseCloudNativeProtection)),
 				statecheck.ExpectKnownValue("rubrik_azure_service_principal.service_principal",
-					tfjsonpath.New(keyAppID), knownvalue.Null()),
+					tfjsonpath.New(shared.KeyAppID), knownvalue.Null()),
 				statecheck.ExpectKnownValue("rubrik_azure_service_principal.service_principal",
-					tfjsonpath.New(keyAppName), knownvalue.Null()),
+					tfjsonpath.New(shared.KeyAppName), knownvalue.Null()),
 				statecheck.ExpectKnownValue("rubrik_azure_service_principal.service_principal",
-					tfjsonpath.New(keyAppSecret), knownvalue.Null()),
+					tfjsonpath.New(shared.KeyAppSecret), knownvalue.Null()),
 				statecheck.ExpectKnownValue("rubrik_azure_service_principal.service_principal",
-					tfjsonpath.New(keyTenantID), knownvalue.Null()),
+					tfjsonpath.New(shared.KeyTenantID), knownvalue.Null()),
 			},
 		}, {
 			// Verify that the service principal can be added from the
@@ -108,11 +110,11 @@ func TestAccAzureServicePrincipalResource(t *testing.T) {
 				}
 			`,
 			ConfigVariables: config.Variables{
-				"app_id":        config.StringVariable(testAzurePrincipalID(t)),
-				"app_name":      config.StringVariable(testAzurePrincipalName(t)),
-				"app_secret":    config.StringVariable(testAzurePrincipalSecret(t)),
-				"tenant_domain": config.StringVariable(testAzureTenantDomain(t)),
-				"tenant_id":     config.StringVariable(testAzureTenantID(t)),
+				"app_id":        config.StringVariable(acctest.AzurePrincipalID(t)),
+				"app_name":      config.StringVariable(acctest.AzurePrincipalName(t)),
+				"app_secret":    config.StringVariable(acctest.AzurePrincipalSecret(t)),
+				"tenant_domain": config.StringVariable(acctest.AzureTenantDomain(t)),
+				"tenant_id":     config.StringVariable(acctest.AzureTenantID(t)),
 			},
 			ConfigPlanChecks: resource.ConfigPlanChecks{
 				PreApply: []plancheck.PlanCheck{
@@ -122,25 +124,25 @@ func TestAccAzureServicePrincipalResource(t *testing.T) {
 			},
 			ConfigStateChecks: []statecheck.StateCheck{
 				statecheck.ExpectKnownValue("rubrik_azure_service_principal.service_principal",
-					tfjsonpath.New(keyID), knownvalue.StringExact(testAzurePrincipalID(t))),
+					tfjsonpath.New(shared.KeyID), knownvalue.StringExact(acctest.AzurePrincipalID(t))),
 				statecheck.ExpectKnownValue("rubrik_azure_service_principal.service_principal",
-					tfjsonpath.New(keyAppID), knownvalue.StringExact(testAzurePrincipalID(t))),
+					tfjsonpath.New(shared.KeyAppID), knownvalue.StringExact(acctest.AzurePrincipalID(t))),
 				statecheck.ExpectKnownValue("rubrik_azure_service_principal.service_principal",
-					tfjsonpath.New(keyAppName), knownvalue.StringExact(testAzurePrincipalName(t))),
+					tfjsonpath.New(shared.KeyAppName), knownvalue.StringExact(acctest.AzurePrincipalName(t))),
 				// The secret's value isn't checked, since a failed check would
 				// print the secret.
 				statecheck.ExpectKnownValue("rubrik_azure_service_principal.service_principal",
-					tfjsonpath.New(keyAppSecret), knownvalue.NotNull()),
+					tfjsonpath.New(shared.KeyAppSecret), knownvalue.NotNull()),
 				statecheck.ExpectSensitiveValue("rubrik_azure_service_principal.service_principal",
-					tfjsonpath.New(keyAppSecret)),
+					tfjsonpath.New(shared.KeyAppSecret)),
 				statecheck.ExpectKnownValue("rubrik_azure_service_principal.service_principal",
-					tfjsonpath.New(keyTenantDomain), knownvalue.StringExact(testAzureTenantDomain(t))),
+					tfjsonpath.New(shared.KeyTenantDomain), knownvalue.StringExact(acctest.AzureTenantDomain(t))),
 				statecheck.ExpectKnownValue("rubrik_azure_service_principal.service_principal",
-					tfjsonpath.New(keyTenantID), knownvalue.StringExact(testAzureTenantID(t))),
+					tfjsonpath.New(shared.KeyTenantID), knownvalue.StringExact(acctest.AzureTenantID(t))),
 				statecheck.ExpectKnownValue("rubrik_azure_service_principal.service_principal",
-					tfjsonpath.New(keyUseCase), knownvalue.StringExact(useCaseCloudNativeProtection)),
+					tfjsonpath.New(shared.KeyUseCase), knownvalue.StringExact(useCaseCloudNativeProtection)),
 				statecheck.ExpectKnownValue("rubrik_azure_service_principal.service_principal",
-					tfjsonpath.New(keyCredentials), knownvalue.Null()),
+					tfjsonpath.New(shared.KeyCredentials), knownvalue.Null()),
 			},
 		}},
 	})
@@ -203,19 +205,19 @@ func TestAccAzureServicePrincipalResource_FrameworkMigration(t *testing.T) {
 			},
 			Config: credentialsConf,
 			ConfigVariables: config.Variables{
-				"credentials":   config.StringVariable(testAzureCredentials(t)),
-				"tenant_domain": config.StringVariable(testAzureTenantDomain(t)),
+				"credentials":   config.StringVariable(acctest.AzureCredentials(t)),
+				"tenant_domain": config.StringVariable(acctest.AzureTenantDomain(t)),
 			},
 			ConfigStateChecks: []statecheck.StateCheck{
 				statecheck.ExpectKnownValue("rubrik_azure_service_principal.service_principal",
-					tfjsonpath.New(keyID), knownvalue.StringExact(testAzurePrincipalID(t))),
+					tfjsonpath.New(shared.KeyID), knownvalue.StringExact(acctest.AzurePrincipalID(t))),
 			},
 		}, {
 			ProtoV6ProviderFactories: protoV6ProviderFactories,
 			Config:                   credentialsConf,
 			ConfigVariables: config.Variables{
-				"credentials":   config.StringVariable(testAzureCredentials(t)),
-				"tenant_domain": config.StringVariable(testAzureTenantDomain(t)),
+				"credentials":   config.StringVariable(acctest.AzureCredentials(t)),
+				"tenant_domain": config.StringVariable(acctest.AzureTenantDomain(t)),
 			},
 			PlanOnly: true,
 		}, {
@@ -230,25 +232,25 @@ func TestAccAzureServicePrincipalResource_FrameworkMigration(t *testing.T) {
 			},
 			Config: valuesConf,
 			ConfigVariables: config.Variables{
-				"app_id":        config.StringVariable(testAzurePrincipalID(t)),
-				"app_name":      config.StringVariable(testAzurePrincipalName(t)),
-				"app_secret":    config.StringVariable(testAzurePrincipalSecret(t)),
-				"tenant_domain": config.StringVariable(testAzureTenantDomain(t)),
-				"tenant_id":     config.StringVariable(testAzureTenantID(t)),
+				"app_id":        config.StringVariable(acctest.AzurePrincipalID(t)),
+				"app_name":      config.StringVariable(acctest.AzurePrincipalName(t)),
+				"app_secret":    config.StringVariable(acctest.AzurePrincipalSecret(t)),
+				"tenant_domain": config.StringVariable(acctest.AzureTenantDomain(t)),
+				"tenant_id":     config.StringVariable(acctest.AzureTenantID(t)),
 			},
 			ConfigStateChecks: []statecheck.StateCheck{
 				statecheck.ExpectKnownValue("rubrik_azure_service_principal.service_principal",
-					tfjsonpath.New(keyID), knownvalue.StringExact(testAzurePrincipalID(t))),
+					tfjsonpath.New(shared.KeyID), knownvalue.StringExact(acctest.AzurePrincipalID(t))),
 			},
 		}, {
 			ProtoV6ProviderFactories: protoV6ProviderFactories,
 			Config:                   valuesConf,
 			ConfigVariables: config.Variables{
-				"app_id":        config.StringVariable(testAzurePrincipalID(t)),
-				"app_name":      config.StringVariable(testAzurePrincipalName(t)),
-				"app_secret":    config.StringVariable(testAzurePrincipalSecret(t)),
-				"tenant_domain": config.StringVariable(testAzureTenantDomain(t)),
-				"tenant_id":     config.StringVariable(testAzureTenantID(t)),
+				"app_id":        config.StringVariable(acctest.AzurePrincipalID(t)),
+				"app_name":      config.StringVariable(acctest.AzurePrincipalName(t)),
+				"app_secret":    config.StringVariable(acctest.AzurePrincipalSecret(t)),
+				"tenant_domain": config.StringVariable(acctest.AzureTenantDomain(t)),
+				"tenant_id":     config.StringVariable(acctest.AzureTenantID(t)),
 			},
 			PlanOnly: true,
 		}},
@@ -293,13 +295,13 @@ func TestAccAzureServicePrincipalResource_MoveState(t *testing.T) {
 				}
 			`,
 			ConfigVariables: config.Variables{
-				"rsc_credentials": config.StringVariable(testCredentials(t)),
-				"credentials":     config.StringVariable(testAzureCredentials(t)),
-				"tenant_domain":   config.StringVariable(testAzureTenantDomain(t)),
+				"rsc_credentials": config.StringVariable(acctest.Credentials(t)),
+				"credentials":     config.StringVariable(acctest.AzureCredentials(t)),
+				"tenant_domain":   config.StringVariable(acctest.AzureTenantDomain(t)),
 			},
 			ConfigStateChecks: []statecheck.StateCheck{
 				statecheck.ExpectKnownValue("polaris_azure_service_principal.service_principal",
-					tfjsonpath.New(keyID), knownvalue.StringExact(testAzurePrincipalID(t))),
+					tfjsonpath.New(shared.KeyID), knownvalue.StringExact(acctest.AzurePrincipalID(t))),
 			},
 		}, {
 			ProtoV6ProviderFactories: protoV6ProviderFactories,
@@ -325,9 +327,9 @@ func TestAccAzureServicePrincipalResource_MoveState(t *testing.T) {
 				}
 			`,
 			ConfigVariables: config.Variables{
-				"rsc_credentials": config.StringVariable(testCredentials(t)),
-				"credentials":     config.StringVariable(testAzureCredentials(t)),
-				"tenant_domain":   config.StringVariable(testAzureTenantDomain(t)),
+				"rsc_credentials": config.StringVariable(acctest.Credentials(t)),
+				"credentials":     config.StringVariable(acctest.AzureCredentials(t)),
+				"tenant_domain":   config.StringVariable(acctest.AzureTenantDomain(t)),
 			},
 			// Verify the plan is empty, move succeeded without drift, and
 			// apply to update the state.
@@ -349,7 +351,7 @@ func TestAccAzureServicePrincipalResource_MoveState(t *testing.T) {
 			// The polaris name refers to the external provider, so only the
 			// rubrik name is served locally.
 			ProtoV6ProviderFactories: map[string]func() (tfprotov6.ProviderServer, error){
-				"rubrik": newMuxedProviderServer,
+				"rubrik": protoV6ProviderFactories["rubrik"],
 			},
 			Config: `
 				variable "rsc_credentials" {
@@ -385,16 +387,16 @@ func TestAccAzureServicePrincipalResource_MoveState(t *testing.T) {
 				}
 			`,
 			ConfigVariables: config.Variables{
-				"rsc_credentials": config.StringVariable(testCredentials(t)),
-				"app_id":          config.StringVariable(testAzurePrincipalID(t)),
-				"app_name":        config.StringVariable(testAzurePrincipalName(t)),
-				"app_secret":      config.StringVariable(testAzurePrincipalSecret(t)),
-				"tenant_domain":   config.StringVariable(testAzureTenantDomain(t)),
-				"tenant_id":       config.StringVariable(testAzureTenantID(t)),
+				"rsc_credentials": config.StringVariable(acctest.Credentials(t)),
+				"app_id":          config.StringVariable(acctest.AzurePrincipalID(t)),
+				"app_name":        config.StringVariable(acctest.AzurePrincipalName(t)),
+				"app_secret":      config.StringVariable(acctest.AzurePrincipalSecret(t)),
+				"tenant_domain":   config.StringVariable(acctest.AzureTenantDomain(t)),
+				"tenant_id":       config.StringVariable(acctest.AzureTenantID(t)),
 			},
 			ConfigStateChecks: []statecheck.StateCheck{
 				statecheck.ExpectKnownValue("polaris_azure_service_principal.service_principal",
-					tfjsonpath.New(keyID), knownvalue.StringExact(testAzurePrincipalID(t))),
+					tfjsonpath.New(shared.KeyID), knownvalue.StringExact(acctest.AzurePrincipalID(t))),
 			},
 		}, {
 			ProtoV6ProviderFactories: protoV6ProviderFactories,
@@ -433,12 +435,12 @@ func TestAccAzureServicePrincipalResource_MoveState(t *testing.T) {
 				}
 			`,
 			ConfigVariables: config.Variables{
-				"rsc_credentials": config.StringVariable(testCredentials(t)),
-				"app_id":          config.StringVariable(testAzurePrincipalID(t)),
-				"app_name":        config.StringVariable(testAzurePrincipalName(t)),
-				"app_secret":      config.StringVariable(testAzurePrincipalSecret(t)),
-				"tenant_domain":   config.StringVariable(testAzureTenantDomain(t)),
-				"tenant_id":       config.StringVariable(testAzureTenantID(t)),
+				"rsc_credentials": config.StringVariable(acctest.Credentials(t)),
+				"app_id":          config.StringVariable(acctest.AzurePrincipalID(t)),
+				"app_name":        config.StringVariable(acctest.AzurePrincipalName(t)),
+				"app_secret":      config.StringVariable(acctest.AzurePrincipalSecret(t)),
+				"tenant_domain":   config.StringVariable(acctest.AzureTenantDomain(t)),
+				"tenant_id":       config.StringVariable(acctest.AzureTenantID(t)),
 			},
 			// Verify the plan is empty, move succeeded without drift, and
 			// apply to update the state.

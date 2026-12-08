@@ -32,6 +32,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-log/tflog"
 	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/access"
 	gqlaccess "github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/graphql/access"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/shared"
 )
 
 func (r *roleAssignmentResource) MoveState(ctx context.Context) []resource.StateMover {
@@ -50,13 +51,13 @@ func (r *roleAssignmentResource) moveStateV0() resource.StateMover {
 	return resource.StateMover{
 		SourceSchema: &schema.Schema{
 			Attributes: map[string]schema.Attribute{
-				keyID: schema.StringAttribute{
+				shared.KeyID: schema.StringAttribute{
 					Computed: true,
 				},
-				keyRoleID: schema.StringAttribute{
+				shared.KeyRoleID: schema.StringAttribute{
 					Required: true,
 				},
-				keyUserEmail: schema.StringAttribute{
+				shared.KeyUserEmail: schema.StringAttribute{
 					Required: true,
 				},
 			},
@@ -68,7 +69,7 @@ func (r *roleAssignmentResource) moveStateV0() resource.StateMover {
 				!strings.HasSuffix(req.SourceProviderAddress, "rubrikinc/rubrik") {
 				return
 			}
-			if req.SourceTypeName != keyPolaris+"_"+keyRoleAssignment {
+			if req.SourceTypeName != shared.KeyPolaris+"_"+shared.KeyRoleAssignment {
 				return
 			}
 			if req.SourceSchemaVersion != 0 {
@@ -90,7 +91,7 @@ func (r *roleAssignmentResource) moveStateV0() resource.StateMover {
 				return
 			}
 
-			polarisClient, err := r.client.polaris()
+			polarisClient, err := r.client.Polaris()
 			if err != nil {
 				res.Diagnostics.AddError("RSC client error", err.Error())
 				return
@@ -120,23 +121,23 @@ func (r *roleAssignmentResource) moveStateV1() resource.StateMover {
 	return resource.StateMover{
 		SourceSchema: &schema.Schema{
 			Attributes: map[string]schema.Attribute{
-				keyID: schema.StringAttribute{
+				shared.KeyID: schema.StringAttribute{
 					Computed: true,
 				},
-				keyRoleID: schema.StringAttribute{
+				shared.KeyRoleID: schema.StringAttribute{
 					Optional: true,
 				},
-				keyRoleIDs: schema.SetAttribute{
+				shared.KeyRoleIDs: schema.SetAttribute{
 					ElementType: types.StringType,
 					Optional:    true,
 				},
-				keySSOGroupID: schema.StringAttribute{
+				shared.KeySSOGroupID: schema.StringAttribute{
 					Optional: true,
 				},
-				keyUserEmail: schema.StringAttribute{
+				shared.KeyUserEmail: schema.StringAttribute{
 					Optional: true,
 				},
-				keyUserID: schema.StringAttribute{
+				shared.KeyUserID: schema.StringAttribute{
 					Optional: true,
 				},
 			},
@@ -148,7 +149,7 @@ func (r *roleAssignmentResource) moveStateV1() resource.StateMover {
 				!strings.HasSuffix(req.SourceProviderAddress, "rubrikinc/rubrik") {
 				return
 			}
-			if req.SourceTypeName != keyPolaris+"_"+keyRoleAssignment {
+			if req.SourceTypeName != shared.KeyPolaris+"_"+shared.KeyRoleAssignment {
 				return
 			}
 			if req.SourceSchemaVersion != 1 {

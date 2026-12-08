@@ -31,6 +31,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/terraform"
 	gqlsla "github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/graphql/sla"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/shared"
 )
 
 // TestValidateAzureSQLSLA covers the V1/V2 separation rules for Azure SQL DB and
@@ -189,12 +190,12 @@ func TestValidateAzureSQLObjectTypeFeatureGate(t *testing.T) {
 // an azure_sql_*_config block carrying a non-empty ltr_config.
 func TestConfigHasLTRConfig(t *testing.T) {
 	v1 := []any{map[string]any{
-		keyLogRetention: 7,
-		keyLTRConfig:    []any{map[string]any{keyWeeklyRetention: []any{}}},
+		shared.KeyLogRetention: 7,
+		shared.KeyLTRConfig:    []any{map[string]any{shared.KeyWeeklyRetention: []any{}}},
 	}}
 	v2 := []any{map[string]any{
-		keyLogRetention: 7,
-		keyLTRConfig:    []any{},
+		shared.KeyLogRetention: 7,
+		shared.KeyLTRConfig:    []any{},
 	}}
 	tests := []struct {
 		name string
@@ -479,11 +480,11 @@ const unknownValue = "74D93920-ED26-11E3-AC10-0800200C9A66"
 // plan. Unknown values must never fail the plan, since CustomizeDiff runs again
 // with known values when the plan is finalized during apply.
 func TestSLADomainCustomizeDiffGCPBigQuery(t *testing.T) {
-	backupLocation := []any{map[string]any{keyArchivalGroupID: "f6b1f4e8-5d1e-4f4e-9b6f-3a1c2d5e7f90"}}
+	backupLocation := []any{map[string]any{shared.KeyArchivalGroupID: "f6b1f4e8-5d1e-4f4e-9b6f-3a1c2d5e7f90"}}
 	schedule := func(frequency any) []any {
-		return []any{map[string]any{keyFrequency: frequency, keyRetention: 7}}
+		return []any{map[string]any{shared.KeyFrequency: frequency, shared.KeyRetention: 7}}
 	}
-	monthly := []any{map[string]any{keyFrequency: 1, keyRetention: 12, keyDayOfMonth: "FIRST_DAY"}}
+	monthly := []any{map[string]any{shared.KeyFrequency: 1, shared.KeyRetention: 12, shared.KeyDayOfMonth: "FIRST_DAY"}}
 
 	tests := []struct {
 		name    string
@@ -491,36 +492,36 @@ func TestSLADomainCustomizeDiffGCPBigQuery(t *testing.T) {
 		wantErr string
 	}{{
 		name:   "Valid",
-		config: map[string]any{keyDailySchedule: schedule(1), keyBackupLocation: backupLocation},
+		config: map[string]any{shared.KeyDailySchedule: schedule(1), shared.KeyBackupLocation: backupLocation},
 	}, {
 		name:    "MissingBackupLocation",
-		config:  map[string]any{keyDailySchedule: schedule(1)},
+		config:  map[string]any{shared.KeyDailySchedule: schedule(1)},
 		wantErr: "requires a backup_location",
 	}, {
 		name:    "MinuteSchedule",
-		config:  map[string]any{keyMinuteSchedule: schedule(15), keyBackupLocation: backupLocation},
+		config:  map[string]any{shared.KeyMinuteSchedule: schedule(15), shared.KeyBackupLocation: backupLocation},
 		wantErr: "does not support a minute schedule",
 	}, {
 		name:    "WeeklyOverLimit",
-		config:  map[string]any{keyWeeklySchedule: schedule(2), keyBackupLocation: backupLocation},
+		config:  map[string]any{shared.KeyWeeklySchedule: schedule(2), shared.KeyBackupLocation: backupLocation},
 		wantErr: "at least every 7 days",
 	}, {
 		name:    "MonthlyOnly",
-		config:  map[string]any{keyMonthlySchedule: monthly, keyBackupLocation: backupLocation},
+		config:  map[string]any{shared.KeyMonthlySchedule: monthly, shared.KeyBackupLocation: backupLocation},
 		wantErr: "at least every 7 days",
 	}, {
 		name:   "UnknownFrequency",
-		config: map[string]any{keyHourlySchedule: schedule(unknownValue), keyMonthlySchedule: monthly, keyBackupLocation: backupLocation},
+		config: map[string]any{shared.KeyHourlySchedule: schedule(unknownValue), shared.KeyMonthlySchedule: monthly, shared.KeyBackupLocation: backupLocation},
 	}, {
 		name:   "UnknownBackupLocations",
-		config: map[string]any{keyDailySchedule: schedule(1), keyBackupLocation: unknownValue},
+		config: map[string]any{shared.KeyDailySchedule: schedule(1), shared.KeyBackupLocation: unknownValue},
 	}}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			config := map[string]any{
-				keyName:        "bigquery",
-				keyObjectTypes: []any{string(gqlsla.ObjectGCPBigQuery)},
+				shared.KeyName:        "bigquery",
+				shared.KeyObjectTypes: []any{string(gqlsla.ObjectGCPBigQuery)},
 			}
 			maps.Copy(config, tt.config)
 
@@ -642,7 +643,7 @@ func TestFromBackupLocation(t *testing.T) {
 	block := func(ids ...uuid.UUID) []any {
 		locations := make([]any, 0, len(ids))
 		for _, id := range ids {
-			locations = append(locations, map[string]any{keyArchivalGroupID: id.String()})
+			locations = append(locations, map[string]any{shared.KeyArchivalGroupID: id.String()})
 		}
 		return locations
 	}
@@ -669,7 +670,7 @@ func TestFromBackupLocation(t *testing.T) {
 		// The archival_group_id schema validates the UUID, so this is not
 		// reachable from a configuration. Documented to pin the behavior.
 		name:      "InvalidUUIDDropsAll",
-		locations: []any{map[string]any{keyArchivalGroupID: "not-a-uuid"}},
+		locations: []any{map[string]any{shared.KeyArchivalGroupID: "not-a-uuid"}},
 	}}
 
 	for _, tt := range tests {
@@ -702,7 +703,7 @@ func TestFromAWSS3Config(t *testing.T) {
 		}
 	})
 	t.Run("Single", func(t *testing.T) {
-		config, err := fromAWSS3Config([]any{map[string]any{keyArchivalGroupID: id.String()}})
+		config, err := fromAWSS3Config([]any{map[string]any{shared.KeyArchivalGroupID: id.String()}})
 		if err != nil {
 			t.Fatalf("unexpected error: %v", err)
 		}
@@ -712,15 +713,15 @@ func TestFromAWSS3Config(t *testing.T) {
 	})
 	t.Run("MultipleRejected", func(t *testing.T) {
 		_, err := fromAWSS3Config([]any{
-			map[string]any{keyArchivalGroupID: id.String()},
-			map[string]any{keyArchivalGroupID: uuid.New().String()},
+			map[string]any{shared.KeyArchivalGroupID: id.String()},
+			map[string]any{shared.KeyArchivalGroupID: uuid.New().String()},
 		})
 		if err == nil || !strings.Contains(err.Error(), "multiple backup locations not supported") {
 			t.Fatalf("expected multiple backup locations error, got %v", err)
 		}
 	})
 	t.Run("InvalidUUIDRejected", func(t *testing.T) {
-		if _, err := fromAWSS3Config([]any{map[string]any{keyArchivalGroupID: "not-a-uuid"}}); err == nil {
+		if _, err := fromAWSS3Config([]any{map[string]any{shared.KeyArchivalGroupID: "not-a-uuid"}}); err == nil {
 			t.Fatal("expected an error, got nil")
 		}
 	})

@@ -26,14 +26,15 @@ import (
 
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/types"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/shared"
 )
 
 func TestValidateGcpCloudClusterConfig(t *testing.T) {
 	ctx := context.Background()
 
 	subnetAzObjType := types.ObjectType{AttrTypes: map[string]attr.Type{
-		keyAvailabilityZone: types.StringType,
-		keySubnet:           types.StringType,
+		shared.KeyAvailabilityZone: types.StringType,
+		shared.KeySubnet:           types.StringType,
 	}}
 
 	azList, diags := types.ListValueFrom(ctx, subnetAzObjType, []gcpSubnetAzConfigModel{

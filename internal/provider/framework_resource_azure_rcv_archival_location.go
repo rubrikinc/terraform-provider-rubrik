@@ -50,6 +50,7 @@ import (
 	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/graphql/core"
 	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/graphql/core/secret"
 	gqlazure "github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/graphql/regions/azure"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/shared"
 )
 
 const resourceAzureRCVArchivalLocationDescription = `
@@ -93,7 +94,7 @@ var (
 )
 
 type azureRCVArchivalLocationResource struct {
-	client *client
+	client *shared.Client
 	prefix string
 }
 
@@ -122,8 +123,8 @@ type azureRCVRSAKeyModel struct {
 // azureRCVRSAKeyType is the element type of the rsa_key block, needed to build
 // a null list when the block has no value to hold.
 var azureRCVRSAKeyType = types.ObjectType{AttrTypes: map[string]attr.Type{
-	keyKey:     types.StringType,
-	keyVersion: types.StringType,
+	shared.KeyKey:     types.StringType,
+	shared.KeyVersion: types.StringType,
 }}
 
 type azureRCVArchivalLocationIdentityModel struct {
@@ -131,40 +132,40 @@ type azureRCVArchivalLocationIdentityModel struct {
 }
 
 func newAzureRCVArchivalLocationResource() resource.Resource {
-	return &azureRCVArchivalLocationResource{prefix: keyRubrik}
+	return &azureRCVArchivalLocationResource{prefix: shared.KeyRubrik}
 }
 
 func newPolarisAzureRCVArchivalLocationResource() resource.Resource {
-	return &azureRCVArchivalLocationResource{prefix: keyPolaris}
+	return &azureRCVArchivalLocationResource{prefix: shared.KeyPolaris}
 }
 
 func (r *azureRCVArchivalLocationResource) Metadata(ctx context.Context, req resource.MetadataRequest, res *resource.MetadataResponse) {
 	tflog.Trace(ctx, "azureRCVArchivalLocationResource.Metadata")
 
-	res.TypeName = r.prefix + "_" + keyAzureRCVArchivalLocation
+	res.TypeName = r.prefix + "_" + shared.KeyAzureRCVArchivalLocation
 }
 
 func (r *azureRCVArchivalLocationResource) Schema(ctx context.Context, _ resource.SchemaRequest, res *resource.SchemaResponse) {
 	tflog.Trace(ctx, "azureRCVArchivalLocationResource.Schema")
 
 	res.Schema = schema.Schema{
-		Description: description(resourceAzureRCVArchivalLocationDescription),
+		Description: shared.Description(resourceAzureRCVArchivalLocationDescription),
 		Attributes: map[string]schema.Attribute{
-			keyID: schema.StringAttribute{
+			shared.KeyID: schema.StringAttribute{
 				Computed:    true,
 				Description: "Archival location ID (UUID).",
 				PlanModifiers: []planmodifier.String{
 					stringplanmodifier.UseStateForUnknown(),
 				},
 			},
-			keyName: schema.StringAttribute{
+			shared.KeyName: schema.StringAttribute{
 				Required:    true,
 				Description: "Archival location name.",
 				Validators: []validator.String{
-					isNotWhiteSpace(),
+					shared.IsNotWhiteSpace(),
 				},
 			},
-			keyRegion: schema.StringAttribute{
+			shared.KeyRegion: schema.StringAttribute{
 				Required: true,
 				Description: "Azure region hosting the vault, e.g. `eastus2`. Changing this forces a new " +
 					"resource to be created.",
@@ -175,75 +176,75 @@ func (r *azureRCVArchivalLocationResource) Schema(ctx context.Context, _ resourc
 					stringvalidator.OneOf(gqlazure.RCSRegionEnumRegionNames()...),
 				},
 			},
-			keyTier: schema.StringAttribute{
+			shared.KeyTier: schema.StringAttribute{
 				Optional:    true,
 				Computed:    true,
-				Description: fmt.Sprintf("Storage tier. %s.", possibleValues(gqlarchival.RCVTierValues(core.CloudVendorAzure))),
+				Description: fmt.Sprintf("Storage tier. %s.", shared.PossibleValues(gqlarchival.RCVTierValues(core.CloudVendorAzure))),
 				PlanModifiers: []planmodifier.String{
 					stringplanmodifier.UseStateForUnknown(),
 				},
 				Validators: []validator.String{
-					stringvalidator.OneOf(enumValues(gqlarchival.RCVTierValues(core.CloudVendorAzure))...),
+					stringvalidator.OneOf(shared.EnumValues(gqlarchival.RCVTierValues(core.CloudVendorAzure))...),
 				},
 			},
-			keyRedundancy: schema.StringAttribute{
+			shared.KeyRedundancy: schema.StringAttribute{
 				Optional:    true,
 				Computed:    true,
-				Description: fmt.Sprintf("Storage redundancy. %s.", possibleValues(gqlarchival.RCVRedundancyValues())),
+				Description: fmt.Sprintf("Storage redundancy. %s.", shared.PossibleValues(gqlarchival.RCVRedundancyValues())),
 				PlanModifiers: []planmodifier.String{
 					stringplanmodifier.UseStateForUnknown(),
 				},
 				Validators: []validator.String{
-					stringvalidator.OneOf(enumValues(gqlarchival.RCVRedundancyValues())...),
+					stringvalidator.OneOf(shared.EnumValues(gqlarchival.RCVRedundancyValues())...),
 				},
 			},
-			keySourceWorkloadCloud: schema.StringAttribute{
+			shared.KeySourceWorkloadCloud: schema.StringAttribute{
 				Optional: true,
 				Computed: true,
 				Description: fmt.Sprintf("Cloud the archived workloads originate from, letting an Azure "+
 					"hosted vault archive AWS or GCP workloads. %s. When left out, RSC derives it from "+
 					"the destination cloud. Changing this forces a new resource to be created.",
-					possibleValues(gqlarchival.SourceWorkloadCloudValues())),
+					shared.PossibleValues(gqlarchival.SourceWorkloadCloudValues())),
 				PlanModifiers: []planmodifier.String{
 					stringplanmodifier.RequiresReplace(),
 					stringplanmodifier.UseStateForUnknown(),
 				},
 				Validators: []validator.String{
-					stringvalidator.OneOf(enumValues(gqlarchival.SourceWorkloadCloudValues())...),
+					stringvalidator.OneOf(shared.EnumValues(gqlarchival.SourceWorkloadCloudValues())...),
 				},
 			},
-			keyUpdateChildVaults: schema.BoolAttribute{
+			shared.KeyUpdateChildVaults: schema.BoolAttribute{
 				Optional: true,
 				Description: "Propagate updates to the child vaults of the archival location. Only used " +
 					"when updating an existing archival location.",
 			},
-			keyLockDurationDays: schema.Int64Attribute{
+			shared.KeyLockDurationDays: schema.Int64Attribute{
 				Computed:    true,
 				Description: "Number of days the archived data is locked, from the immutability settings.",
 				PlanModifiers: []planmodifier.Int64{
 					int64planmodifier.UseStateForUnknown(),
 				},
 			},
-			keyConnectionStatus: schema.StringAttribute{
+			shared.KeyConnectionStatus: schema.StringAttribute{
 				Computed:    true,
 				Description: "Connection status of the archival location.",
 			},
-			keyLocationTemplate: schema.StringAttribute{
+			shared.KeyLocationTemplate: schema.StringAttribute{
 				Computed:    true,
 				Description: "Location template, `SPECIFIC_REGION` or `SOURCE_REGION`.",
 				PlanModifiers: []planmodifier.String{
 					stringplanmodifier.UseStateForUnknown(),
 				},
 			},
-			keyEncryptionType: schema.StringAttribute{
+			shared.KeyEncryptionType: schema.StringAttribute{
 				Computed: true,
 				Description: fmt.Sprintf("Encryption mode RSC applied to the archival location. %s.",
-					possibleValues(gqlarchival.RCVTargetEncryptionTypeValues(core.CloudVendorAzure))),
+					shared.PossibleValues(gqlarchival.RCVTargetEncryptionTypeValues(core.CloudVendorAzure))),
 				PlanModifiers: []planmodifier.String{
 					stringplanmodifier.UseStateForUnknown(),
 				},
 			},
-			keyTimeouts: timeouts.Attributes(ctx, timeouts.Opts{
+			shared.KeyTimeouts: timeouts.Attributes(ctx, timeouts.Opts{
 				Update: true,
 				UpdateDescription: fmt.Sprintf("How long to wait for a rekey of the archival location to "+
 					"complete. Default is `%s`.", defaultAzureRCVRekeyTimeout),
@@ -255,45 +256,45 @@ func (r *azureRCVArchivalLocationResource) Schema(ctx context.Context, _ resourc
 			// SingleNestedBlock cannot be left out when its attributes are
 			// required: the framework still demands a value for each of them
 			// and rejects the configuration.
-			keyKeyVaultKey: schema.ListNestedBlock{
+			shared.KeyKeyVaultKey: schema.ListNestedBlock{
 				Description: "Azure Key Vault key used for client-side encryption of the archived data. " +
 					"Conflicts with `rsa_key`. When neither is given, RCV creates and manages the " +
 					"encryption key. May be specified at most once. Changing the key name, the key version " +
 					"or the key manager rekeys the archival location in place. Adding or removing the block " +
 					"forces a new resource to be created.",
 				PlanModifiers: []planmodifier.List{
-					requiresReplaceOnAddOrRemove(),
+					shared.RequiresReplaceOnAddOrRemove(),
 				},
 				Validators: []validator.List{
 					listvalidator.SizeAtMost(1),
 				},
 				NestedObject: schema.NestedBlockObject{
 					Attributes: map[string]schema.Attribute{
-						keyKeyManagerID: schema.StringAttribute{
+						shared.KeyKeyManagerID: schema.StringAttribute{
 							Required:    true,
 							Description: "RSC key manager ID (UUID).",
 							Validators: []validator.String{
-								isUUID(),
+								shared.IsUUID(),
 							},
 						},
-						keyKeyName: schema.StringAttribute{
+						shared.KeyKeyName: schema.StringAttribute{
 							Required:    true,
 							Description: "Key Vault key name.",
 							Validators: []validator.String{
-								isNotWhiteSpace(),
+								shared.IsNotWhiteSpace(),
 							},
 						},
-						keyKeyVersion: schema.StringAttribute{
+						shared.KeyKeyVersion: schema.StringAttribute{
 							Required:    true,
 							Description: "Key Vault key version.",
 							Validators: []validator.String{
-								isNotWhiteSpace(),
+								shared.IsNotWhiteSpace(),
 							},
 						},
 					},
 				},
 			},
-			keyRSAKey: schema.ListNestedBlock{
+			shared.KeyRSAKey: schema.ListNestedBlock{
 				Description: "RSA key used for client-side encryption of the archived data. Conflicts " +
 					"with `key_vault_key`. When neither is given, RCV creates and manages the encryption " +
 					"key. May be specified at most once. Changing this forces a new resource to be created, " +
@@ -301,14 +302,14 @@ func (r *azureRCVArchivalLocationResource) Schema(ctx context.Context, _ resourc
 					"RSA key. RSC never returns the key, so the provider can't check that it is the one in " +
 					"use.",
 				PlanModifiers: []planmodifier.List{
-					requiresReplaceUnlessImported(gqlarchival.TargetEncryptionRSAKeyBased),
+					shared.RequiresReplaceUnlessImported(gqlarchival.TargetEncryptionRSAKeyBased),
 				},
 				Validators: []validator.List{
 					listvalidator.SizeAtMost(1),
 				},
 				NestedObject: schema.NestedBlockObject{
 					Attributes: map[string]schema.Attribute{
-						keyKey: schema.StringAttribute{
+						shared.KeyKey: schema.StringAttribute{
 							Required:  true,
 							Sensitive: true,
 							WriteOnly: true,
@@ -318,16 +319,16 @@ func (r *azureRCVArchivalLocationResource) Schema(ctx context.Context, _ resourc
 								"accepts the key when the archival location is created, change `version` to " +
 								"replace the archival location with one using a new key.",
 							Validators: []validator.String{
-								isNotWhiteSpace(),
+								shared.IsNotWhiteSpace(),
 							},
 						},
-						keyVersion: schema.StringAttribute{
+						shared.KeyVersion: schema.StringAttribute{
 							Required: true,
 							Description: "Arbitrary value identifying the version of `key`. Write-only " +
 								"arguments produce no difference in the plan on their own, so changing " +
 								"this is what makes a new key take effect.",
 							Validators: []validator.String{
-								isNotWhiteSpace(),
+								shared.IsNotWhiteSpace(),
 							},
 						},
 					},
@@ -336,7 +337,7 @@ func (r *azureRCVArchivalLocationResource) Schema(ctx context.Context, _ resourc
 		},
 	}
 
-	if r.prefix == keyPolaris {
+	if r.prefix == shared.KeyPolaris {
 		res.Schema.DeprecationMessage = "use `rubrik_azure_rcv_archival_location` instead."
 	}
 }
@@ -346,7 +347,7 @@ func (r *azureRCVArchivalLocationResource) IdentitySchema(ctx context.Context, _
 
 	res.IdentitySchema = identityschema.Schema{
 		Attributes: map[string]identityschema.Attribute{
-			keyID: identityschema.StringAttribute{
+			shared.KeyID: identityschema.StringAttribute{
 				RequiredForImport: true,
 				Description:       "Archival location ID (UUID).",
 			},
@@ -361,8 +362,8 @@ func (r *azureRCVArchivalLocationResource) ConfigValidators(ctx context.Context)
 		// A Key Vault key and an RSA key are different client-side encryption
 		// modes.
 		resourcevalidator.Conflicting(
-			path.MatchRoot(keyKeyVaultKey),
-			path.MatchRoot(keyRSAKey),
+			path.MatchRoot(shared.KeyKeyVaultKey),
+			path.MatchRoot(shared.KeyRSAKey),
 		),
 	}
 }
@@ -373,7 +374,7 @@ func (r *azureRCVArchivalLocationResource) Configure(ctx context.Context, req re
 	if req.ProviderData == nil {
 		return
 	}
-	r.client = req.ProviderData.(*client)
+	r.client = req.ProviderData.(*shared.Client)
 }
 
 func (r *azureRCVArchivalLocationResource) Create(ctx context.Context, req resource.CreateRequest, res *resource.CreateResponse) {
@@ -393,7 +394,7 @@ func (r *azureRCVArchivalLocationResource) Create(ctx context.Context, req resou
 		return
 	}
 
-	polarisClient, err := r.client.polaris()
+	polarisClient, err := r.client.Polaris()
 	if err != nil {
 		res.Diagnostics.AddError("RSC client error", err.Error())
 		return
@@ -462,7 +463,7 @@ func (r *azureRCVArchivalLocationResource) Read(ctx context.Context, req resourc
 		return
 	}
 
-	polarisClient, err := r.client.polaris()
+	polarisClient, err := r.client.Polaris()
 	if err != nil {
 		res.Diagnostics.AddError("RSC client error", err.Error())
 		return
@@ -522,7 +523,7 @@ func (r *azureRCVArchivalLocationResource) Update(ctx context.Context, req resou
 		return
 	}
 
-	polarisClient, err := r.client.polaris()
+	polarisClient, err := r.client.Polaris()
 	if err != nil {
 		res.Diagnostics.AddError("RSC client error", err.Error())
 		return
@@ -606,7 +607,7 @@ func (r *azureRCVArchivalLocationResource) Delete(ctx context.Context, req resou
 		return
 	}
 
-	polarisClient, err := r.client.polaris()
+	polarisClient, err := r.client.Polaris()
 	if err != nil {
 		res.Diagnostics.AddError("RSC client error", err.Error())
 		return
@@ -627,7 +628,7 @@ func (r *azureRCVArchivalLocationResource) Delete(ctx context.Context, req resou
 func (r *azureRCVArchivalLocationResource) ImportState(ctx context.Context, req resource.ImportStateRequest, res *resource.ImportStateResponse) {
 	tflog.Trace(ctx, "azureRCVArchivalLocationResource.ImportState")
 
-	resource.ImportStatePassthroughWithIdentity(ctx, path.Root(keyID), path.Root(keyID), req, res)
+	resource.ImportStatePassthroughWithIdentity(ctx, path.Root(shared.KeyID), path.Root(shared.KeyID), req, res)
 }
 
 // toAzureRCVRSAKey returns the key from the rsa_key block, or the empty string

@@ -27,6 +27,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	gqlcluster "github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/graphql/cluster"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/shared"
 )
 
 // clusterSettingsModel mirrors gqlcluster.UpgradeDetails for use as a TF data
@@ -45,19 +46,19 @@ type clusterSettingsModel struct {
 // nested object schema.
 func uiStatusAttributesAttrTypes() map[string]attr.Type {
 	return map[string]attr.Type{
-		keySourceVersion: types.StringType,
-		keyTargetVersion: types.StringType,
-		keyProgress:      types.Float64Type,
-		keyErrorMsg:      types.StringType,
-		keyUpgradeMode:   types.StringType,
+		shared.KeySourceVersion: types.StringType,
+		shared.KeyTargetVersion: types.StringType,
+		shared.KeyProgress:      types.Float64Type,
+		shared.KeyErrorMsg:      types.StringType,
+		shared.KeyUpgradeMode:   types.StringType,
 	}
 }
 
 // upgradeStatusV2AttrTypes describes the upgrade_status_v2 nested object schema.
 func upgradeStatusV2AttrTypes() map[string]attr.Type {
 	return map[string]attr.Type{
-		keyRSCClusterUpgradeStatus: types.StringType,
-		keyUIStatusAttributes:      types.ObjectType{AttrTypes: uiStatusAttributesAttrTypes()},
+		shared.KeyRSCClusterUpgradeStatus: types.StringType,
+		shared.KeyUIStatusAttributes:      types.ObjectType{AttrTypes: uiStatusAttributesAttrTypes()},
 	}
 }
 
@@ -65,8 +66,8 @@ func upgradeStatusV2AttrTypes() map[string]attr.Type {
 // object schema.
 func lastUpgradeDurationAttrTypes() map[string]attr.Type {
 	return map[string]attr.Type{
-		keyFastUpgradeDuration:    types.Int64Type,
-		keyRollingUpgradeDuration: types.Int64Type,
+		shared.KeyFastUpgradeDuration:    types.Int64Type,
+		shared.KeyRollingUpgradeDuration: types.Int64Type,
 	}
 }
 
@@ -96,16 +97,16 @@ func fromUpgradeDetails(ctx context.Context, details gqlcluster.UpgradeDetails) 
 
 	if v2 := info.UpgradeStatusV2; v2 != nil {
 		attrs, attrDiags := types.ObjectValue(uiStatusAttributesAttrTypes(), map[string]attr.Value{
-			keySourceVersion: types.StringValue(v2.UIStatusAttributes.SourceVersion),
-			keyTargetVersion: types.StringValue(v2.UIStatusAttributes.TargetVersion),
-			keyProgress:      types.Float64Value(v2.UIStatusAttributes.Progress),
-			keyErrorMsg:      types.StringValue(v2.UIStatusAttributes.ErrorMsg),
-			keyUpgradeMode:   types.StringValue(v2.UIStatusAttributes.UpgradeMode),
+			shared.KeySourceVersion: types.StringValue(v2.UIStatusAttributes.SourceVersion),
+			shared.KeyTargetVersion: types.StringValue(v2.UIStatusAttributes.TargetVersion),
+			shared.KeyProgress:      types.Float64Value(v2.UIStatusAttributes.Progress),
+			shared.KeyErrorMsg:      types.StringValue(v2.UIStatusAttributes.ErrorMsg),
+			shared.KeyUpgradeMode:   types.StringValue(v2.UIStatusAttributes.UpgradeMode),
 		})
 		diags.Append(attrDiags...)
 		obj, objDiags := types.ObjectValue(upgradeStatusV2AttrTypes(), map[string]attr.Value{
-			keyRSCClusterUpgradeStatus: types.StringValue(string(v2.RSCClusterUpgradeStatus)),
-			keyUIStatusAttributes:      attrs,
+			shared.KeyRSCClusterUpgradeStatus: types.StringValue(string(v2.RSCClusterUpgradeStatus)),
+			shared.KeyUIStatusAttributes:      attrs,
 		})
 		diags.Append(objDiags...)
 		model.UpgradeStatusV2 = obj
@@ -113,8 +114,8 @@ func fromUpgradeDetails(ctx context.Context, details gqlcluster.UpgradeDetails) 
 
 	if dur := info.LastUpgradeDuration; dur != nil {
 		obj, objDiags := types.ObjectValue(lastUpgradeDurationAttrTypes(), map[string]attr.Value{
-			keyFastUpgradeDuration:    types.Int64Value(dur.FastUpgradeDuration),
-			keyRollingUpgradeDuration: types.Int64Value(dur.RollingUpgradeDuration),
+			shared.KeyFastUpgradeDuration:    types.Int64Value(dur.FastUpgradeDuration),
+			shared.KeyRollingUpgradeDuration: types.Int64Value(dur.RollingUpgradeDuration),
 		})
 		diags.Append(objDiags...)
 		model.LastUpgradeDuration = obj

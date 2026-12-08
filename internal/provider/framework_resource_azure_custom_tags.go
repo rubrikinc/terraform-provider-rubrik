@@ -36,6 +36,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-log/tflog"
 	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/graphql/core"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/shared"
 )
 
 var resourceAzureCustomTagsDescription = `
@@ -67,8 +68,6 @@ can be empty when specified.
    result in a perpetual diff.
 `
 
-const azureCustomTagsID = "3140d22d8cb307e2e7ffbae4a07225e09537ce90c32033582f01d979c0ad8f26"
-
 var (
 	_ resource.Resource                     = &azureCustomTagsResource{}
 	_ resource.ResourceWithConfigValidators = &azureCustomTagsResource{}
@@ -78,31 +77,31 @@ var (
 )
 
 type azureCustomTagsResource struct {
-	client *client
+	client *shared.Client
 	prefix string
 }
 
 func newAzureCustomTagsResource() resource.Resource {
-	return &azureCustomTagsResource{prefix: keyRubrik}
+	return &azureCustomTagsResource{prefix: shared.KeyRubrik}
 }
 
 func newPolarisAzureCustomTagsResource() resource.Resource {
-	return &azureCustomTagsResource{prefix: keyPolaris}
+	return &azureCustomTagsResource{prefix: shared.KeyPolaris}
 }
 
 func (r *azureCustomTagsResource) Metadata(ctx context.Context, _ resource.MetadataRequest, res *resource.MetadataResponse) {
 	tflog.Trace(ctx, "azureCustomTagsResource.Metadata")
 
-	res.TypeName = r.prefix + "_" + keyAzureCustomTags
+	res.TypeName = r.prefix + "_" + shared.KeyAzureCustomTags
 }
 
 func (r *azureCustomTagsResource) Schema(ctx context.Context, _ resource.SchemaRequest, res *resource.SchemaResponse) {
 	tflog.Trace(ctx, "azureCustomTagsResource.Schema")
 
 	res.Schema = schema.Schema{
-		Description: description(resourceAzureCustomTagsDescription),
+		Description: shared.Description(resourceAzureCustomTagsDescription),
 		Attributes: map[string]schema.Attribute{
-			keyID: schema.StringAttribute{
+			shared.KeyID: schema.StringAttribute{
 				Computed: true,
 				Description: "RSC cloud account ID (UUID) when `cloud_account_id` is specified, otherwise the " +
 					"SHA-256 hash of the string \"Azure\".",
@@ -110,19 +109,19 @@ func (r *azureCustomTagsResource) Schema(ctx context.Context, _ resource.SchemaR
 					stringplanmodifier.UseStateForUnknown(),
 				},
 			},
-			keyCloudAccountID: schema.StringAttribute{
+			shared.KeyCloudAccountID: schema.StringAttribute{
 				Optional: true,
 				Description: "RSC cloud account ID (UUID) to scope the custom tags to. When omitted, the " +
 					"custom tags are scoped to all cloud accounts of the cloud vendor. Changing this forces " +
 					"a new resource to be created.",
 				Validators: []validator.String{
-					isUUID(),
+					shared.IsUUID(),
 				},
 				PlanModifiers: []planmodifier.String{
 					stringplanmodifier.RequiresReplace(),
 				},
 			},
-			keyCustomTags: schema.MapAttribute{
+			shared.KeyCustomTags: schema.MapAttribute{
 				ElementType: types.StringType,
 				Optional:    true,
 				Description: "Custom tags to add to cloud resources. Must contain at least one tag when specified.",
@@ -130,13 +129,13 @@ func (r *azureCustomTagsResource) Schema(ctx context.Context, _ resource.SchemaR
 					mapvalidator.SizeAtLeast(1),
 				},
 			},
-			keyOverrideResourceTags: schema.BoolAttribute{
+			shared.KeyOverrideResourceTags: schema.BoolAttribute{
 				Optional:    true,
 				Computed:    true,
 				Default:     booldefault.StaticBool(true),
 				Description: "Should custom tags overwrite existing tags with the same keys. Default value is `true`.",
 			},
-			keyExcludedTags: schema.SetAttribute{
+			shared.KeyExcludedTags: schema.SetAttribute{
 				ElementType: types.StringType,
 				Optional:    true,
 				Description: "Tag key patterns to exclude from snapshots. Supports exact matches and prefix wildcards (e.g. `temp-*`). Must contain at least one pattern when specified.",
@@ -147,7 +146,7 @@ func (r *azureCustomTagsResource) Schema(ctx context.Context, _ resource.SchemaR
 		},
 	}
 
-	if r.prefix == keyPolaris {
+	if r.prefix == shared.KeyPolaris {
 		res.Schema.DeprecationMessage = "use `rubrik_azure_custom_tags` instead."
 	}
 }
@@ -157,8 +156,8 @@ func (r *azureCustomTagsResource) ConfigValidators(ctx context.Context) []resour
 
 	return []resource.ConfigValidator{
 		resourcevalidator.AtLeastOneOf(
-			path.MatchRoot(keyCustomTags),
-			path.MatchRoot(keyExcludedTags),
+			path.MatchRoot(shared.KeyCustomTags),
+			path.MatchRoot(shared.KeyExcludedTags),
 		),
 	}
 }
@@ -169,73 +168,73 @@ func (r *azureCustomTagsResource) Configure(ctx context.Context, req resource.Co
 	if req.ProviderData == nil {
 		return
 	}
-	r.client = req.ProviderData.(*client)
+	r.client = req.ProviderData.(*shared.Client)
 }
 
 func (r *azureCustomTagsResource) Create(ctx context.Context, req resource.CreateRequest, res *resource.CreateResponse) {
 	tflog.Trace(ctx, "azureCustomTagsResource.Create")
 
-	polarisClient, err := r.client.polaris()
+	polarisClient, err := r.client.Polaris()
 	if err != nil {
 		res.Diagnostics.AddError("RSC client error", err.Error())
 		return
 	}
 
-	createCustomTagsResource(ctx, polarisClient, core.CloudVendorAzure, req, res)
+	shared.CreateCustomTagsResource(ctx, polarisClient, core.CloudVendorAzure, req, res)
 }
 
 func (r *azureCustomTagsResource) Read(ctx context.Context, req resource.ReadRequest, res *resource.ReadResponse) {
 	tflog.Trace(ctx, "azureCustomTagsResource.Read")
 
-	polarisClient, err := r.client.polaris()
+	polarisClient, err := r.client.Polaris()
 	if err != nil {
 		res.Diagnostics.AddError("RSC client error", err.Error())
 		return
 	}
 
-	readCustomTagsResource(ctx, polarisClient, core.CloudVendorAzure, req, res)
+	shared.ReadCustomTagsResource(ctx, polarisClient, core.CloudVendorAzure, req, res)
 }
 
 func (r *azureCustomTagsResource) Update(ctx context.Context, req resource.UpdateRequest, res *resource.UpdateResponse) {
 	tflog.Trace(ctx, "azureCustomTagsResource.Update")
 
-	polarisClient, err := r.client.polaris()
+	polarisClient, err := r.client.Polaris()
 	if err != nil {
 		res.Diagnostics.AddError("RSC client error", err.Error())
 		return
 	}
 
-	updateCustomTagsResource(ctx, polarisClient, core.CloudVendorAzure, req, res)
+	shared.UpdateCustomTagsResource(ctx, polarisClient, core.CloudVendorAzure, req, res)
 }
 
 func (r *azureCustomTagsResource) Delete(ctx context.Context, req resource.DeleteRequest, res *resource.DeleteResponse) {
 	tflog.Trace(ctx, "azureCustomTagsResource.Delete")
 
-	polarisClient, err := r.client.polaris()
+	polarisClient, err := r.client.Polaris()
 	if err != nil {
 		res.Diagnostics.AddError("RSC client error", err.Error())
 		return
 	}
 
-	deleteCustomTagsResource(ctx, polarisClient, core.CloudVendorAzure, req, res)
+	shared.DeleteCustomTagsResource(ctx, polarisClient, core.CloudVendorAzure, req, res)
 }
 
 func (r *azureCustomTagsResource) ImportState(ctx context.Context, req resource.ImportStateRequest, res *resource.ImportStateResponse) {
 	tflog.Trace(ctx, "azureCustomTagsResource.ImportState")
 
-	polarisClient, err := r.client.polaris()
+	polarisClient, err := r.client.Polaris()
 	if err != nil {
 		res.Diagnostics.AddError("RSC client error", err.Error())
 		return
 	}
 
-	importCustomTagsResource(ctx, polarisClient, core.CloudVendorAzure, req, res)
+	shared.ImportCustomTagsResource(ctx, polarisClient, core.CloudVendorAzure, req, res)
 }
 
 func (r *azureCustomTagsResource) MoveState(ctx context.Context) []resource.StateMover {
 	tflog.Trace(ctx, "azureCustomTagsResource.MoveState")
 
 	return []resource.StateMover{
-		moveCustomTagsResourceV0(core.CloudVendorAzure),
+		shared.MoveCustomTagsResourceV0(core.CloudVendorAzure),
 	}
 }

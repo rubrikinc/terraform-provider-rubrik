@@ -28,6 +28,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-log/tflog"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/shared"
 )
 
 func (r *ssoGroupResource) MoveState(ctx context.Context) []resource.StateMover {
@@ -44,19 +45,19 @@ func (r *ssoGroupResource) moveStateV0() resource.StateMover {
 	return resource.StateMover{
 		SourceSchema: &schema.Schema{
 			Attributes: map[string]schema.Attribute{
-				keyID: schema.StringAttribute{
+				shared.KeyID: schema.StringAttribute{
 					Computed: true,
 				},
-				keyAuthDomainID: schema.StringAttribute{
+				shared.KeyAuthDomainID: schema.StringAttribute{
 					Required: true,
 				},
-				keyDomainName: schema.StringAttribute{
+				shared.KeyDomainName: schema.StringAttribute{
 					Computed: true,
 				},
-				keyGroupName: schema.StringAttribute{
+				shared.KeyGroupName: schema.StringAttribute{
 					Required: true,
 				},
-				keyRoleIDs: schema.SetAttribute{
+				shared.KeyRoleIDs: schema.SetAttribute{
 					ElementType: types.StringType,
 					Required:    true,
 				},
@@ -69,7 +70,7 @@ func (r *ssoGroupResource) moveStateV0() resource.StateMover {
 				!strings.HasSuffix(req.SourceProviderAddress, "rubrikinc/rubrik") {
 				return
 			}
-			if req.SourceTypeName != keyPolaris+"_"+keySSOGroup {
+			if req.SourceTypeName != shared.KeyPolaris+"_"+shared.KeySSOGroup {
 				return
 			}
 			if req.SourceSchemaVersion != 0 {

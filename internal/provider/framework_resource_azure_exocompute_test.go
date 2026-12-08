@@ -35,6 +35,8 @@ import (
 	"github.com/hashicorp/terraform-plugin-testing/statecheck"
 	"github.com/hashicorp/terraform-plugin-testing/tfjsonpath"
 	"github.com/hashicorp/terraform-plugin-testing/tfversion"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/acctest"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/shared"
 )
 
 // TestAccAzureExocomputeResource onboards the Azure subscription with the
@@ -132,21 +134,21 @@ func TestAccAzureExocomputeResource(t *testing.T) {
 	`
 
 	vars := config.Variables{
-		"credentials":                      config.StringVariable(testAzureCredentials(t)),
-		"tenant_domain":                    config.StringVariable(testAzureTenantDomain(t)),
-		"subscription_id":                  config.StringVariable(testAzureSubscriptionID(t)),
-		"subscription_name":                config.StringVariable(testAzureSubscriptionName(t)),
-		"resource_group_name":              config.StringVariable(testAzureResourceGroupName(t)),
-		"resource_group_region":            config.StringVariable(testAzureResourceGroupRegion(t)),
-		"exocompute_region":                config.StringVariable(testAzureExocomputeRegion(t)),
-		"exocompute_resource_group_name":   config.StringVariable(testAzureExocomputeResourceGroupName(t)),
-		"exocompute_resource_group_region": config.StringVariable(testAzureExocomputeResourceGroupRegion(t)),
-		"subnet_id":                        config.StringVariable(testAzureExocomputeSubnetID(t)),
+		"credentials":                      config.StringVariable(acctest.AzureCredentials(t)),
+		"tenant_domain":                    config.StringVariable(acctest.AzureTenantDomain(t)),
+		"subscription_id":                  config.StringVariable(acctest.AzureSubscriptionID(t)),
+		"subscription_name":                config.StringVariable(acctest.AzureSubscriptionName(t)),
+		"resource_group_name":              config.StringVariable(acctest.AzureResourceGroupName(t)),
+		"resource_group_region":            config.StringVariable(acctest.AzureResourceGroupRegion(t)),
+		"exocompute_region":                config.StringVariable(acctest.AzureExocomputeRegion(t)),
+		"exocompute_resource_group_name":   config.StringVariable(acctest.AzureExocomputeResourceGroupName(t)),
+		"exocompute_resource_group_region": config.StringVariable(acctest.AzureExocomputeResourceGroupRegion(t)),
+		"subnet_id":                        config.StringVariable(acctest.AzureExocomputeSubnetID(t)),
 	}
-	withOptionalConfig := testVariables(t, vars, config.Variables{
+	withOptionalConfig := acctest.Variables(t, vars, config.Variables{
 		"cluster_access": config.StringVariable("AKS_CLUSTER_ACCESS_TYPE_PRIVATE"),
 	})
-	withPrefix := testVariables(t, withOptionalConfig, config.Variables{
+	withPrefix := acctest.Variables(t, withOptionalConfig, config.Variables{
 		"health_check_vm_name_prefix": config.StringVariable("tf-acc-health-check"),
 	})
 
@@ -156,8 +158,8 @@ func TestAccAzureExocomputeResource(t *testing.T) {
 		},
 		ProtoV6ProviderFactories: protoV6ProviderFactories,
 		CheckDestroy: resource.ComposeAggregateTestCheckFunc(
-			azureExocomputeCheckDestroy(t),
-			azureSubscriptionCheckDestroy(t),
+			acctest.AzureExocomputeCheckDestroy(t),
+			acctest.AzureSubscriptionCheckDestroy(t),
 		),
 		Steps: []resource.TestStep{{
 			// Verify that an RSC managed host configuration can be created.
@@ -165,27 +167,27 @@ func TestAccAzureExocomputeResource(t *testing.T) {
 			ConfigVariables: vars,
 			ConfigStateChecks: []statecheck.StateCheck{
 				statecheck.ExpectKnownValue("rubrik_azure_exocompute.exocompute",
-					tfjsonpath.New(keyID), NonNullUUID()),
+					tfjsonpath.New(shared.KeyID), acctest.NonNullUUID()),
 				statecheck.CompareValuePairs(
-					"rubrik_azure_exocompute.exocompute", tfjsonpath.New(keyCloudAccountID),
-					"rubrik_azure_subscription.subscription", tfjsonpath.New(keyID),
+					"rubrik_azure_exocompute.exocompute", tfjsonpath.New(shared.KeyCloudAccountID),
+					"rubrik_azure_subscription.subscription", tfjsonpath.New(shared.KeyID),
 					compare.ValuesSame()),
 				statecheck.ExpectKnownValue("rubrik_azure_exocompute.exocompute",
-					tfjsonpath.New(keyRegion), knownvalue.StringExact(testAzureExocomputeRegion(t))),
+					tfjsonpath.New(shared.KeyRegion), knownvalue.StringExact(acctest.AzureExocomputeRegion(t))),
 				statecheck.ExpectKnownValue("rubrik_azure_exocompute.exocompute",
-					tfjsonpath.New(keySubnet), knownvalue.StringExact(testAzureExocomputeSubnetID(t))),
+					tfjsonpath.New(shared.KeySubnet), knownvalue.StringExact(acctest.AzureExocomputeSubnetID(t))),
 				statecheck.ExpectIdentity("rubrik_azure_exocompute.exocompute",
 					map[string]knownvalue.Check{
-						keyID: NonNullUUID(),
+						shared.KeyID: acctest.NonNullUUID(),
 					}),
 				statecheck.ExpectIdentityValueMatchesState("rubrik_azure_exocompute.exocompute",
-					tfjsonpath.New(keyID)),
+					tfjsonpath.New(shared.KeyID)),
 			},
 		}, {
 			// Verify that trigger_health_check is updated in place. No health
 			// check runs when the field is set to false.
 			Config: conf,
-			ConfigVariables: testVariables(t, vars, config.Variables{
+			ConfigVariables: acctest.Variables(t, vars, config.Variables{
 				"trigger_health_check": config.BoolVariable(false),
 			}),
 			ConfigPlanChecks: resource.ConfigPlanChecks{
@@ -196,9 +198,9 @@ func TestAccAzureExocomputeResource(t *testing.T) {
 			},
 			ConfigStateChecks: []statecheck.StateCheck{
 				statecheck.ExpectKnownValue("rubrik_azure_exocompute.exocompute",
-					tfjsonpath.New(keyTriggerHealthCheck), knownvalue.Bool(false)),
+					tfjsonpath.New(shared.KeyTriggerHealthCheck), knownvalue.Bool(false)),
 				statecheck.ExpectIdentityValueMatchesState("rubrik_azure_exocompute.exocompute",
-					tfjsonpath.New(keyID)),
+					tfjsonpath.New(shared.KeyID)),
 			},
 		}, {
 			// Verify that adding the optional_config block replaces the
@@ -214,10 +216,10 @@ func TestAccAzureExocomputeResource(t *testing.T) {
 			},
 			ConfigStateChecks: []statecheck.StateCheck{
 				statecheck.ExpectKnownValue("rubrik_azure_exocompute.exocompute",
-					tfjsonpath.New(keyOptionalConfig).AtSliceIndex(0).AtMapKey(keyClusterAccess),
+					tfjsonpath.New(shared.KeyOptionalConfig).AtSliceIndex(0).AtMapKey(shared.KeyClusterAccess),
 					knownvalue.StringExact("AKS_CLUSTER_ACCESS_TYPE_PRIVATE")),
 				statecheck.ExpectIdentityValueMatchesState("rubrik_azure_exocompute.exocompute",
-					tfjsonpath.New(keyID)),
+					tfjsonpath.New(shared.KeyID)),
 			},
 		}, {
 			// Verify that setting health_check_vm_name_prefix to a value other
@@ -232,10 +234,10 @@ func TestAccAzureExocomputeResource(t *testing.T) {
 			},
 			ConfigStateChecks: []statecheck.StateCheck{
 				statecheck.ExpectKnownValue("rubrik_azure_exocompute.exocompute",
-					tfjsonpath.New(keyOptionalConfig).AtSliceIndex(0).AtMapKey(keyHealthCheckVMNamePrefix),
+					tfjsonpath.New(shared.KeyOptionalConfig).AtSliceIndex(0).AtMapKey(shared.KeyHealthCheckVMNamePrefix),
 					knownvalue.StringExact("tf-acc-health-check")),
 				statecheck.ExpectIdentityValueMatchesState("rubrik_azure_exocompute.exocompute",
-					tfjsonpath.New(keyID)),
+					tfjsonpath.New(shared.KeyID)),
 			},
 		}, {
 			// Verify that removing health_check_vm_name_prefix from the
@@ -251,7 +253,7 @@ func TestAccAzureExocomputeResource(t *testing.T) {
 			},
 			ConfigStateChecks: []statecheck.StateCheck{
 				statecheck.ExpectKnownValue("rubrik_azure_exocompute.exocompute",
-					tfjsonpath.New(keyOptionalConfig).AtSliceIndex(0).AtMapKey(keyHealthCheckVMNamePrefix),
+					tfjsonpath.New(shared.KeyOptionalConfig).AtSliceIndex(0).AtMapKey(shared.KeyHealthCheckVMNamePrefix),
 					knownvalue.StringExact("tf-acc-health-check")),
 			},
 		}, {
@@ -367,22 +369,22 @@ func TestAccAzureExocomputeResource_FrameworkMigration(t *testing.T) {
 	`
 
 	vars := config.Variables{
-		"credentials":                      config.StringVariable(testAzureCredentials(t)),
-		"tenant_domain":                    config.StringVariable(testAzureTenantDomain(t)),
-		"subscription_id":                  config.StringVariable(testAzureSubscriptionID(t)),
-		"subscription_name":                config.StringVariable(testAzureSubscriptionName(t)),
-		"resource_group_name":              config.StringVariable(testAzureResourceGroupName(t)),
-		"resource_group_region":            config.StringVariable(testAzureResourceGroupRegion(t)),
-		"exocompute_region":                config.StringVariable(testAzureExocomputeRegion(t)),
-		"exocompute_resource_group_name":   config.StringVariable(testAzureExocomputeResourceGroupName(t)),
-		"exocompute_resource_group_region": config.StringVariable(testAzureExocomputeResourceGroupRegion(t)),
-		"subnet_id":                        config.StringVariable(testAzureExocomputeSubnetID(t)),
+		"credentials":                      config.StringVariable(acctest.AzureCredentials(t)),
+		"tenant_domain":                    config.StringVariable(acctest.AzureTenantDomain(t)),
+		"subscription_id":                  config.StringVariable(acctest.AzureSubscriptionID(t)),
+		"subscription_name":                config.StringVariable(acctest.AzureSubscriptionName(t)),
+		"resource_group_name":              config.StringVariable(acctest.AzureResourceGroupName(t)),
+		"resource_group_region":            config.StringVariable(acctest.AzureResourceGroupRegion(t)),
+		"exocompute_region":                config.StringVariable(acctest.AzureExocomputeRegion(t)),
+		"exocompute_resource_group_name":   config.StringVariable(acctest.AzureExocomputeResourceGroupName(t)),
+		"exocompute_resource_group_region": config.StringVariable(acctest.AzureExocomputeResourceGroupRegion(t)),
+		"subnet_id":                        config.StringVariable(acctest.AzureExocomputeSubnetID(t)),
 	}
 
 	resource.Test(t, resource.TestCase{
 		CheckDestroy: resource.ComposeAggregateTestCheckFunc(
-			azureExocomputeCheckDestroy(t),
-			azureSubscriptionCheckDestroy(t),
+			acctest.AzureExocomputeCheckDestroy(t),
+			acctest.AzureSubscriptionCheckDestroy(t),
 		),
 		Steps: []resource.TestStep{{
 			// Create the configuration using the published SDKv2 provider.
@@ -396,9 +398,9 @@ func TestAccAzureExocomputeResource_FrameworkMigration(t *testing.T) {
 			ConfigVariables: vars,
 			ConfigStateChecks: []statecheck.StateCheck{
 				statecheck.ExpectKnownValue("rubrik_azure_exocompute.exocompute",
-					tfjsonpath.New(keyID), NonNullUUID()),
+					tfjsonpath.New(shared.KeyID), acctest.NonNullUUID()),
 				statecheck.ExpectKnownValue("rubrik_azure_exocompute.exocompute",
-					tfjsonpath.New(keyOptionalConfig).AtSliceIndex(0).AtMapKey(keyClusterAccess),
+					tfjsonpath.New(shared.KeyOptionalConfig).AtSliceIndex(0).AtMapKey(shared.KeyClusterAccess),
 					knownvalue.StringExact("AKS_CLUSTER_ACCESS_TYPE_PRIVATE")),
 			},
 		}, {
@@ -418,16 +420,16 @@ func TestAccAzureExocomputeResource_FrameworkMigration(t *testing.T) {
 // The service principal and the subscription stay in the polaris provider.
 func TestAccAzureExocomputeResource_MoveState(t *testing.T) {
 	vars := config.Variables{
-		"credentials":                      config.StringVariable(testAzureCredentials(t)),
-		"tenant_domain":                    config.StringVariable(testAzureTenantDomain(t)),
-		"subscription_id":                  config.StringVariable(testAzureSubscriptionID(t)),
-		"subscription_name":                config.StringVariable(testAzureSubscriptionName(t)),
-		"resource_group_name":              config.StringVariable(testAzureResourceGroupName(t)),
-		"resource_group_region":            config.StringVariable(testAzureResourceGroupRegion(t)),
-		"exocompute_region":                config.StringVariable(testAzureExocomputeRegion(t)),
-		"exocompute_resource_group_name":   config.StringVariable(testAzureExocomputeResourceGroupName(t)),
-		"exocompute_resource_group_region": config.StringVariable(testAzureExocomputeResourceGroupRegion(t)),
-		"subnet_id":                        config.StringVariable(testAzureExocomputeSubnetID(t)),
+		"credentials":                      config.StringVariable(acctest.AzureCredentials(t)),
+		"tenant_domain":                    config.StringVariable(acctest.AzureTenantDomain(t)),
+		"subscription_id":                  config.StringVariable(acctest.AzureSubscriptionID(t)),
+		"subscription_name":                config.StringVariable(acctest.AzureSubscriptionName(t)),
+		"resource_group_name":              config.StringVariable(acctest.AzureResourceGroupName(t)),
+		"resource_group_region":            config.StringVariable(acctest.AzureResourceGroupRegion(t)),
+		"exocompute_region":                config.StringVariable(acctest.AzureExocomputeRegion(t)),
+		"exocompute_resource_group_name":   config.StringVariable(acctest.AzureExocomputeResourceGroupName(t)),
+		"exocompute_resource_group_region": config.StringVariable(acctest.AzureExocomputeResourceGroupRegion(t)),
+		"subnet_id":                        config.StringVariable(acctest.AzureExocomputeSubnetID(t)),
 	}
 
 	resource.Test(t, resource.TestCase{
@@ -435,8 +437,8 @@ func TestAccAzureExocomputeResource_MoveState(t *testing.T) {
 			tfversion.SkipBelow(tfversion.Version1_8_0),
 		},
 		CheckDestroy: resource.ComposeAggregateTestCheckFunc(
-			azureExocomputeCheckDestroy(t),
-			azureSubscriptionCheckDestroy(t),
+			acctest.AzureExocomputeCheckDestroy(t),
+			acctest.AzureSubscriptionCheckDestroy(t),
 		),
 		Steps: []resource.TestStep{{
 			// Create the configuration using the polaris provider.
@@ -518,12 +520,12 @@ func TestAccAzureExocomputeResource_MoveState(t *testing.T) {
 					subnet           = var.subnet_id
 				}
 			`,
-			ConfigVariables: testVariables(t, vars, config.Variables{
-				"rsc_credentials": config.StringVariable(testCredentials(t)),
+			ConfigVariables: acctest.Variables(t, vars, config.Variables{
+				"rsc_credentials": config.StringVariable(acctest.Credentials(t)),
 			}),
 			ConfigStateChecks: []statecheck.StateCheck{
 				statecheck.ExpectKnownValue("polaris_azure_exocompute.exocompute",
-					tfjsonpath.New(keyID), NonNullUUID()),
+					tfjsonpath.New(shared.KeyID), acctest.NonNullUUID()),
 			},
 		}, {
 			// Move the configuration to the local provider and verify that the
@@ -537,7 +539,7 @@ func TestAccAzureExocomputeResource_MoveState(t *testing.T) {
 			// The polaris name refers to the external provider, so only the
 			// rubrik name is served locally.
 			ProtoV6ProviderFactories: map[string]func() (tfprotov6.ProviderServer, error){
-				"rubrik": newMuxedProviderServer,
+				"rubrik": protoV6ProviderFactories["rubrik"],
 			},
 			Config: `
 				variable "rsc_credentials" {
@@ -616,8 +618,8 @@ func TestAccAzureExocomputeResource_MoveState(t *testing.T) {
 					subnet           = var.subnet_id
 				}
 			`,
-			ConfigVariables: testVariables(t, vars, config.Variables{
-				"rsc_credentials": config.StringVariable(testCredentials(t)),
+			ConfigVariables: acctest.Variables(t, vars, config.Variables{
+				"rsc_credentials": config.StringVariable(acctest.Credentials(t)),
 			}),
 			ConfigPlanChecks: resource.ConfigPlanChecks{
 				PreApply: []plancheck.PlanCheck{
@@ -632,7 +634,7 @@ func TestAccAzureExocomputeResource_MoveState(t *testing.T) {
 // region but neither a subnet nor a pod overlay network CIDR, which Create
 // turns into a customer managed configuration, is warned about.
 func TestAzureExocomputeValidateConfig(t *testing.T) {
-	r := &azureExocomputeResource{prefix: keyRubrik}
+	r := &azureExocomputeResource{prefix: shared.KeyRubrik}
 
 	var schemaRes fwresource.SchemaResponse
 	r.Schema(t.Context(), fwresource.SchemaRequest{}, &schemaRes)
@@ -647,21 +649,21 @@ func TestAzureExocomputeValidateConfig(t *testing.T) {
 		warns  bool
 	}{{
 		name:   "CustomerManaged",
-		config: map[string]string{keyRegion: "eastus2"},
+		config: map[string]string{shared.KeyRegion: "eastus2"},
 		warns:  true,
 	}, {
 		name:   "Subnet",
-		config: map[string]string{keyRegion: "eastus2", keySubnet: "subnet"},
+		config: map[string]string{shared.KeyRegion: "eastus2", shared.KeySubnet: "subnet"},
 	}, {
 		// Create sends an RSC managed configuration when the pod overlay
 		// network CIDR is set, with or without a subnet.
 		name:   "PodOverlayNetworkCIDR",
-		config: map[string]string{keyRegion: "eastus2", keyPodOverlayNetworkCIDR: "10.244.0.0/16"},
+		config: map[string]string{shared.KeyRegion: "eastus2", shared.KeyPodOverlayNetworkCIDR: "10.244.0.0/16"},
 	}, {
 		name: "Application",
 		config: map[string]string{
-			keyCloudAccountID:     "8d8f7d2a-0f6e-4b0c-8e2f-9b9e4c6f1a2b",
-			keyHostCloudAccountID: "3e1b5c9a-7d2f-4a6e-9c8b-1f0e2d3c4b5a",
+			shared.KeyCloudAccountID:     "8d8f7d2a-0f6e-4b0c-8e2f-9b9e4c6f1a2b",
+			shared.KeyHostCloudAccountID: "3e1b5c9a-7d2f-4a6e-9c8b-1f0e2d3c4b5a",
 		},
 	}}
 

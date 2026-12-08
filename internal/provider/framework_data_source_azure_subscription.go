@@ -32,6 +32,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-log/tflog"
 	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/azure"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/shared"
 )
 
 const dataSourceAzureSubscriptionDescription = `
@@ -52,7 +53,7 @@ user-assigned managed identity.
 var _ datasource.DataSource = &azureSubscriptionDataSource{}
 
 type azureSubscriptionDataSource struct {
-	client *client
+	client *shared.Client
 	prefix string
 }
 
@@ -79,74 +80,74 @@ type azureSubscriptionFeatureModel struct {
 }
 
 func newAzureSubscriptionDataSource() datasource.DataSource {
-	return &azureSubscriptionDataSource{prefix: keyRubrik}
+	return &azureSubscriptionDataSource{prefix: shared.KeyRubrik}
 }
 
 func newPolarisAzureSubscriptionDataSource() datasource.DataSource {
-	return &azureSubscriptionDataSource{prefix: keyPolaris}
+	return &azureSubscriptionDataSource{prefix: shared.KeyPolaris}
 }
 
 func (d *azureSubscriptionDataSource) Metadata(ctx context.Context, req datasource.MetadataRequest, res *datasource.MetadataResponse) {
 	tflog.Trace(ctx, "azureSubscriptionDataSource.Metadata")
 
-	res.TypeName = d.prefix + "_" + keyAzureSubscription
+	res.TypeName = d.prefix + "_" + shared.KeyAzureSubscription
 }
 
 func (d *azureSubscriptionDataSource) Schema(ctx context.Context, _ datasource.SchemaRequest, res *datasource.SchemaResponse) {
 	tflog.Trace(ctx, "azureSubscriptionDataSource.Schema")
 
 	res.Schema = schema.Schema{
-		Description: description(dataSourceAzureSubscriptionDescription),
+		Description: shared.Description(dataSourceAzureSubscriptionDescription),
 		Attributes: map[string]schema.Attribute{
-			keyID: schema.StringAttribute{
+			shared.KeyID: schema.StringAttribute{
 				Optional:    true,
 				Computed:    true,
 				Description: "RSC cloud account ID (UUID).",
 				Validators: []validator.String{
-					stringvalidator.ExactlyOneOf(path.MatchRoot(keyName), path.MatchRoot(keySubscriptionID)),
+					stringvalidator.ExactlyOneOf(path.MatchRoot(shared.KeyName), path.MatchRoot(shared.KeySubscriptionID)),
 				},
 			},
-			keyFeature: schema.SetNestedAttribute{
+			shared.KeyFeature: schema.SetNestedAttribute{
 				Computed:    true,
 				Description: "RSC features enabled for the subscription.",
 				NestedObject: schema.NestedAttributeObject{
 					Attributes: map[string]schema.Attribute{
-						keyName: schema.StringAttribute{
+						shared.KeyName: schema.StringAttribute{
 							Computed:    true,
 							Description: "RSC feature name.",
 						},
-						keyPermissionGroups: schema.SetAttribute{
+						shared.KeyPermissionGroups: schema.SetAttribute{
 							ElementType: types.StringType,
 							Computed:    true,
 							Description: "Permission groups enabled for the feature.",
 						},
-						keyRegions: schema.SetAttribute{
+						shared.KeyRegions: schema.SetAttribute{
 							ElementType: types.StringType,
 							Computed:    true,
 							Description: "Azure regions where the feature is enabled.",
 						},
-						keyStatus: schema.StringAttribute{
+						shared.KeyStatus: schema.StringAttribute{
 							Computed:    true,
 							Description: "Status of the feature.",
 						},
-						keyResourceGroupName: schema.StringAttribute{
+						shared.KeyResourceGroupName: schema.StringAttribute{
 							Computed:    true,
 							Description: "Name of the Azure resource group used by the feature, if any.",
 						},
-						keyResourceGroupRegion: schema.StringAttribute{
+						shared.KeyResourceGroupRegion: schema.StringAttribute{
 							Computed:    true,
 							Description: "Region of the Azure resource group used by the feature, if any.",
 						},
-						keyResourceGroupTags: schema.MapAttribute{
+						shared.KeyResourceGroupTags: schema.MapAttribute{
 							ElementType: types.StringType,
 							Computed:    true,
 							Description: "Tags of the Azure resource group used by the feature, if any.",
 						},
-						keyUserAssignedManagedIdentityName: schema.StringAttribute{
+						shared.KeyUserAssignedManagedIdentityName: schema.StringAttribute{
 							Computed:    true,
 							Description: "Name of the user-assigned managed identity used by the feature, if any.",
 						},
-						keyUserAssignedManagedIdentityPrincipalID: schema.StringAttribute{
+						shared.KeyUserAssignedManagedIdentityPrincipalID: schema.StringAttribute{
 							Computed: true,
 							Description: "Principal ID of the user-assigned managed identity used by the feature, if " +
 								"any. This is the same ID used as `principal_id` in Azure RBAC role assignments.",
@@ -154,7 +155,7 @@ func (d *azureSubscriptionDataSource) Schema(ctx context.Context, _ datasource.S
 					},
 				},
 			},
-			keyName: schema.StringAttribute{
+			shared.KeyName: schema.StringAttribute{
 				Optional:    true,
 				Computed:    true,
 				Description: "Azure subscription name.",
@@ -162,15 +163,15 @@ func (d *azureSubscriptionDataSource) Schema(ctx context.Context, _ datasource.S
 					stringvalidator.LengthAtLeast(1),
 				},
 			},
-			keySubscriptionID: schema.StringAttribute{
+			shared.KeySubscriptionID: schema.StringAttribute{
 				Optional:    true,
 				Computed:    true,
 				Description: "Azure subscription ID.",
 				Validators: []validator.String{
-					isUUID(),
+					shared.IsUUID(),
 				},
 			},
-			keyTenantDomain: schema.StringAttribute{
+			shared.KeyTenantDomain: schema.StringAttribute{
 				Optional:    true,
 				Computed:    true,
 				Description: "Azure tenant primary domain.",
@@ -181,7 +182,7 @@ func (d *azureSubscriptionDataSource) Schema(ctx context.Context, _ datasource.S
 		},
 	}
 
-	if d.prefix == keyPolaris {
+	if d.prefix == shared.KeyPolaris {
 		res.Schema.DeprecationMessage = "use the `rubrik_azure_subscription` data source instead."
 	}
 }
@@ -192,7 +193,7 @@ func (d *azureSubscriptionDataSource) Configure(ctx context.Context, req datasou
 	if req.ProviderData == nil {
 		return
 	}
-	d.client = req.ProviderData.(*client)
+	d.client = req.ProviderData.(*shared.Client)
 }
 
 func (d *azureSubscriptionDataSource) Read(ctx context.Context, req datasource.ReadRequest, res *datasource.ReadResponse) {
@@ -204,7 +205,7 @@ func (d *azureSubscriptionDataSource) Read(ctx context.Context, req datasource.R
 		return
 	}
 
-	polarisClient, err := d.client.polaris()
+	polarisClient, err := d.client.Polaris()
 	if err != nil {
 		res.Diagnostics.AddError("RSC client error", err.Error())
 		return

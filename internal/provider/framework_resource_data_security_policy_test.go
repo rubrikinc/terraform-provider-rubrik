@@ -29,14 +29,16 @@ import (
 	"github.com/hashicorp/terraform-plugin-testing/statecheck"
 	"github.com/hashicorp/terraform-plugin-testing/tfjsonpath"
 	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/graphql/core"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/acctest"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/shared"
 )
 
 // conditionGroupCheck builds the state check for a condition group block.
 func conditionGroupCheck(op string, conditions ...knownvalue.Check) knownvalue.Check {
 	return knownvalue.ListExact([]knownvalue.Check{
 		knownvalue.ObjectExact(map[string]knownvalue.Check{
-			keyOp:        knownvalue.StringExact(op),
-			keyCondition: knownvalue.ListExact(conditions),
+			shared.KeyOp:        knownvalue.StringExact(op),
+			shared.KeyCondition: knownvalue.ListExact(conditions),
 		}),
 	})
 }
@@ -49,18 +51,18 @@ func conditionCheck(filterType, relationship string, values ...string) knownvalu
 	}
 
 	return knownvalue.ObjectExact(map[string]knownvalue.Check{
-		keyFilterType:   knownvalue.StringExact(filterType),
-		keyRelationship: knownvalue.StringExact(relationship),
-		keyValues:       knownvalue.ListExact(valueChecks),
+		shared.KeyFilterType:   knownvalue.StringExact(filterType),
+		shared.KeyRelationship: knownvalue.StringExact(relationship),
+		shared.KeyValues:       knownvalue.ListExact(valueChecks),
 	})
 }
 
 func TestAccDataSecurityPolicyResource(t *testing.T) {
-	skipUnlessFeatureEnabled(t, core.FeatureFlagPolicyEngineEnabled)
+	acctest.SkipUnlessFeatureEnabled(t, core.FeatureFlagPolicyEngineEnabled)
 
 	resource.Test(t, resource.TestCase{
 		ProtoV6ProviderFactories: protoV6ProviderFactories,
-		CheckDestroy:             dataSecurityPolicyCheckDestroy(t),
+		CheckDestroy:             acctest.DataSecurityPolicyCheckDestroy(t),
 		Steps: []resource.TestStep{{
 			// Verify that the resource can be created with a single object
 			// condition group.
@@ -82,31 +84,31 @@ func TestAccDataSecurityPolicyResource(t *testing.T) {
 				}
 			`,
 			ConfigStateChecks: []statecheck.StateCheck{
-				statecheck.ExpectKnownValue("rubrik_data_security_policy.test", tfjsonpath.New(keyID),
-					NonNullUUID()),
-				statecheck.ExpectKnownValue("rubrik_data_security_policy.test", tfjsonpath.New(keyName),
+				statecheck.ExpectKnownValue("rubrik_data_security_policy.test", tfjsonpath.New(shared.KeyID),
+					acctest.NonNullUUID()),
+				statecheck.ExpectKnownValue("rubrik_data_security_policy.test", tfjsonpath.New(shared.KeyName),
 					knownvalue.StringExact("Terraform Test Policy")),
-				statecheck.ExpectKnownValue("rubrik_data_security_policy.test", tfjsonpath.New(keyDescription),
+				statecheck.ExpectKnownValue("rubrik_data_security_policy.test", tfjsonpath.New(shared.KeyDescription),
 					knownvalue.StringExact("Acceptance test: Delete Me!")),
-				statecheck.ExpectKnownValue("rubrik_data_security_policy.test", tfjsonpath.New(keyCategory),
+				statecheck.ExpectKnownValue("rubrik_data_security_policy.test", tfjsonpath.New(shared.KeyCategory),
 					knownvalue.StringExact("OVEREXPOSED")),
-				statecheck.ExpectKnownValue("rubrik_data_security_policy.test", tfjsonpath.New(keySeverity),
+				statecheck.ExpectKnownValue("rubrik_data_security_policy.test", tfjsonpath.New(shared.KeySeverity),
 					knownvalue.StringExact("MEDIUM")),
-				statecheck.ExpectKnownValue("rubrik_data_security_policy.test", tfjsonpath.New(keyEnabled),
+				statecheck.ExpectKnownValue("rubrik_data_security_policy.test", tfjsonpath.New(shared.KeyEnabled),
 					knownvalue.Bool(true)),
-				statecheck.ExpectKnownValue("rubrik_data_security_policy.test", tfjsonpath.New(keyPredefined),
+				statecheck.ExpectKnownValue("rubrik_data_security_policy.test", tfjsonpath.New(shared.KeyPredefined),
 					knownvalue.Bool(false)),
-				statecheck.ExpectKnownValue("rubrik_data_security_policy.test", tfjsonpath.New(keyObjectFilter),
+				statecheck.ExpectKnownValue("rubrik_data_security_policy.test", tfjsonpath.New(shared.KeyObjectFilter),
 					conditionGroupCheck("AND",
 						conditionCheck("SECURITY_DOCUMENT_SENSITIVITY", "IS", "HIGH"))),
-				statecheck.ExpectKnownValue("rubrik_data_security_policy.test", tfjsonpath.New(keyIdentityFilter),
+				statecheck.ExpectKnownValue("rubrik_data_security_policy.test", tfjsonpath.New(shared.KeyIdentityFilter),
 					knownvalue.ListExact([]knownvalue.Check{})),
-				statecheck.ExpectKnownValue("rubrik_data_security_policy.test", tfjsonpath.New(keyThresholdFilter),
+				statecheck.ExpectKnownValue("rubrik_data_security_policy.test", tfjsonpath.New(shared.KeyThresholdFilter),
 					knownvalue.ListExact([]knownvalue.Check{})),
 				statecheck.ExpectIdentity("rubrik_data_security_policy.test", map[string]knownvalue.Check{
-					keyID: NonNullUUID(),
+					shared.KeyID: acctest.NonNullUUID(),
 				}),
-				statecheck.ExpectIdentityValueMatchesState("rubrik_data_security_policy.test", tfjsonpath.New(keyID)),
+				statecheck.ExpectIdentityValueMatchesState("rubrik_data_security_policy.test", tfjsonpath.New(shared.KeyID)),
 			},
 		}, {
 			// Verify that an identity condition group and a threshold filter
@@ -149,29 +151,29 @@ func TestAccDataSecurityPolicyResource(t *testing.T) {
 				}
 			`,
 			ConfigStateChecks: []statecheck.StateCheck{
-				statecheck.ExpectKnownValue("rubrik_data_security_policy.test", tfjsonpath.New(keyID),
-					NonNullUUID()),
-				statecheck.ExpectKnownValue("rubrik_data_security_policy.test", tfjsonpath.New(keyName),
+				statecheck.ExpectKnownValue("rubrik_data_security_policy.test", tfjsonpath.New(shared.KeyID),
+					acctest.NonNullUUID()),
+				statecheck.ExpectKnownValue("rubrik_data_security_policy.test", tfjsonpath.New(shared.KeyName),
 					knownvalue.StringExact("Terraform Test Policy Updated")),
-				statecheck.ExpectKnownValue("rubrik_data_security_policy.test", tfjsonpath.New(keyDescription),
+				statecheck.ExpectKnownValue("rubrik_data_security_policy.test", tfjsonpath.New(shared.KeyDescription),
 					knownvalue.StringExact("Acceptance test updated: Delete Me!")),
-				statecheck.ExpectKnownValue("rubrik_data_security_policy.test", tfjsonpath.New(keySeverity),
+				statecheck.ExpectKnownValue("rubrik_data_security_policy.test", tfjsonpath.New(shared.KeySeverity),
 					knownvalue.StringExact("HIGH")),
-				statecheck.ExpectKnownValue("rubrik_data_security_policy.test", tfjsonpath.New(keyObjectFilter),
+				statecheck.ExpectKnownValue("rubrik_data_security_policy.test", tfjsonpath.New(shared.KeyObjectFilter),
 					conditionGroupCheck("OR",
 						conditionCheck("SECURITY_DOCUMENT_SENSITIVITY", "IS", "HIGH", "MEDIUM"),
 						conditionCheck("SECURITY_SNAPPABLE_NAME", "CONTAINS", "prod"))),
-				statecheck.ExpectKnownValue("rubrik_data_security_policy.test", tfjsonpath.New(keyIdentityFilter),
+				statecheck.ExpectKnownValue("rubrik_data_security_policy.test", tfjsonpath.New(shared.KeyIdentityFilter),
 					conditionGroupCheck("AND",
 						conditionCheck("SECURITY_IDENTITY_NAME", "CONTAINS", "svc-"))),
-				statecheck.ExpectKnownValue("rubrik_data_security_policy.test", tfjsonpath.New(keyThresholdFilter),
+				statecheck.ExpectKnownValue("rubrik_data_security_policy.test", tfjsonpath.New(shared.KeyThresholdFilter),
 					knownvalue.ListExact([]knownvalue.Check{
 						conditionCheck("SECURITY_DOCUMENT_HIT_COUNT", "GREATER_THAN", "5"),
 					})),
 				statecheck.ExpectIdentity("rubrik_data_security_policy.test", map[string]knownvalue.Check{
-					keyID: NonNullUUID(),
+					shared.KeyID: acctest.NonNullUUID(),
 				}),
-				statecheck.ExpectIdentityValueMatchesState("rubrik_data_security_policy.test", tfjsonpath.New(keyID)),
+				statecheck.ExpectIdentityValueMatchesState("rubrik_data_security_policy.test", tfjsonpath.New(shared.KeyID)),
 			},
 		}, {
 			// Verify that the threshold filter and the identity condition group
@@ -200,9 +202,9 @@ func TestAccDataSecurityPolicyResource(t *testing.T) {
 				}
 			`,
 			ConfigStateChecks: []statecheck.StateCheck{
-				statecheck.ExpectKnownValue("rubrik_data_security_policy.test", tfjsonpath.New(keyIdentityFilter),
+				statecheck.ExpectKnownValue("rubrik_data_security_policy.test", tfjsonpath.New(shared.KeyIdentityFilter),
 					knownvalue.ListExact([]knownvalue.Check{})),
-				statecheck.ExpectKnownValue("rubrik_data_security_policy.test", tfjsonpath.New(keyThresholdFilter),
+				statecheck.ExpectKnownValue("rubrik_data_security_policy.test", tfjsonpath.New(shared.KeyThresholdFilter),
 					knownvalue.ListExact([]knownvalue.Check{})),
 			},
 		}, {

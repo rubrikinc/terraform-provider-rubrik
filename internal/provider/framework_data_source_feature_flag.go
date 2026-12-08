@@ -32,6 +32,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-log/tflog"
 	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/graphql/core"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/shared"
 )
 
 const dataSourceFeatureFlagDescription = `
@@ -42,7 +43,7 @@ the RSC account.
 var _ datasource.DataSource = &featureFlagDataSource{}
 
 type featureFlagDataSource struct {
-	client *client
+	client *shared.Client
 	prefix string
 }
 
@@ -53,44 +54,44 @@ type featureFlagModel struct {
 }
 
 func newFeatureFlagDataSource() datasource.DataSource {
-	return &featureFlagDataSource{prefix: keyRubrik}
+	return &featureFlagDataSource{prefix: shared.KeyRubrik}
 }
 
 func newPolarisFeatureFlagDataSource() datasource.DataSource {
-	return &featureFlagDataSource{prefix: keyPolaris}
+	return &featureFlagDataSource{prefix: shared.KeyPolaris}
 }
 
 func (d *featureFlagDataSource) Metadata(ctx context.Context, req datasource.MetadataRequest, res *datasource.MetadataResponse) {
 	tflog.Trace(ctx, "featureFlagDataSource.Metadata")
 
-	res.TypeName = d.prefix + "_" + keyFeatureFlag
+	res.TypeName = d.prefix + "_" + shared.KeyFeatureFlag
 }
 
 func (d *featureFlagDataSource) Schema(ctx context.Context, _ datasource.SchemaRequest, res *datasource.SchemaResponse) {
 	tflog.Trace(ctx, "featureFlagDataSource.Schema")
 
 	res.Schema = schema.Schema{
-		Description: description(dataSourceFeatureFlagDescription),
+		Description: shared.Description(dataSourceFeatureFlagDescription),
 		Attributes: map[string]schema.Attribute{
-			keyID: schema.StringAttribute{
+			shared.KeyID: schema.StringAttribute{
 				Computed:    true,
 				Description: "SHA-256 hash of the feature flag name.",
 			},
-			keyName: schema.StringAttribute{
+			shared.KeyName: schema.StringAttribute{
 				Required:    true,
 				Description: "Feature flag name.",
 				Validators: []validator.String{
 					stringvalidator.LengthAtLeast(1),
 				},
 			},
-			keyEnabled: schema.BoolAttribute{
+			shared.KeyEnabled: schema.BoolAttribute{
 				Computed:    true,
 				Description: "Whether the feature flag is enabled for the RSC account.",
 			},
 		},
 	}
 
-	if d.prefix == keyPolaris {
+	if d.prefix == shared.KeyPolaris {
 		res.Schema.DeprecationMessage = "use the `rubrik_feature_flag` data source instead."
 	}
 }
@@ -101,7 +102,7 @@ func (d *featureFlagDataSource) Configure(ctx context.Context, req datasource.Co
 	if req.ProviderData == nil {
 		return
 	}
-	d.client = req.ProviderData.(*client)
+	d.client = req.ProviderData.(*shared.Client)
 }
 
 func (d *featureFlagDataSource) Read(ctx context.Context, req datasource.ReadRequest, res *datasource.ReadResponse) {
@@ -113,7 +114,7 @@ func (d *featureFlagDataSource) Read(ctx context.Context, req datasource.ReadReq
 		return
 	}
 
-	polarisClient, err := d.client.polaris()
+	polarisClient, err := d.client.Polaris()
 	if err != nil {
 		res.Diagnostics.AddError("RSC client error", err.Error())
 		return

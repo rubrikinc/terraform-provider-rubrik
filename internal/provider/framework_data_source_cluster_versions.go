@@ -33,6 +33,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-log/tflog"
 	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/cluster"
 	gqlcluster "github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/graphql/cluster"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/shared"
 )
 
 const dataSourceClusterVersionsDescription = `
@@ -47,7 +48,7 @@ Feed ´recommended_version´ (or a chosen entry from ´available_versions´) int
 var _ datasource.DataSource = &clusterVersionsDataSource{}
 
 type clusterVersionsDataSource struct {
-	client *client
+	client *shared.Client
 }
 
 func newClusterVersionsDataSource() datasource.DataSource {
@@ -57,47 +58,47 @@ func newClusterVersionsDataSource() datasource.DataSource {
 func (d *clusterVersionsDataSource) Metadata(ctx context.Context, req datasource.MetadataRequest, res *datasource.MetadataResponse) {
 	tflog.Trace(ctx, "clusterVersionsDataSource.Metadata")
 
-	res.TypeName = keyRubrik + "_" + keyClusterVersions
+	res.TypeName = shared.KeyRubrik + "_" + shared.KeyClusterVersions
 }
 
 func (d *clusterVersionsDataSource) Schema(ctx context.Context, _ datasource.SchemaRequest, res *datasource.SchemaResponse) {
 	tflog.Trace(ctx, "clusterVersionsDataSource.Schema")
 
 	res.Schema = schema.Schema{
-		Description: description(dataSourceClusterVersionsDescription),
+		Description: shared.Description(dataSourceClusterVersionsDescription),
 		Attributes: map[string]schema.Attribute{
-			keyClusterID: schema.StringAttribute{
+			shared.KeyClusterID: schema.StringAttribute{
 				Required:    true,
 				Description: "Cluster UUID to look up.",
 				Validators: []validator.String{
-					isUUID(),
+					shared.IsUUID(),
 				},
 			},
-			keyAvailableVersions: schema.ListNestedAttribute{
+			shared.KeyAvailableVersions: schema.ListNestedAttribute{
 				Computed:    true,
 				Description: "CDM releases available to the cluster, in the order reported by the support portal.",
 				NestedObject: schema.NestedAttributeObject{
 					Attributes: map[string]schema.Attribute{
-						keyVersion: schema.StringAttribute{
+						shared.KeyVersion: schema.StringAttribute{
 							Computed:    true,
 							Description: "CDM release version.",
 						},
-						keyRecommended: schema.BoolAttribute{
+						shared.KeyRecommended: schema.BoolAttribute{
 							Computed:    true,
 							Description: "True if Rubrik recommends this release for the cluster.",
 						},
-						keyUpgradable: schema.BoolAttribute{
+						shared.KeyUpgradable: schema.BoolAttribute{
 							Computed:    true,
 							Description: "True if this release is a direct (single-hop) upgrade target from the currently installed version.",
 						},
 					},
 				},
 			},
-			keyRecommendedVersion: schema.StringAttribute{
+			shared.KeyRecommendedVersion: schema.StringAttribute{
 				Computed:    true,
 				Description: "Version flagged as recommended for the cluster, if any.",
 			},
-			keyLatestVersion: schema.StringAttribute{
+			shared.KeyLatestVersion: schema.StringAttribute{
 				Computed:    true,
 				Description: "Highest available CDM version.",
 			},
@@ -111,7 +112,7 @@ func (d *clusterVersionsDataSource) Configure(ctx context.Context, req datasourc
 	if req.ProviderData == nil {
 		return
 	}
-	d.client = req.ProviderData.(*client)
+	d.client = req.ProviderData.(*shared.Client)
 }
 
 func (d *clusterVersionsDataSource) Read(ctx context.Context, req datasource.ReadRequest, res *datasource.ReadResponse) {
@@ -129,7 +130,7 @@ func (d *clusterVersionsDataSource) Read(ctx context.Context, req datasource.Rea
 		return
 	}
 
-	polarisClient, err := d.client.polaris()
+	polarisClient, err := d.client.Polaris()
 	if err != nil {
 		res.Diagnostics.AddError("RSC client error", err.Error())
 		return
@@ -170,9 +171,9 @@ type clusterVersions struct {
 // list.
 func availableVersionAttrTypes() map[string]attr.Type {
 	return map[string]attr.Type{
-		keyVersion:     types.StringType,
-		keyRecommended: types.BoolType,
-		keyUpgradable:  types.BoolType,
+		shared.KeyVersion:     types.StringType,
+		shared.KeyRecommended: types.BoolType,
+		shared.KeyUpgradable:  types.BoolType,
 	}
 }
 
@@ -195,9 +196,9 @@ func fromReleaseDetails(ctx context.Context, clusterID string, releases []gqlclu
 	var latest string
 	for _, release := range releases {
 		obj, objDiags := types.ObjectValue(availableVersionAttrTypes(), map[string]attr.Value{
-			keyVersion:     types.StringValue(release.Name),
-			keyRecommended: types.BoolValue(release.Recommended),
-			keyUpgradable:  types.BoolValue(release.Upgradable),
+			shared.KeyVersion:     types.StringValue(release.Name),
+			shared.KeyRecommended: types.BoolValue(release.Recommended),
+			shared.KeyUpgradable:  types.BoolValue(release.Upgradable),
 		})
 		diags.Append(objDiags...)
 		elems = append(elems, obj)

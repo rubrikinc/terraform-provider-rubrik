@@ -22,8 +22,6 @@ package provider
 
 import (
 	"context"
-	"fmt"
-	"strings"
 
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
@@ -34,7 +32,8 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-log/tflog"
 	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris"
-	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/graphql/core"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/aws"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/shared"
 )
 
 var _ provider.ProviderWithListResources = &FrameworkProvider{}
@@ -55,7 +54,7 @@ type frameworkProviderModel struct {
 func (p *FrameworkProvider) Metadata(ctx context.Context, _ provider.MetadataRequest, res *provider.MetadataResponse) {
 	tflog.Trace(ctx, "FrameworkProvider.Metadata")
 
-	res.TypeName = keyPolaris
+	res.TypeName = shared.KeyPolaris
 	res.Version = p.Version
 }
 
@@ -64,21 +63,21 @@ func (p *FrameworkProvider) Schema(ctx context.Context, _ provider.SchemaRequest
 
 	res.Schema = schema.Schema{
 		Attributes: map[string]schema.Attribute{
-			keyCredentials: schema.StringAttribute{
+			shared.KeyCredentials: schema.StringAttribute{
 				Optional: true,
 				Description: "The service account credentials, service account credentials file name or local user " +
 					"account name to use when accessing RSC.",
 			},
-			keyTokenCache: schema.BoolAttribute{
+			shared.KeyTokenCache: schema.BoolAttribute{
 				Optional:    true,
 				Description: "Enable or disable the token cache. The token cache is enabled by default.",
 			},
-			keyTokenCacheDir: schema.StringAttribute{
+			shared.KeyTokenCacheDir: schema.StringAttribute{
 				Optional: true,
 				Description: "The directory where cached authentication tokens are stored. The OS directory for " +
 					"temporary files is used by default.",
 			},
-			keyTokenCacheSecret: schema.StringAttribute{
+			shared.KeyTokenCacheSecret: schema.StringAttribute{
 				Optional:  true,
 				Sensitive: true,
 				Description: "The secret used as input when generating an encryption key for the authentication " +
@@ -112,7 +111,7 @@ func (p *FrameworkProvider) Configure(ctx context.Context, req provider.Configur
 		cacheParams.Secret = config.TokenCacheSecret.ValueString()
 	}
 
-	c, err := newClient(ctx, credentials, cacheParams)
+	c, err := shared.NewClient(ctx, credentials, cacheParams)
 	if err != nil {
 		res.Diagnostics.AddError("Failed to configure provider", err.Error())
 		return
@@ -127,22 +126,22 @@ func (p *FrameworkProvider) Resources(ctx context.Context) []func() resource.Res
 	tflog.Trace(ctx, "FrameworkProvider.Resources")
 
 	return []func() resource.Resource{
-		newAwsAccountManagedResource,
-		newPolarisAwsAccountManagedResource,
-		newAwsAccountManagedStackResource,
-		newPolarisAwsAccountManagedStackResource,
-		newAWSCloudApplicationResource,
-		newPolarisAWSCloudApplicationResource,
-		newAwsCnpAccountResource,
-		newPolarisAwsCnpAccountResource,
-		newAwsCnpAccountAttachmentsResource,
-		newPolarisAwsCnpAccountAttachmentsResource,
-		newAwsCustomTagsResource,
-		newPolarisAwsCustomTagsResource,
-		newAWSKeyManagerResource,
-		newPolarisAWSKeyManagerResource,
-		newAWSRCVArchivalLocationResource,
-		newPolarisAWSRCVArchivalLocationResource,
+		aws.NewAwsAccountManagedResource,
+		aws.NewPolarisAwsAccountManagedResource,
+		aws.NewAwsAccountManagedStackResource,
+		aws.NewPolarisAwsAccountManagedStackResource,
+		aws.NewAWSCloudApplicationResource,
+		aws.NewPolarisAWSCloudApplicationResource,
+		aws.NewAwsCnpAccountResource,
+		aws.NewPolarisAwsCnpAccountResource,
+		aws.NewAwsCnpAccountAttachmentsResource,
+		aws.NewPolarisAwsCnpAccountAttachmentsResource,
+		aws.NewAwsCustomTagsResource,
+		aws.NewPolarisAwsCustomTagsResource,
+		aws.NewAWSKeyManagerResource,
+		aws.NewPolarisAWSKeyManagerResource,
+		aws.NewAWSRCVArchivalLocationResource,
+		aws.NewPolarisAWSRCVArchivalLocationResource,
 		newAzureArchivalLocationResource,
 		newPolarisAzureArchivalLocationResource,
 		newAzureCustomTagsResource,
@@ -204,18 +203,18 @@ func (p *FrameworkProvider) DataSources(ctx context.Context) []func() datasource
 	return []func() datasource.DataSource{
 		newAccountDataSource,
 		newPolarisAccountDataSource,
-		newAwsAccountDataSource,
-		newPolarisAwsAccountDataSource,
-		newAwsArchivalLocationDataSource,
-		newPolarisAwsArchivalLocationDataSource,
-		newAwsArtifactsDataSource,
-		newPolarisAwsArtifactsDataSource,
-		newAwsPermissionGroupsDataSource,
-		newPolarisAwsPermissionGroupsDataSource,
-		newAwsPermissionsDataSource,
-		newPolarisAwsPermissionsDataSource,
-		newAWSRCVArchivalLocationDataSource,
-		newPolarisAWSRCVArchivalLocationDataSource,
+		aws.NewAwsAccountDataSource,
+		aws.NewPolarisAwsAccountDataSource,
+		aws.NewAwsArchivalLocationDataSource,
+		aws.NewPolarisAwsArchivalLocationDataSource,
+		aws.NewAwsArtifactsDataSource,
+		aws.NewPolarisAwsArtifactsDataSource,
+		aws.NewAwsPermissionGroupsDataSource,
+		aws.NewPolarisAwsPermissionGroupsDataSource,
+		aws.NewAwsPermissionsDataSource,
+		aws.NewPolarisAwsPermissionsDataSource,
+		aws.NewAWSRCVArchivalLocationDataSource,
+		aws.NewPolarisAWSRCVArchivalLocationDataSource,
 		newAzureArchivalLocationDataSource,
 		newPolarisAzureArchivalLocationDataSource,
 		newAzureDevOpsOrganizationDataSource,
@@ -267,8 +266,8 @@ func (p *FrameworkProvider) DataSources(ctx context.Context) []func() datasource
 		newPolarisGcpRegionsDataSource,
 		newIdentityProviderDataSource,
 		newPolarisIdentityProviderDataSource,
-		newAWSKeyManagerDataSource,
-		newPolarisAWSKeyManagerDataSource,
+		aws.NewAWSKeyManagerDataSource,
+		aws.NewPolarisAWSKeyManagerDataSource,
 		newAzureKeyManagerDataSource,
 		newPolarisAzureKeyManagerDataSource,
 		newAzureManagementGroupHierarchyDataSource,
@@ -300,14 +299,14 @@ func (p *FrameworkProvider) ListResources(ctx context.Context) []func() list.Lis
 	tflog.Trace(ctx, "FrameworkProvider.ListResources")
 
 	return []func() list.ListResource{
-		newAWSCloudApplicationListResource,
-		newPolarisAWSCloudApplicationListResource,
-		newAwsCnpAccountListResource,
-		newPolarisAwsCnpAccountListResource,
-		newAwsCnpAccountAttachmentsListResource,
-		newPolarisAwsCnpAccountAttachmentsListResource,
-		newAWSRCVArchivalLocationListResource,
-		newPolarisAWSRCVArchivalLocationListResource,
+		aws.NewAWSCloudApplicationListResource,
+		aws.NewPolarisAWSCloudApplicationListResource,
+		aws.NewAwsCnpAccountListResource,
+		aws.NewPolarisAwsCnpAccountListResource,
+		aws.NewAwsCnpAccountAttachmentsListResource,
+		aws.NewPolarisAwsCnpAccountAttachmentsListResource,
+		aws.NewAWSRCVArchivalLocationListResource,
+		aws.NewPolarisAWSRCVArchivalLocationListResource,
 		newAzureDevOpsOrganizationListResource,
 		newPolarisAzureDevOpsOrganizationListResource,
 		newAzureRCVArchivalLocationListResource,
@@ -322,55 +321,6 @@ func (p *FrameworkProvider) ListResources(ctx context.Context) []func() list.Lis
 		newUserListResource,
 		newPolarisUserListResource,
 	}
-}
-
-// enumValues converts a slice of SDK enum constants into the plain strings
-// stringvalidator.OneOf takes, so the valid set is declared once in the SDK
-// rather than duplicated as literals here.
-func enumValues[T ~string](values []T) []string {
-	strs := make([]string, len(values))
-	for i := range values {
-		strs[i] = string(values[i])
-	}
-
-	return strs
-}
-
-// possibleValues returns a sentence describing the allowed values for use in an
-// attribute description. Each value is backtick-quoted and the last two are
-// joined by "and". An empty slice returns a sentence saying there are no
-// possible values.
-func possibleValues[T ~string](values []T) string {
-	switch l := len(values); l {
-	case 0:
-		return "Possible values are none"
-	case 1:
-		return "Possible value is `" + string(values[0]) + "`"
-	default:
-		var sb strings.Builder
-		for i := range values {
-			if i == l-1 {
-				sb.WriteString(" and `" + string(values[i]) + "`")
-			} else {
-				sb.WriteString(", `" + string(values[i]) + "`")
-			}
-		}
-
-		return fmt.Sprintf("Possible values are %s", sb.String()[2:])
-	}
-}
-
-// possiblePermissionGroups returns a sentence describing the permission groups
-// of the feature with the specified name, for use in an attribute description.
-// If the feature isn't found in the features, the sentence says there are no
-// possible values.
-func possiblePermissionGroups(features []core.Feature, featureName string) string {
-	var permissionGroups []core.PermissionGroup
-	if feature, ok := core.LookupFeatureName(features, featureName); ok {
-		permissionGroups = feature.PermissionGroups
-	}
-
-	return possibleValues(permissionGroups)
 }
 
 // decodeStringSetOrNil decodes a string types.Set into a []string, returning nil

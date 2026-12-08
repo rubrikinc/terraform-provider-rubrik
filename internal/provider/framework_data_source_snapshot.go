@@ -33,6 +33,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-log/tflog"
 	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/graphql/hierarchy"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/shared"
 )
 
 const dataSourceSnapshotDescription = `
@@ -51,7 +52,7 @@ Only clean snapshots are returned by default. Set ´exclude_quarantined´ or
 var _ datasource.DataSource = &snapshotDataSource{}
 
 type snapshotDataSource struct {
-	client *client
+	client *shared.Client
 	prefix string
 }
 
@@ -69,51 +70,51 @@ type snapshotModel struct {
 }
 
 func newSnapshotDataSource() datasource.DataSource {
-	return &snapshotDataSource{prefix: keyRubrik}
+	return &snapshotDataSource{prefix: shared.KeyRubrik}
 }
 
 func newPolarisSnapshotDataSource() datasource.DataSource {
-	return &snapshotDataSource{prefix: keyPolaris}
+	return &snapshotDataSource{prefix: shared.KeyPolaris}
 }
 
 func (d *snapshotDataSource) Metadata(ctx context.Context, req datasource.MetadataRequest, res *datasource.MetadataResponse) {
 	tflog.Trace(ctx, "snapshotDataSource.Metadata")
 
-	res.TypeName = d.prefix + "_" + keySnapshot
+	res.TypeName = d.prefix + "_" + shared.KeySnapshot
 }
 
 func (d *snapshotDataSource) Schema(ctx context.Context, _ datasource.SchemaRequest, res *datasource.SchemaResponse) {
 	tflog.Trace(ctx, "snapshotDataSource.Schema")
 
 	res.Schema = schema.Schema{
-		Description: description(dataSourceSnapshotDescription),
+		Description: shared.Description(dataSourceSnapshotDescription),
 		Attributes: map[string]schema.Attribute{
-			keyID: schema.StringAttribute{
+			shared.KeyID: schema.StringAttribute{
 				Computed:    true,
 				Description: "Snapshot ID (UUID).",
 			},
-			keyWorkloadID: schema.StringAttribute{
+			shared.KeyWorkloadID: schema.StringAttribute{
 				Required:    true,
 				Description: "Workload ID (UUID).",
 				Validators: []validator.String{
-					isUUID(),
+					shared.IsUUID(),
 				},
 			},
-			keyBeforeTime: schema.StringAttribute{
+			shared.KeyBeforeTime: schema.StringAttribute{
 				Optional: true,
 				Description: "Return the latest snapshot with date <= this RFC 3339 timestamp " +
 					"(e.g. 2025-01-01T00:00:00Z). Mutually exclusive with ´after_time´.",
 				Validators: []validator.String{
-					stringvalidator.ExactlyOneOf(path.MatchRoot(keyBeforeTime), path.MatchRoot(keyAfterTime)),
+					stringvalidator.ExactlyOneOf(path.MatchRoot(shared.KeyBeforeTime), path.MatchRoot(shared.KeyAfterTime)),
 					isRFC3339(),
 				},
 			},
-			keyAfterTime: schema.StringAttribute{
+			shared.KeyAfterTime: schema.StringAttribute{
 				Optional: true,
 				Description: "Return the earliest snapshot with date >= this RFC 3339 timestamp " +
 					"(e.g. 2025-01-01T00:00:00Z). Mutually exclusive with ´before_time´.",
 				Validators: []validator.String{
-					stringvalidator.ExactlyOneOf(path.MatchRoot(keyBeforeTime), path.MatchRoot(keyAfterTime)),
+					stringvalidator.ExactlyOneOf(path.MatchRoot(shared.KeyBeforeTime), path.MatchRoot(shared.KeyAfterTime)),
 					isRFC3339(),
 				},
 			},
@@ -121,24 +122,24 @@ func (d *snapshotDataSource) Schema(ctx context.Context, _ datasource.SchemaRequ
 			// computed so that Read can set the default, true, when they are not
 			// configured. This keeps the value of true in the state, as the SDKv2
 			// default did.
-			keyExcludeQuarantined: schema.BoolAttribute{
+			shared.KeyExcludeQuarantined: schema.BoolAttribute{
 				Optional:    true,
 				Computed:    true,
 				Description: "Exclude quarantined snapshots. Defaults to `true`.",
 			},
-			keyExcludeAnomalous: schema.BoolAttribute{
+			shared.KeyExcludeAnomalous: schema.BoolAttribute{
 				Optional:    true,
 				Computed:    true,
 				Description: "Exclude anomalous snapshots. Defaults to `true`.",
 			},
-			keyDate: schema.StringAttribute{
+			shared.KeyDate: schema.StringAttribute{
 				Computed:    true,
 				Description: "Snapshot timestamp.",
 			},
 		},
 	}
 
-	if d.prefix == keyPolaris {
+	if d.prefix == shared.KeyPolaris {
 		res.Schema.DeprecationMessage = "use the `rubrik_snapshot` data source instead."
 	}
 }
@@ -149,7 +150,7 @@ func (d *snapshotDataSource) Configure(ctx context.Context, req datasource.Confi
 	if req.ProviderData == nil {
 		return
 	}
-	d.client = req.ProviderData.(*client)
+	d.client = req.ProviderData.(*shared.Client)
 }
 
 func (d *snapshotDataSource) Read(ctx context.Context, req datasource.ReadRequest, res *datasource.ReadResponse) {
@@ -161,7 +162,7 @@ func (d *snapshotDataSource) Read(ctx context.Context, req datasource.ReadReques
 		return
 	}
 
-	polarisClient, err := d.client.polaris()
+	polarisClient, err := d.client.Polaris()
 	if err != nil {
 		res.Diagnostics.AddError("RSC client error", err.Error())
 		return

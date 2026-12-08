@@ -30,6 +30,8 @@ import (
 	gqlaws "github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/graphql/regions/aws"
 	gqlazure "github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/graphql/regions/azure"
 	gqlsla "github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/graphql/sla"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/acctest"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/shared"
 )
 
 // archivalSpecType is a type alias for the anonymous struct in gqlsla.Domain.ArchivalSpecs
@@ -93,8 +95,8 @@ func TestToArchival(t *testing.T) {
 			},
 			existing: []any{},
 			expected: []any{
-				map[string]any{keyArchivalLocationID: locationID1.String(), keyThreshold: 30, keyThresholdUnit: "DAYS"},
-				map[string]any{keyArchivalLocationID: locationID2.String(), keyThreshold: 90, keyThresholdUnit: "WEEKS"},
+				map[string]any{shared.KeyArchivalLocationID: locationID1.String(), shared.KeyThreshold: 30, shared.KeyThresholdUnit: "DAYS"},
+				map[string]any{shared.KeyArchivalLocationID: locationID2.String(), shared.KeyThreshold: 90, shared.KeyThresholdUnit: "WEEKS"},
 			},
 		}, {
 			name: "preserve existing order",
@@ -111,12 +113,12 @@ func TestToArchival(t *testing.T) {
 				},
 			},
 			existing: []any{
-				map[string]any{keyArchivalLocationID: locationID2.String()},
-				map[string]any{keyArchivalLocationID: locationID1.String()},
+				map[string]any{shared.KeyArchivalLocationID: locationID2.String()},
+				map[string]any{shared.KeyArchivalLocationID: locationID1.String()},
 			},
 			expected: []any{
-				map[string]any{keyArchivalLocationID: locationID2.String(), keyThreshold: 90, keyThresholdUnit: "WEEKS"},
-				map[string]any{keyArchivalLocationID: locationID1.String(), keyThreshold: 30, keyThresholdUnit: "DAYS"},
+				map[string]any{shared.KeyArchivalLocationID: locationID2.String(), shared.KeyThreshold: 90, shared.KeyThresholdUnit: "WEEKS"},
+				map[string]any{shared.KeyArchivalLocationID: locationID1.String(), shared.KeyThreshold: 30, shared.KeyThresholdUnit: "DAYS"},
 			},
 		}, {
 			name: "add new specs to end",
@@ -137,12 +139,12 @@ func TestToArchival(t *testing.T) {
 				},
 			},
 			existing: []any{
-				map[string]any{keyArchivalLocationID: locationID2.String()},
+				map[string]any{shared.KeyArchivalLocationID: locationID2.String()},
 			},
 			expected: []any{
-				map[string]any{keyArchivalLocationID: locationID2.String(), keyThreshold: 90, keyThresholdUnit: "WEEKS"},
-				map[string]any{keyArchivalLocationID: locationID1.String(), keyThreshold: 30, keyThresholdUnit: "DAYS"},
-				map[string]any{keyArchivalLocationID: locationID3.String(), keyThreshold: 12, keyThresholdUnit: "MONTHS"},
+				map[string]any{shared.KeyArchivalLocationID: locationID2.String(), shared.KeyThreshold: 90, shared.KeyThresholdUnit: "WEEKS"},
+				map[string]any{shared.KeyArchivalLocationID: locationID1.String(), shared.KeyThreshold: 30, shared.KeyThresholdUnit: "DAYS"},
+				map[string]any{shared.KeyArchivalLocationID: locationID3.String(), shared.KeyThreshold: 12, shared.KeyThresholdUnit: "MONTHS"},
 			},
 		}, {
 			name: "remove existing specs",
@@ -159,13 +161,13 @@ func TestToArchival(t *testing.T) {
 				},
 			},
 			existing: []any{
-				map[string]any{keyArchivalLocationID: locationID3.String()},
-				map[string]any{keyArchivalLocationID: locationID2.String()},
-				map[string]any{keyArchivalLocationID: locationID1.String()},
+				map[string]any{shared.KeyArchivalLocationID: locationID3.String()},
+				map[string]any{shared.KeyArchivalLocationID: locationID2.String()},
+				map[string]any{shared.KeyArchivalLocationID: locationID1.String()},
 			},
 			expected: []any{
-				map[string]any{keyArchivalLocationID: locationID3.String(), keyThreshold: 12, keyThresholdUnit: "MONTHS"},
-				map[string]any{keyArchivalLocationID: locationID1.String(), keyThreshold: 30, keyThresholdUnit: "DAYS"},
+				map[string]any{shared.KeyArchivalLocationID: locationID3.String(), shared.KeyThreshold: 12, shared.KeyThresholdUnit: "MONTHS"},
+				map[string]any{shared.KeyArchivalLocationID: locationID1.String(), shared.KeyThreshold: 30, shared.KeyThresholdUnit: "DAYS"},
 			},
 		}, {
 			name: "duplicate location IDs",
@@ -247,11 +249,11 @@ func TestToReplicationSpec(t *testing.T) {
 			},
 			expected: []any{
 				map[string]any{
-					keyAWSRegion:       "us-east-1",
-					keyAWSCrossAccount: "123456789012",
-					keyAzureRegion:     "",
-					keyRetention:       30,
-					keyRetentionUnit:   gqlsla.Days,
+					shared.KeyAWSRegion:       "us-east-1",
+					shared.KeyAWSCrossAccount: "123456789012",
+					shared.KeyAzureRegion:     "",
+					shared.KeyRetention:       30,
+					shared.KeyRetentionUnit:   gqlsla.Days,
 				},
 			},
 		}, {
@@ -267,11 +269,11 @@ func TestToReplicationSpec(t *testing.T) {
 			},
 			expected: []any{
 				map[string]any{
-					keyAWSRegion:       "",
-					keyAWSCrossAccount: "",
-					keyAzureRegion:     "eastus",
-					keyRetention:       90,
-					keyRetentionUnit:   gqlsla.Weeks,
+					shared.KeyAWSRegion:       "",
+					shared.KeyAWSCrossAccount: "",
+					shared.KeyAzureRegion:     "eastus",
+					shared.KeyRetention:       90,
+					shared.KeyRetentionUnit:   gqlsla.Weeks,
 				},
 			},
 		}, {
@@ -294,18 +296,18 @@ func TestToReplicationSpec(t *testing.T) {
 			},
 			expected: []any{
 				map[string]any{
-					keyAWSRegion:       "us-west-2",
-					keyAWSCrossAccount: "",
-					keyAzureRegion:     "",
-					keyRetention:       7,
-					keyRetentionUnit:   gqlsla.Days,
+					shared.KeyAWSRegion:       "us-west-2",
+					shared.KeyAWSCrossAccount: "",
+					shared.KeyAzureRegion:     "",
+					shared.KeyRetention:       7,
+					shared.KeyRetentionUnit:   gqlsla.Days,
 				},
 				map[string]any{
-					keyAWSRegion:       "",
-					keyAWSCrossAccount: "",
-					keyAzureRegion:     "westeurope",
-					keyRetention:       14,
-					keyRetentionUnit:   gqlsla.Days,
+					shared.KeyAWSRegion:       "",
+					shared.KeyAWSCrossAccount: "",
+					shared.KeyAzureRegion:     "westeurope",
+					shared.KeyRetention:       14,
+					shared.KeyRetentionUnit:   gqlsla.Days,
 				},
 			},
 		},
@@ -353,8 +355,8 @@ func TestToSnapshotWindow(t *testing.T) {
 			},
 			expected: []any{
 				map[string]any{
-					keyStartAt:  "14:30",
-					keyDuration: 2,
+					shared.KeyStartAt:  "14:30",
+					shared.KeyDuration: 2,
 				},
 			},
 		}, {
@@ -371,8 +373,8 @@ func TestToSnapshotWindow(t *testing.T) {
 			},
 			expected: []any{
 				map[string]any{
-					keyStartAt:  "Mon, 09:00",
-					keyDuration: 4,
+					shared.KeyStartAt:  "Mon, 09:00",
+					shared.KeyDuration: 4,
 				},
 			},
 		}, {
@@ -389,12 +391,12 @@ func TestToSnapshotWindow(t *testing.T) {
 			},
 			expected: []any{
 				map[string]any{
-					keyStartAt:  "01:00",
-					keyDuration: 3,
+					shared.KeyStartAt:  "01:00",
+					shared.KeyDuration: 3,
 				},
 				map[string]any{
-					keyStartAt:  "22:45",
-					keyDuration: 1,
+					shared.KeyStartAt:  "22:45",
+					shared.KeyDuration: 1,
 				},
 			},
 		},
@@ -443,8 +445,8 @@ func TestToLocalRetention(t *testing.T) {
 			},
 			expected: []any{
 				map[string]any{
-					keyRetention:     7,
-					keyRetentionUnit: "DAYS",
+					shared.KeyRetention:     7,
+					shared.KeyRetentionUnit: "DAYS",
 				},
 			},
 		}, {
@@ -455,8 +457,8 @@ func TestToLocalRetention(t *testing.T) {
 			},
 			expected: []any{
 				map[string]any{
-					keyRetention:     4,
-					keyRetentionUnit: "WEEKS",
+					shared.KeyRetention:     4,
+					shared.KeyRetentionUnit: "WEEKS",
 				},
 			},
 		}, {
@@ -467,8 +469,8 @@ func TestToLocalRetention(t *testing.T) {
 			},
 			expected: []any{
 				map[string]any{
-					keyRetention:     12,
-					keyRetentionUnit: "MONTHS",
+					shared.KeyRetention:     12,
+					shared.KeyRetentionUnit: "MONTHS",
 				},
 			},
 		},
@@ -518,7 +520,7 @@ func TestToAWSDynamoDBConfig(t *testing.T) {
 			},
 			expected: []any{
 				map[string]any{
-					keyKMSAlias: "alias/my-key",
+					shared.KeyKMSAlias: "alias/my-key",
 				},
 			},
 		}, {
@@ -528,7 +530,7 @@ func TestToAWSDynamoDBConfig(t *testing.T) {
 			},
 			expected: []any{
 				map[string]any{
-					keyKMSAlias: "",
+					shared.KeyKMSAlias: "",
 				},
 			},
 		},
@@ -581,8 +583,8 @@ func TestToAWSRDSConfig(t *testing.T) {
 			},
 			expected: []any{
 				map[string]any{
-					keyLogRetention:     7,
-					keyLogRetentionUnit: gqlsla.Days,
+					shared.KeyLogRetention:     7,
+					shared.KeyLogRetentionUnit: gqlsla.Days,
 				},
 			},
 		}, {
@@ -595,8 +597,8 @@ func TestToAWSRDSConfig(t *testing.T) {
 			},
 			expected: []any{
 				map[string]any{
-					keyLogRetention:     2,
-					keyLogRetentionUnit: gqlsla.Weeks,
+					shared.KeyLogRetention:     2,
+					shared.KeyLogRetentionUnit: gqlsla.Weeks,
 				},
 			},
 		},
@@ -646,7 +648,7 @@ func TestToAzureSQLConfig(t *testing.T) {
 			},
 			expected: []any{
 				map[string]any{
-					keyLogRetention: 14,
+					shared.KeyLogRetention: 14,
 				},
 			},
 		}, {
@@ -656,7 +658,7 @@ func TestToAzureSQLConfig(t *testing.T) {
 			},
 			expected: []any{
 				map[string]any{
-					keyLogRetention: 0,
+					shared.KeyLogRetention: 0,
 				},
 			},
 		},
@@ -885,13 +887,13 @@ func TestFromOracleConfigRetainArchiveLogsIndefinitely(t *testing.T) {
 	res := resourceSLADomain()
 
 	d := schema.TestResourceDataRaw(t, res.Schema, map[string]any{
-		keyOracleConfig: []any{
+		shared.KeyOracleConfig: []any{
 			map[string]any{
-				keyFrequency:                     1,
-				keyFrequencyUnit:                 string(gqlsla.Days),
-				keyLogRetention:                  7,
-				keyLogRetentionUnit:              string(gqlsla.Days),
-				keyRetainArchiveLogsIndefinitely: true,
+				shared.KeyFrequency:                     1,
+				shared.KeyFrequencyUnit:                 string(gqlsla.Days),
+				shared.KeyLogRetention:                  7,
+				shared.KeyLogRetentionUnit:              string(gqlsla.Days),
+				shared.KeyRetainArchiveLogsIndefinitely: true,
 			},
 		},
 	})
@@ -927,24 +929,24 @@ func TestToOracleConfigRetainArchiveLogsIndefinitely(t *testing.T) {
 	}
 
 	config := result[0].(map[string]any)
-	if got, want := config[keyRetainArchiveLogsIndefinitely], true; got != want {
-		t.Errorf("%s = %v, want %v", keyRetainArchiveLogsIndefinitely, got, want)
+	if got, want := config[shared.KeyRetainArchiveLogsIndefinitely], true; got != want {
+		t.Errorf("%s = %v, want %v", shared.KeyRetainArchiveLogsIndefinitely, got, want)
 	}
-	if _, ok := config[keyHostLogRetention]; ok {
-		t.Errorf("expected %s to be absent, got %v", keyHostLogRetention, config[keyHostLogRetention])
+	if _, ok := config[shared.KeyHostLogRetention]; ok {
+		t.Errorf("expected %s to be absent, got %v", shared.KeyHostLogRetention, config[shared.KeyHostLogRetention])
 	}
 }
 
 // Acceptance test functions
 
 func TestAccPolarisSLADomain_basic(t *testing.T) {
-	config, _ := loadRSCTestConfig(t)
-	slaDomainBasic, err := makeTerraformConfig(config, slaDomainBasicTmpl)
+	config, _ := acctest.LoadRSCConfig(t)
+	slaDomainBasic, err := acctest.MakeTerraformConfig(config, slaDomainBasicTmpl)
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	slaDomainUpdated, err := makeTerraformConfig(config, slaDomainUpdatedTmpl)
+	slaDomainUpdated, err := acctest.MakeTerraformConfig(config, slaDomainUpdatedTmpl)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1017,8 +1019,8 @@ func TestAccPolarisSLADomain_basic(t *testing.T) {
 }
 
 func TestAccPolarisSLADomain_multipleObjectTypes(t *testing.T) {
-	config, _ := loadRSCTestConfig(t)
-	slaDomainMultipleObjectTypes, err := makeTerraformConfig(config, slaDomainMultipleObjectTypesTmpl)
+	config, _ := acctest.LoadRSCConfig(t)
+	slaDomainMultipleObjectTypes, err := acctest.MakeTerraformConfig(config, slaDomainMultipleObjectTypesTmpl)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1065,8 +1067,8 @@ func TestAccPolarisSLADomain_multipleObjectTypes(t *testing.T) {
 }
 
 func TestAccPolarisSLADomain_withArchival(t *testing.T) {
-	config, _ := loadRSCTestConfig(t)
-	slaDomainWithArchival, err := makeTerraformConfig(config, slaDomainWithArchivalTmpl)
+	config, _ := acctest.LoadRSCConfig(t)
+	slaDomainWithArchival, err := acctest.MakeTerraformConfig(config, slaDomainWithArchivalTmpl)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1092,8 +1094,8 @@ func TestAccPolarisSLADomain_withArchival(t *testing.T) {
 }
 
 func TestAccPolarisSLADomain_withSnapshotWindow(t *testing.T) {
-	config, _ := loadRSCTestConfig(t)
-	slaDomainWithSnapshotWindow, err := makeTerraformConfig(config, slaDomainWithSnapshotWindowTmpl)
+	config, _ := acctest.LoadRSCConfig(t)
+	slaDomainWithSnapshotWindow, err := acctest.MakeTerraformConfig(config, slaDomainWithSnapshotWindowTmpl)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1121,8 +1123,8 @@ func TestAccPolarisSLADomain_withSnapshotWindow(t *testing.T) {
 }
 
 func TestAccPolarisSLADomain_withWeeklySnapshotWindow(t *testing.T) {
-	config, _ := loadRSCTestConfig(t)
-	slaDomainWithWeeklySnapshotWindow, err := makeTerraformConfig(config, slaDomainWithWeeklySnapshotWindowTmpl)
+	config, _ := acctest.LoadRSCConfig(t)
+	slaDomainWithWeeklySnapshotWindow, err := acctest.MakeTerraformConfig(config, slaDomainWithWeeklySnapshotWindowTmpl)
 	if err != nil {
 		t.Fatal(err)
 	}

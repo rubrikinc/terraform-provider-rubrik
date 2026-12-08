@@ -29,6 +29,8 @@ import (
 	"github.com/hashicorp/terraform-plugin-testing/knownvalue"
 	"github.com/hashicorp/terraform-plugin-testing/statecheck"
 	"github.com/hashicorp/terraform-plugin-testing/tfjsonpath"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/acctest"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/shared"
 )
 
 // TestAccAzureArchivalLocationDataSource onboards the Azure subscription with
@@ -36,10 +38,10 @@ import (
 // location and reads it with the data source by ID, by the deprecated archival
 // location ID and by name.
 func TestAccAzureArchivalLocationDataSource(t *testing.T) {
-	skipUnlessAzureArchivalDefined(t)
+	acctest.SkipUnlessAzureArchivalDefined(t)
 
-	name := testUniqueName(t)
-	prefix := testUniqueStorageAccountNamePrefix(t)
+	name := acctest.UniqueName(t)
+	prefix := acctest.UniqueStorageAccountNamePrefix(t)
 
 	const conf = `
 		variable "credentials" {
@@ -116,13 +118,13 @@ func TestAccAzureArchivalLocationDataSource(t *testing.T) {
 	`
 
 	vars := config.Variables{
-		"credentials":                 config.StringVariable(testAzureCredentials(t)),
-		"tenant_domain":               config.StringVariable(testAzureTenantDomain(t)),
-		"subscription_id":             config.StringVariable(testAzureSubscriptionID(t)),
-		"subscription_name":           config.StringVariable(testAzureSubscriptionName(t)),
-		"region":                      config.StringVariable(testAzureArchivalRegion(t)),
-		"resource_group_name":         config.StringVariable(testAzureArchivalResourceGroupName(t)),
-		"resource_group_region":       config.StringVariable(testAzureArchivalResourceGroupRegion(t)),
+		"credentials":                 config.StringVariable(acctest.AzureCredentials(t)),
+		"tenant_domain":               config.StringVariable(acctest.AzureTenantDomain(t)),
+		"subscription_id":             config.StringVariable(acctest.AzureSubscriptionID(t)),
+		"subscription_name":           config.StringVariable(acctest.AzureSubscriptionName(t)),
+		"region":                      config.StringVariable(acctest.AzureArchivalRegion(t)),
+		"resource_group_name":         config.StringVariable(acctest.AzureArchivalResourceGroupName(t)),
+		"resource_group_region":       config.StringVariable(acctest.AzureArchivalResourceGroupRegion(t)),
 		"name":                        config.StringVariable(name),
 		"storage_account_name_prefix": config.StringVariable(prefix),
 		"storage_account_tags":        config.MapVariable(map[string]config.Variable{}),
@@ -131,8 +133,8 @@ func TestAccAzureArchivalLocationDataSource(t *testing.T) {
 	resource.Test(t, resource.TestCase{
 		ProtoV6ProviderFactories: protoV6ProviderFactories,
 		CheckDestroy: resource.ComposeAggregateTestCheckFunc(
-			azureArchivalLocationCheckDestroy(t),
-			azureSubscriptionCheckDestroy(t),
+			acctest.AzureArchivalLocationCheckDestroy(t),
+			acctest.AzureSubscriptionCheckDestroy(t),
 		),
 		Steps: []resource.TestStep{{
 			// Verify that the data source can look up the archival location
@@ -144,170 +146,170 @@ func TestAccAzureArchivalLocationDataSource(t *testing.T) {
 			ConfigStateChecks: []statecheck.StateCheck{
 				// By ID.
 				statecheck.CompareValuePairs(
-					"rubrik_azure_archival_location.location", tfjsonpath.New(keyID),
-					"data.rubrik_azure_archival_location.by_id", tfjsonpath.New(keyID),
+					"rubrik_azure_archival_location.location", tfjsonpath.New(shared.KeyID),
+					"data.rubrik_azure_archival_location.by_id", tfjsonpath.New(shared.KeyID),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.rubrik_azure_archival_location.by_id", tfjsonpath.New(keyID),
-					"data.rubrik_azure_archival_location.by_id", tfjsonpath.New(keyArchivalLocationID),
+					"data.rubrik_azure_archival_location.by_id", tfjsonpath.New(shared.KeyID),
+					"data.rubrik_azure_archival_location.by_id", tfjsonpath.New(shared.KeyArchivalLocationID),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"rubrik_azure_subscription.subscription", tfjsonpath.New(keyID),
-					"data.rubrik_azure_archival_location.by_id", tfjsonpath.New(keyCloudAccountID),
+					"rubrik_azure_subscription.subscription", tfjsonpath.New(shared.KeyID),
+					"data.rubrik_azure_archival_location.by_id", tfjsonpath.New(shared.KeyCloudAccountID),
 					compare.ValuesSame()),
-				statecheck.ExpectKnownValue("data.rubrik_azure_archival_location.by_id", tfjsonpath.New(keyName),
+				statecheck.ExpectKnownValue("data.rubrik_azure_archival_location.by_id", tfjsonpath.New(shared.KeyName),
 					knownvalue.StringExact(name)),
 				statecheck.ExpectKnownValue("data.rubrik_azure_archival_location.by_id",
-					tfjsonpath.New(keyStorageAccountRegion), knownvalue.StringExact(testAzureArchivalRegion(t))),
+					tfjsonpath.New(shared.KeyStorageAccountRegion), knownvalue.StringExact(acctest.AzureArchivalRegion(t))),
 				statecheck.ExpectKnownValue("data.rubrik_azure_archival_location.by_id",
-					tfjsonpath.New(keyLocationTemplate), knownvalue.StringExact("SPECIFIC_REGION")),
+					tfjsonpath.New(shared.KeyLocationTemplate), knownvalue.StringExact("SPECIFIC_REGION")),
 				statecheck.ExpectKnownValue("data.rubrik_azure_archival_location.by_id",
-					tfjsonpath.New(keyStorageTier), knownvalue.StringExact("COOL")),
+					tfjsonpath.New(shared.KeyStorageTier), knownvalue.StringExact("COOL")),
 				statecheck.ExpectKnownValue("data.rubrik_azure_archival_location.by_id",
-					tfjsonpath.New(keyStorageAccountTags), knownvalue.MapSizeExact(0)),
+					tfjsonpath.New(shared.KeyStorageAccountTags), knownvalue.MapSizeExact(0)),
 				statecheck.ExpectKnownValue("data.rubrik_azure_archival_location.by_id",
-					tfjsonpath.New(keyCustomerManagedKey), knownvalue.SetSizeExact(0)),
+					tfjsonpath.New(shared.KeyCustomerManagedKey), knownvalue.SetSizeExact(0)),
 				statecheck.ExpectKnownValue("data.rubrik_azure_archival_location.by_id",
-					tfjsonpath.New(keyKeyVaultKey), knownvalue.ListSizeExact(0)),
+					tfjsonpath.New(shared.KeyKeyVaultKey), knownvalue.ListSizeExact(0)),
 				statecheck.CompareValuePairs(
-					"rubrik_azure_archival_location.location", tfjsonpath.New(keyConnectionStatus),
-					"data.rubrik_azure_archival_location.by_id", tfjsonpath.New(keyConnectionStatus),
+					"rubrik_azure_archival_location.location", tfjsonpath.New(shared.KeyConnectionStatus),
+					"data.rubrik_azure_archival_location.by_id", tfjsonpath.New(shared.KeyConnectionStatus),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"rubrik_azure_archival_location.location", tfjsonpath.New(keyContainerName),
-					"data.rubrik_azure_archival_location.by_id", tfjsonpath.New(keyContainerName),
+					"rubrik_azure_archival_location.location", tfjsonpath.New(shared.KeyContainerName),
+					"data.rubrik_azure_archival_location.by_id", tfjsonpath.New(shared.KeyContainerName),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"rubrik_azure_archival_location.location", tfjsonpath.New(keyNetworkAccessType),
-					"data.rubrik_azure_archival_location.by_id", tfjsonpath.New(keyNetworkAccessType),
+					"rubrik_azure_archival_location.location", tfjsonpath.New(shared.KeyNetworkAccessType),
+					"data.rubrik_azure_archival_location.by_id", tfjsonpath.New(shared.KeyNetworkAccessType),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"rubrik_azure_archival_location.location", tfjsonpath.New(keyRedundancy),
-					"data.rubrik_azure_archival_location.by_id", tfjsonpath.New(keyRedundancy),
+					"rubrik_azure_archival_location.location", tfjsonpath.New(shared.KeyRedundancy),
+					"data.rubrik_azure_archival_location.by_id", tfjsonpath.New(shared.KeyRedundancy),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"rubrik_azure_archival_location.location", tfjsonpath.New(keyStorageAccountNamePrefix),
-					"data.rubrik_azure_archival_location.by_id", tfjsonpath.New(keyStorageAccountNamePrefix),
+					"rubrik_azure_archival_location.location", tfjsonpath.New(shared.KeyStorageAccountNamePrefix),
+					"data.rubrik_azure_archival_location.by_id", tfjsonpath.New(shared.KeyStorageAccountNamePrefix),
 					compare.ValuesSame()),
 				// By archival location ID.
 				statecheck.CompareValuePairs(
-					"data.rubrik_azure_archival_location.by_id", tfjsonpath.New(keyID),
-					"data.rubrik_azure_archival_location.by_archival_location_id", tfjsonpath.New(keyID),
+					"data.rubrik_azure_archival_location.by_id", tfjsonpath.New(shared.KeyID),
+					"data.rubrik_azure_archival_location.by_archival_location_id", tfjsonpath.New(shared.KeyID),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.rubrik_azure_archival_location.by_id", tfjsonpath.New(keyArchivalLocationID),
-					"data.rubrik_azure_archival_location.by_archival_location_id", tfjsonpath.New(keyArchivalLocationID),
+					"data.rubrik_azure_archival_location.by_id", tfjsonpath.New(shared.KeyArchivalLocationID),
+					"data.rubrik_azure_archival_location.by_archival_location_id", tfjsonpath.New(shared.KeyArchivalLocationID),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.rubrik_azure_archival_location.by_id", tfjsonpath.New(keyCloudAccountID),
-					"data.rubrik_azure_archival_location.by_archival_location_id", tfjsonpath.New(keyCloudAccountID),
+					"data.rubrik_azure_archival_location.by_id", tfjsonpath.New(shared.KeyCloudAccountID),
+					"data.rubrik_azure_archival_location.by_archival_location_id", tfjsonpath.New(shared.KeyCloudAccountID),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.rubrik_azure_archival_location.by_id", tfjsonpath.New(keyName),
-					"data.rubrik_azure_archival_location.by_archival_location_id", tfjsonpath.New(keyName),
+					"data.rubrik_azure_archival_location.by_id", tfjsonpath.New(shared.KeyName),
+					"data.rubrik_azure_archival_location.by_archival_location_id", tfjsonpath.New(shared.KeyName),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.rubrik_azure_archival_location.by_id", tfjsonpath.New(keyStorageAccountRegion),
-					"data.rubrik_azure_archival_location.by_archival_location_id", tfjsonpath.New(keyStorageAccountRegion),
+					"data.rubrik_azure_archival_location.by_id", tfjsonpath.New(shared.KeyStorageAccountRegion),
+					"data.rubrik_azure_archival_location.by_archival_location_id", tfjsonpath.New(shared.KeyStorageAccountRegion),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.rubrik_azure_archival_location.by_id", tfjsonpath.New(keyLocationTemplate),
-					"data.rubrik_azure_archival_location.by_archival_location_id", tfjsonpath.New(keyLocationTemplate),
+					"data.rubrik_azure_archival_location.by_id", tfjsonpath.New(shared.KeyLocationTemplate),
+					"data.rubrik_azure_archival_location.by_archival_location_id", tfjsonpath.New(shared.KeyLocationTemplate),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.rubrik_azure_archival_location.by_id", tfjsonpath.New(keyStorageTier),
-					"data.rubrik_azure_archival_location.by_archival_location_id", tfjsonpath.New(keyStorageTier),
+					"data.rubrik_azure_archival_location.by_id", tfjsonpath.New(shared.KeyStorageTier),
+					"data.rubrik_azure_archival_location.by_archival_location_id", tfjsonpath.New(shared.KeyStorageTier),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.rubrik_azure_archival_location.by_id", tfjsonpath.New(keyStorageAccountTags),
-					"data.rubrik_azure_archival_location.by_archival_location_id", tfjsonpath.New(keyStorageAccountTags),
+					"data.rubrik_azure_archival_location.by_id", tfjsonpath.New(shared.KeyStorageAccountTags),
+					"data.rubrik_azure_archival_location.by_archival_location_id", tfjsonpath.New(shared.KeyStorageAccountTags),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.rubrik_azure_archival_location.by_id", tfjsonpath.New(keyCustomerManagedKey),
-					"data.rubrik_azure_archival_location.by_archival_location_id", tfjsonpath.New(keyCustomerManagedKey),
+					"data.rubrik_azure_archival_location.by_id", tfjsonpath.New(shared.KeyCustomerManagedKey),
+					"data.rubrik_azure_archival_location.by_archival_location_id", tfjsonpath.New(shared.KeyCustomerManagedKey),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.rubrik_azure_archival_location.by_id", tfjsonpath.New(keyConnectionStatus),
-					"data.rubrik_azure_archival_location.by_archival_location_id", tfjsonpath.New(keyConnectionStatus),
+					"data.rubrik_azure_archival_location.by_id", tfjsonpath.New(shared.KeyConnectionStatus),
+					"data.rubrik_azure_archival_location.by_archival_location_id", tfjsonpath.New(shared.KeyConnectionStatus),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.rubrik_azure_archival_location.by_id", tfjsonpath.New(keyContainerName),
-					"data.rubrik_azure_archival_location.by_archival_location_id", tfjsonpath.New(keyContainerName),
+					"data.rubrik_azure_archival_location.by_id", tfjsonpath.New(shared.KeyContainerName),
+					"data.rubrik_azure_archival_location.by_archival_location_id", tfjsonpath.New(shared.KeyContainerName),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.rubrik_azure_archival_location.by_id", tfjsonpath.New(keyNetworkAccessType),
-					"data.rubrik_azure_archival_location.by_archival_location_id", tfjsonpath.New(keyNetworkAccessType),
+					"data.rubrik_azure_archival_location.by_id", tfjsonpath.New(shared.KeyNetworkAccessType),
+					"data.rubrik_azure_archival_location.by_archival_location_id", tfjsonpath.New(shared.KeyNetworkAccessType),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.rubrik_azure_archival_location.by_id", tfjsonpath.New(keyRedundancy),
-					"data.rubrik_azure_archival_location.by_archival_location_id", tfjsonpath.New(keyRedundancy),
+					"data.rubrik_azure_archival_location.by_id", tfjsonpath.New(shared.KeyRedundancy),
+					"data.rubrik_azure_archival_location.by_archival_location_id", tfjsonpath.New(shared.KeyRedundancy),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.rubrik_azure_archival_location.by_id", tfjsonpath.New(keyStorageAccountNamePrefix),
-					"data.rubrik_azure_archival_location.by_archival_location_id", tfjsonpath.New(keyStorageAccountNamePrefix),
+					"data.rubrik_azure_archival_location.by_id", tfjsonpath.New(shared.KeyStorageAccountNamePrefix),
+					"data.rubrik_azure_archival_location.by_archival_location_id", tfjsonpath.New(shared.KeyStorageAccountNamePrefix),
 					compare.ValuesSame()),
 				// By name.
 				statecheck.CompareValuePairs(
-					"data.rubrik_azure_archival_location.by_id", tfjsonpath.New(keyID),
-					"data.rubrik_azure_archival_location.by_name", tfjsonpath.New(keyID),
+					"data.rubrik_azure_archival_location.by_id", tfjsonpath.New(shared.KeyID),
+					"data.rubrik_azure_archival_location.by_name", tfjsonpath.New(shared.KeyID),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.rubrik_azure_archival_location.by_id", tfjsonpath.New(keyArchivalLocationID),
-					"data.rubrik_azure_archival_location.by_name", tfjsonpath.New(keyArchivalLocationID),
+					"data.rubrik_azure_archival_location.by_id", tfjsonpath.New(shared.KeyArchivalLocationID),
+					"data.rubrik_azure_archival_location.by_name", tfjsonpath.New(shared.KeyArchivalLocationID),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.rubrik_azure_archival_location.by_id", tfjsonpath.New(keyCloudAccountID),
-					"data.rubrik_azure_archival_location.by_name", tfjsonpath.New(keyCloudAccountID),
+					"data.rubrik_azure_archival_location.by_id", tfjsonpath.New(shared.KeyCloudAccountID),
+					"data.rubrik_azure_archival_location.by_name", tfjsonpath.New(shared.KeyCloudAccountID),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.rubrik_azure_archival_location.by_id", tfjsonpath.New(keyName),
-					"data.rubrik_azure_archival_location.by_name", tfjsonpath.New(keyName),
+					"data.rubrik_azure_archival_location.by_id", tfjsonpath.New(shared.KeyName),
+					"data.rubrik_azure_archival_location.by_name", tfjsonpath.New(shared.KeyName),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.rubrik_azure_archival_location.by_id", tfjsonpath.New(keyStorageAccountRegion),
-					"data.rubrik_azure_archival_location.by_name", tfjsonpath.New(keyStorageAccountRegion),
+					"data.rubrik_azure_archival_location.by_id", tfjsonpath.New(shared.KeyStorageAccountRegion),
+					"data.rubrik_azure_archival_location.by_name", tfjsonpath.New(shared.KeyStorageAccountRegion),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.rubrik_azure_archival_location.by_id", tfjsonpath.New(keyLocationTemplate),
-					"data.rubrik_azure_archival_location.by_name", tfjsonpath.New(keyLocationTemplate),
+					"data.rubrik_azure_archival_location.by_id", tfjsonpath.New(shared.KeyLocationTemplate),
+					"data.rubrik_azure_archival_location.by_name", tfjsonpath.New(shared.KeyLocationTemplate),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.rubrik_azure_archival_location.by_id", tfjsonpath.New(keyStorageTier),
-					"data.rubrik_azure_archival_location.by_name", tfjsonpath.New(keyStorageTier),
+					"data.rubrik_azure_archival_location.by_id", tfjsonpath.New(shared.KeyStorageTier),
+					"data.rubrik_azure_archival_location.by_name", tfjsonpath.New(shared.KeyStorageTier),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.rubrik_azure_archival_location.by_id", tfjsonpath.New(keyStorageAccountTags),
-					"data.rubrik_azure_archival_location.by_name", tfjsonpath.New(keyStorageAccountTags),
+					"data.rubrik_azure_archival_location.by_id", tfjsonpath.New(shared.KeyStorageAccountTags),
+					"data.rubrik_azure_archival_location.by_name", tfjsonpath.New(shared.KeyStorageAccountTags),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.rubrik_azure_archival_location.by_id", tfjsonpath.New(keyCustomerManagedKey),
-					"data.rubrik_azure_archival_location.by_name", tfjsonpath.New(keyCustomerManagedKey),
+					"data.rubrik_azure_archival_location.by_id", tfjsonpath.New(shared.KeyCustomerManagedKey),
+					"data.rubrik_azure_archival_location.by_name", tfjsonpath.New(shared.KeyCustomerManagedKey),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.rubrik_azure_archival_location.by_id", tfjsonpath.New(keyConnectionStatus),
-					"data.rubrik_azure_archival_location.by_name", tfjsonpath.New(keyConnectionStatus),
+					"data.rubrik_azure_archival_location.by_id", tfjsonpath.New(shared.KeyConnectionStatus),
+					"data.rubrik_azure_archival_location.by_name", tfjsonpath.New(shared.KeyConnectionStatus),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.rubrik_azure_archival_location.by_id", tfjsonpath.New(keyContainerName),
-					"data.rubrik_azure_archival_location.by_name", tfjsonpath.New(keyContainerName),
+					"data.rubrik_azure_archival_location.by_id", tfjsonpath.New(shared.KeyContainerName),
+					"data.rubrik_azure_archival_location.by_name", tfjsonpath.New(shared.KeyContainerName),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.rubrik_azure_archival_location.by_id", tfjsonpath.New(keyNetworkAccessType),
-					"data.rubrik_azure_archival_location.by_name", tfjsonpath.New(keyNetworkAccessType),
+					"data.rubrik_azure_archival_location.by_id", tfjsonpath.New(shared.KeyNetworkAccessType),
+					"data.rubrik_azure_archival_location.by_name", tfjsonpath.New(shared.KeyNetworkAccessType),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.rubrik_azure_archival_location.by_id", tfjsonpath.New(keyRedundancy),
-					"data.rubrik_azure_archival_location.by_name", tfjsonpath.New(keyRedundancy),
+					"data.rubrik_azure_archival_location.by_id", tfjsonpath.New(shared.KeyRedundancy),
+					"data.rubrik_azure_archival_location.by_name", tfjsonpath.New(shared.KeyRedundancy),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.rubrik_azure_archival_location.by_id", tfjsonpath.New(keyStorageAccountNamePrefix),
-					"data.rubrik_azure_archival_location.by_name", tfjsonpath.New(keyStorageAccountNamePrefix),
+					"data.rubrik_azure_archival_location.by_id", tfjsonpath.New(shared.KeyStorageAccountNamePrefix),
+					"data.rubrik_azure_archival_location.by_name", tfjsonpath.New(shared.KeyStorageAccountNamePrefix),
 					compare.ValuesSame()),
 			},
 		}, {
 			// Verify that the data source reads the storage account tags.
 			Config: conf,
-			ConfigVariables: testVariables(t, vars, config.Variables{
+			ConfigVariables: acctest.Variables(t, vars, config.Variables{
 				"storage_account_tags": config.MapVariable(map[string]config.Variable{
 					"environment": config.StringVariable("test"),
 				}),
@@ -315,18 +317,18 @@ func TestAccAzureArchivalLocationDataSource(t *testing.T) {
 			ConfigStateChecks: []statecheck.StateCheck{
 				// By ID.
 				statecheck.ExpectKnownValue("data.rubrik_azure_archival_location.by_id",
-					tfjsonpath.New(keyStorageAccountTags), knownvalue.MapExact(map[string]knownvalue.Check{
+					tfjsonpath.New(shared.KeyStorageAccountTags), knownvalue.MapExact(map[string]knownvalue.Check{
 						"environment": knownvalue.StringExact("test"),
 					})),
 				// By archival location ID.
 				statecheck.CompareValuePairs(
-					"data.rubrik_azure_archival_location.by_id", tfjsonpath.New(keyStorageAccountTags),
-					"data.rubrik_azure_archival_location.by_archival_location_id", tfjsonpath.New(keyStorageAccountTags),
+					"data.rubrik_azure_archival_location.by_id", tfjsonpath.New(shared.KeyStorageAccountTags),
+					"data.rubrik_azure_archival_location.by_archival_location_id", tfjsonpath.New(shared.KeyStorageAccountTags),
 					compare.ValuesSame()),
 				// By name.
 				statecheck.CompareValuePairs(
-					"data.rubrik_azure_archival_location.by_id", tfjsonpath.New(keyStorageAccountTags),
-					"data.rubrik_azure_archival_location.by_name", tfjsonpath.New(keyStorageAccountTags),
+					"data.rubrik_azure_archival_location.by_id", tfjsonpath.New(shared.KeyStorageAccountTags),
+					"data.rubrik_azure_archival_location.by_name", tfjsonpath.New(shared.KeyStorageAccountTags),
 					compare.ValuesSame()),
 			},
 		}},
@@ -337,10 +339,10 @@ func TestAccAzureArchivalLocationDataSource(t *testing.T) {
 // migrated azure_archival_location data source is backwards compatible with
 // the SDKv2 provider, both without and with storage account tags.
 func TestAccAzureArchivalLocationDataSource_FrameworkMigration(t *testing.T) {
-	skipUnlessAzureArchivalDefined(t)
+	acctest.SkipUnlessAzureArchivalDefined(t)
 
-	name := testUniqueName(t)
-	prefix := testUniqueStorageAccountNamePrefix(t)
+	name := acctest.UniqueName(t)
+	prefix := acctest.UniqueStorageAccountNamePrefix(t)
 
 	const conf = `
 		variable "credentials" {
@@ -417,13 +419,13 @@ func TestAccAzureArchivalLocationDataSource_FrameworkMigration(t *testing.T) {
 	`
 
 	vars := config.Variables{
-		"credentials":                 config.StringVariable(testAzureCredentials(t)),
-		"tenant_domain":               config.StringVariable(testAzureTenantDomain(t)),
-		"subscription_id":             config.StringVariable(testAzureSubscriptionID(t)),
-		"subscription_name":           config.StringVariable(testAzureSubscriptionName(t)),
-		"region":                      config.StringVariable(testAzureArchivalRegion(t)),
-		"resource_group_name":         config.StringVariable(testAzureArchivalResourceGroupName(t)),
-		"resource_group_region":       config.StringVariable(testAzureArchivalResourceGroupRegion(t)),
+		"credentials":                 config.StringVariable(acctest.AzureCredentials(t)),
+		"tenant_domain":               config.StringVariable(acctest.AzureTenantDomain(t)),
+		"subscription_id":             config.StringVariable(acctest.AzureSubscriptionID(t)),
+		"subscription_name":           config.StringVariable(acctest.AzureSubscriptionName(t)),
+		"region":                      config.StringVariable(acctest.AzureArchivalRegion(t)),
+		"resource_group_name":         config.StringVariable(acctest.AzureArchivalResourceGroupName(t)),
+		"resource_group_region":       config.StringVariable(acctest.AzureArchivalResourceGroupRegion(t)),
 		"name":                        config.StringVariable(name),
 		"storage_account_name_prefix": config.StringVariable(prefix),
 		"storage_account_tags":        config.MapVariable(map[string]config.Variable{}),
@@ -438,8 +440,8 @@ func TestAccAzureArchivalLocationDataSource_FrameworkMigration(t *testing.T) {
 		},
 		ProtoV6ProviderFactories: protoV6ProviderFactories,
 		CheckDestroy: resource.ComposeAggregateTestCheckFunc(
-			azureArchivalLocationCheckDestroy(t),
-			azureSubscriptionCheckDestroy(t),
+			acctest.AzureArchivalLocationCheckDestroy(t),
+			acctest.AzureSubscriptionCheckDestroy(t),
 		),
 		Steps: []resource.TestStep{{
 			// Verify that the two data sources are equal for an archival
@@ -449,83 +451,83 @@ func TestAccAzureArchivalLocationDataSource_FrameworkMigration(t *testing.T) {
 			ConfigVariables: vars,
 			ConfigStateChecks: []statecheck.StateCheck{
 				statecheck.CompareValuePairs(
-					"rubrik_azure_archival_location.location", tfjsonpath.New(keyID),
-					"data.rubrik_azure_archival_location.new", tfjsonpath.New(keyID),
+					"rubrik_azure_archival_location.location", tfjsonpath.New(shared.KeyID),
+					"data.rubrik_azure_archival_location.new", tfjsonpath.New(shared.KeyID),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.rubrik_azure_archival_location.old", tfjsonpath.New(keyID),
-					"data.rubrik_azure_archival_location.new", tfjsonpath.New(keyID),
+					"data.rubrik_azure_archival_location.old", tfjsonpath.New(shared.KeyID),
+					"data.rubrik_azure_archival_location.new", tfjsonpath.New(shared.KeyID),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.rubrik_azure_archival_location.old", tfjsonpath.New(keyArchivalLocationID),
-					"data.rubrik_azure_archival_location.new", tfjsonpath.New(keyArchivalLocationID),
+					"data.rubrik_azure_archival_location.old", tfjsonpath.New(shared.KeyArchivalLocationID),
+					"data.rubrik_azure_archival_location.new", tfjsonpath.New(shared.KeyArchivalLocationID),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.rubrik_azure_archival_location.old", tfjsonpath.New(keyCloudAccountID),
-					"data.rubrik_azure_archival_location.new", tfjsonpath.New(keyCloudAccountID),
+					"data.rubrik_azure_archival_location.old", tfjsonpath.New(shared.KeyCloudAccountID),
+					"data.rubrik_azure_archival_location.new", tfjsonpath.New(shared.KeyCloudAccountID),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.rubrik_azure_archival_location.old", tfjsonpath.New(keyName),
-					"data.rubrik_azure_archival_location.new", tfjsonpath.New(keyName),
+					"data.rubrik_azure_archival_location.old", tfjsonpath.New(shared.KeyName),
+					"data.rubrik_azure_archival_location.new", tfjsonpath.New(shared.KeyName),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.rubrik_azure_archival_location.old", tfjsonpath.New(keyStorageAccountRegion),
-					"data.rubrik_azure_archival_location.new", tfjsonpath.New(keyStorageAccountRegion),
+					"data.rubrik_azure_archival_location.old", tfjsonpath.New(shared.KeyStorageAccountRegion),
+					"data.rubrik_azure_archival_location.new", tfjsonpath.New(shared.KeyStorageAccountRegion),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.rubrik_azure_archival_location.old", tfjsonpath.New(keyLocationTemplate),
-					"data.rubrik_azure_archival_location.new", tfjsonpath.New(keyLocationTemplate),
+					"data.rubrik_azure_archival_location.old", tfjsonpath.New(shared.KeyLocationTemplate),
+					"data.rubrik_azure_archival_location.new", tfjsonpath.New(shared.KeyLocationTemplate),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.rubrik_azure_archival_location.old", tfjsonpath.New(keyStorageTier),
-					"data.rubrik_azure_archival_location.new", tfjsonpath.New(keyStorageTier),
+					"data.rubrik_azure_archival_location.old", tfjsonpath.New(shared.KeyStorageTier),
+					"data.rubrik_azure_archival_location.new", tfjsonpath.New(shared.KeyStorageTier),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.rubrik_azure_archival_location.old", tfjsonpath.New(keyStorageAccountTags),
-					"data.rubrik_azure_archival_location.new", tfjsonpath.New(keyStorageAccountTags),
+					"data.rubrik_azure_archival_location.old", tfjsonpath.New(shared.KeyStorageAccountTags),
+					"data.rubrik_azure_archival_location.new", tfjsonpath.New(shared.KeyStorageAccountTags),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.rubrik_azure_archival_location.old", tfjsonpath.New(keyCustomerManagedKey),
-					"data.rubrik_azure_archival_location.new", tfjsonpath.New(keyCustomerManagedKey),
+					"data.rubrik_azure_archival_location.old", tfjsonpath.New(shared.KeyCustomerManagedKey),
+					"data.rubrik_azure_archival_location.new", tfjsonpath.New(shared.KeyCustomerManagedKey),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.rubrik_azure_archival_location.old", tfjsonpath.New(keyConnectionStatus),
-					"data.rubrik_azure_archival_location.new", tfjsonpath.New(keyConnectionStatus),
+					"data.rubrik_azure_archival_location.old", tfjsonpath.New(shared.KeyConnectionStatus),
+					"data.rubrik_azure_archival_location.new", tfjsonpath.New(shared.KeyConnectionStatus),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.rubrik_azure_archival_location.old", tfjsonpath.New(keyContainerName),
-					"data.rubrik_azure_archival_location.new", tfjsonpath.New(keyContainerName),
+					"data.rubrik_azure_archival_location.old", tfjsonpath.New(shared.KeyContainerName),
+					"data.rubrik_azure_archival_location.new", tfjsonpath.New(shared.KeyContainerName),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.rubrik_azure_archival_location.old", tfjsonpath.New(keyNetworkAccessType),
-					"data.rubrik_azure_archival_location.new", tfjsonpath.New(keyNetworkAccessType),
+					"data.rubrik_azure_archival_location.old", tfjsonpath.New(shared.KeyNetworkAccessType),
+					"data.rubrik_azure_archival_location.new", tfjsonpath.New(shared.KeyNetworkAccessType),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.rubrik_azure_archival_location.old", tfjsonpath.New(keyRedundancy),
-					"data.rubrik_azure_archival_location.new", tfjsonpath.New(keyRedundancy),
+					"data.rubrik_azure_archival_location.old", tfjsonpath.New(shared.KeyRedundancy),
+					"data.rubrik_azure_archival_location.new", tfjsonpath.New(shared.KeyRedundancy),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.rubrik_azure_archival_location.old", tfjsonpath.New(keyStorageAccountNamePrefix),
-					"data.rubrik_azure_archival_location.new", tfjsonpath.New(keyStorageAccountNamePrefix),
+					"data.rubrik_azure_archival_location.old", tfjsonpath.New(shared.KeyStorageAccountNamePrefix),
+					"data.rubrik_azure_archival_location.new", tfjsonpath.New(shared.KeyStorageAccountNamePrefix),
 					compare.ValuesSame()),
 			},
 		}, {
 			// Verify that the two data sources are equal for an archival
 			// location with storage account tags.
 			Config: conf,
-			ConfigVariables: testVariables(t, vars, config.Variables{
+			ConfigVariables: acctest.Variables(t, vars, config.Variables{
 				"storage_account_tags": config.MapVariable(map[string]config.Variable{
 					"environment": config.StringVariable("test"),
 				}),
 			}),
 			ConfigStateChecks: []statecheck.StateCheck{
 				statecheck.ExpectKnownValue("data.rubrik_azure_archival_location.new",
-					tfjsonpath.New(keyStorageAccountTags), knownvalue.MapExact(map[string]knownvalue.Check{
+					tfjsonpath.New(shared.KeyStorageAccountTags), knownvalue.MapExact(map[string]knownvalue.Check{
 						"environment": knownvalue.StringExact("test"),
 					})),
 				statecheck.CompareValuePairs(
-					"data.rubrik_azure_archival_location.old", tfjsonpath.New(keyStorageAccountTags),
-					"data.rubrik_azure_archival_location.new", tfjsonpath.New(keyStorageAccountTags),
+					"data.rubrik_azure_archival_location.old", tfjsonpath.New(shared.KeyStorageAccountTags),
+					"data.rubrik_azure_archival_location.new", tfjsonpath.New(shared.KeyStorageAccountTags),
 					compare.ValuesSame()),
 			},
 		}},

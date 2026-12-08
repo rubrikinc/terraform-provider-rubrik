@@ -30,15 +30,17 @@ import (
 	"github.com/hashicorp/terraform-plugin-testing/plancheck"
 	"github.com/hashicorp/terraform-plugin-testing/statecheck"
 	"github.com/hashicorp/terraform-plugin-testing/tfjsonpath"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/acctest"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/shared"
 )
 
 // TestAccGCPKeyManagerResource onboards the GCP project with the UEM key
 // management feature, registers a key manager, updates and imports it.
 func TestAccGCPKeyManagerResource(t *testing.T) {
-	skipUnlessGCPKMSDefined(t)
-	skipUnlessFeatureEnabled(t, FeatureFlagUnifiedEncryptionManagement)
+	acctest.SkipUnlessGCPKMSDefined(t)
+	acctest.SkipUnlessFeatureEnabled(t, shared.FeatureFlagUnifiedEncryptionManagement)
 
-	name := testUniqueName(t)
+	name := acctest.UniqueName(t)
 
 	const conf = `
 		variable "credentials" {
@@ -97,53 +99,53 @@ func TestAccGCPKeyManagerResource(t *testing.T) {
 	resource.Test(t, resource.TestCase{
 		ProtoV6ProviderFactories: protoV6ProviderFactories,
 		CheckDestroy: resource.ComposeAggregateTestCheckFunc(
-			gcpKeyManagerCheckDestroy(t),
-			gcpProjectCheckDestroy(t),
+			acctest.GCPKeyManagerCheckDestroy(t),
+			acctest.GCPProjectCheckDestroy(t),
 		),
 		Steps: []resource.TestStep{{
 			// Verify that a key manager can be registered for the project.
 			Config: conf,
 			ConfigVariables: config.Variables{
-				"credentials":    config.StringVariable(testGCPCredentials(t)),
-				"project_id":     config.StringVariable(testGCPProjectID(t)),
-				"project_name":   config.StringVariable(testGCPProjectName(t)),
-				"project_number": config.StringVariable(testGCPProjectNumber(t)),
-				"kms_region":     config.StringVariable(testGCPKMSRegion(t)),
-				"key_ring":       config.StringVariable(testGCPKMSKeyRing(t)),
+				"credentials":    config.StringVariable(acctest.GCPCredentials(t)),
+				"project_id":     config.StringVariable(acctest.GCPProjectID(t)),
+				"project_name":   config.StringVariable(acctest.GCPProjectName(t)),
+				"project_number": config.StringVariable(acctest.GCPProjectNumber(t)),
+				"kms_region":     config.StringVariable(acctest.GCPKMSRegion(t)),
+				"key_ring":       config.StringVariable(acctest.GCPKMSKeyRing(t)),
 				"name":           config.StringVariable(name),
 				"description":    config.StringVariable("Test key manager."),
 			},
 			ConfigStateChecks: []statecheck.StateCheck{
-				statecheck.ExpectKnownValue("rubrik_gcp_key_manager.key_manager", tfjsonpath.New(keyID),
-					NonNullUUID()),
-				statecheck.ExpectKnownValue("rubrik_gcp_key_manager.key_manager", tfjsonpath.New(keyName),
+				statecheck.ExpectKnownValue("rubrik_gcp_key_manager.key_manager", tfjsonpath.New(shared.KeyID),
+					acctest.NonNullUUID()),
+				statecheck.ExpectKnownValue("rubrik_gcp_key_manager.key_manager", tfjsonpath.New(shared.KeyName),
 					knownvalue.StringExact(name)),
-				statecheck.ExpectKnownValue("rubrik_gcp_key_manager.key_manager", tfjsonpath.New(keyDescription),
+				statecheck.ExpectKnownValue("rubrik_gcp_key_manager.key_manager", tfjsonpath.New(shared.KeyDescription),
 					knownvalue.StringExact("Test key manager.")),
-				statecheck.ExpectKnownValue("rubrik_gcp_key_manager.key_manager", tfjsonpath.New(keyRegion),
-					knownvalue.StringExact(testGCPKMSRegion(t))),
-				statecheck.ExpectKnownValue("rubrik_gcp_key_manager.key_manager", tfjsonpath.New(keyKeyRing),
-					knownvalue.StringExact(testGCPKMSKeyRing(t))),
+				statecheck.ExpectKnownValue("rubrik_gcp_key_manager.key_manager", tfjsonpath.New(shared.KeyRegion),
+					knownvalue.StringExact(acctest.GCPKMSRegion(t))),
+				statecheck.ExpectKnownValue("rubrik_gcp_key_manager.key_manager", tfjsonpath.New(shared.KeyKeyRing),
+					knownvalue.StringExact(acctest.GCPKMSKeyRing(t))),
 				statecheck.CompareValuePairs(
-					"rubrik_gcp_project.project", tfjsonpath.New(keyID),
-					"rubrik_gcp_key_manager.key_manager", tfjsonpath.New(keyCloudAccountID),
+					"rubrik_gcp_project.project", tfjsonpath.New(shared.KeyID),
+					"rubrik_gcp_key_manager.key_manager", tfjsonpath.New(shared.KeyCloudAccountID),
 					compare.ValuesSame()),
 				statecheck.ExpectIdentity("rubrik_gcp_key_manager.key_manager", map[string]knownvalue.Check{
-					keyID: NonNullUUID(),
+					shared.KeyID: acctest.NonNullUUID(),
 				}),
 				statecheck.ExpectIdentityValueMatchesState("rubrik_gcp_key_manager.key_manager",
-					tfjsonpath.New(keyID)),
+					tfjsonpath.New(shared.KeyID)),
 			},
 		}, {
 			// Verify that the name and the description are updated in place.
 			Config: conf,
 			ConfigVariables: config.Variables{
-				"credentials":    config.StringVariable(testGCPCredentials(t)),
-				"project_id":     config.StringVariable(testGCPProjectID(t)),
-				"project_name":   config.StringVariable(testGCPProjectName(t)),
-				"project_number": config.StringVariable(testGCPProjectNumber(t)),
-				"kms_region":     config.StringVariable(testGCPKMSRegion(t)),
-				"key_ring":       config.StringVariable(testGCPKMSKeyRing(t)),
+				"credentials":    config.StringVariable(acctest.GCPCredentials(t)),
+				"project_id":     config.StringVariable(acctest.GCPProjectID(t)),
+				"project_name":   config.StringVariable(acctest.GCPProjectName(t)),
+				"project_number": config.StringVariable(acctest.GCPProjectNumber(t)),
+				"kms_region":     config.StringVariable(acctest.GCPKMSRegion(t)),
+				"key_ring":       config.StringVariable(acctest.GCPKMSKeyRing(t)),
 				"name":           config.StringVariable(name + " Update"),
 				"description":    config.StringVariable("Updated test key manager."),
 			},
@@ -154,23 +156,23 @@ func TestAccGCPKeyManagerResource(t *testing.T) {
 				},
 			},
 			ConfigStateChecks: []statecheck.StateCheck{
-				statecheck.ExpectKnownValue("rubrik_gcp_key_manager.key_manager", tfjsonpath.New(keyName),
+				statecheck.ExpectKnownValue("rubrik_gcp_key_manager.key_manager", tfjsonpath.New(shared.KeyName),
 					knownvalue.StringExact(name+" Update")),
-				statecheck.ExpectKnownValue("rubrik_gcp_key_manager.key_manager", tfjsonpath.New(keyDescription),
+				statecheck.ExpectKnownValue("rubrik_gcp_key_manager.key_manager", tfjsonpath.New(shared.KeyDescription),
 					knownvalue.StringExact("Updated test key manager.")),
 				statecheck.ExpectIdentityValueMatchesState("rubrik_gcp_key_manager.key_manager",
-					tfjsonpath.New(keyID)),
+					tfjsonpath.New(shared.KeyID)),
 			},
 		}, {
 			// Terraform import.
 			ResourceName: "rubrik_gcp_key_manager.key_manager",
 			ConfigVariables: config.Variables{
-				"credentials":    config.StringVariable(testGCPCredentials(t)),
-				"project_id":     config.StringVariable(testGCPProjectID(t)),
-				"project_name":   config.StringVariable(testGCPProjectName(t)),
-				"project_number": config.StringVariable(testGCPProjectNumber(t)),
-				"kms_region":     config.StringVariable(testGCPKMSRegion(t)),
-				"key_ring":       config.StringVariable(testGCPKMSKeyRing(t)),
+				"credentials":    config.StringVariable(acctest.GCPCredentials(t)),
+				"project_id":     config.StringVariable(acctest.GCPProjectID(t)),
+				"project_name":   config.StringVariable(acctest.GCPProjectName(t)),
+				"project_number": config.StringVariable(acctest.GCPProjectNumber(t)),
+				"kms_region":     config.StringVariable(acctest.GCPKMSRegion(t)),
+				"key_ring":       config.StringVariable(acctest.GCPKMSKeyRing(t)),
 				"name":           config.StringVariable(name + " Update"),
 				"description":    config.StringVariable("Updated test key manager."),
 			},
@@ -181,12 +183,12 @@ func TestAccGCPKeyManagerResource(t *testing.T) {
 			// import {} block with id attribute.
 			ResourceName: "rubrik_gcp_key_manager.key_manager",
 			ConfigVariables: config.Variables{
-				"credentials":    config.StringVariable(testGCPCredentials(t)),
-				"project_id":     config.StringVariable(testGCPProjectID(t)),
-				"project_name":   config.StringVariable(testGCPProjectName(t)),
-				"project_number": config.StringVariable(testGCPProjectNumber(t)),
-				"kms_region":     config.StringVariable(testGCPKMSRegion(t)),
-				"key_ring":       config.StringVariable(testGCPKMSKeyRing(t)),
+				"credentials":    config.StringVariable(acctest.GCPCredentials(t)),
+				"project_id":     config.StringVariable(acctest.GCPProjectID(t)),
+				"project_name":   config.StringVariable(acctest.GCPProjectName(t)),
+				"project_number": config.StringVariable(acctest.GCPProjectNumber(t)),
+				"kms_region":     config.StringVariable(acctest.GCPKMSRegion(t)),
+				"key_ring":       config.StringVariable(acctest.GCPKMSKeyRing(t)),
 				"name":           config.StringVariable(name + " Update"),
 				"description":    config.StringVariable("Updated test key manager."),
 			},
@@ -201,12 +203,12 @@ func TestAccGCPKeyManagerResource(t *testing.T) {
 			// import {} block with identity attribute.
 			ResourceName: "rubrik_gcp_key_manager.key_manager",
 			ConfigVariables: config.Variables{
-				"credentials":    config.StringVariable(testGCPCredentials(t)),
-				"project_id":     config.StringVariable(testGCPProjectID(t)),
-				"project_name":   config.StringVariable(testGCPProjectName(t)),
-				"project_number": config.StringVariable(testGCPProjectNumber(t)),
-				"kms_region":     config.StringVariable(testGCPKMSRegion(t)),
-				"key_ring":       config.StringVariable(testGCPKMSKeyRing(t)),
+				"credentials":    config.StringVariable(acctest.GCPCredentials(t)),
+				"project_id":     config.StringVariable(acctest.GCPProjectID(t)),
+				"project_name":   config.StringVariable(acctest.GCPProjectName(t)),
+				"project_number": config.StringVariable(acctest.GCPProjectNumber(t)),
+				"kms_region":     config.StringVariable(acctest.GCPKMSRegion(t)),
+				"key_ring":       config.StringVariable(acctest.GCPKMSKeyRing(t)),
 				"name":           config.StringVariable(name + " Update"),
 				"description":    config.StringVariable("Updated test key manager."),
 			},

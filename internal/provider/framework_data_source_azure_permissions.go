@@ -35,6 +35,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-log/tflog"
 	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/azure"
 	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/graphql/core"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/shared"
 )
 
 const dataSourceAzurePermissionsDescription = `
@@ -65,7 +66,7 @@ var (
 )
 
 type azurePermissionsDataSource struct {
-	client *client
+	client *shared.Client
 	prefix string
 }
 
@@ -90,131 +91,131 @@ type azurePermissionsModel struct {
 }
 
 func newAzurePermissionsDataSource() datasource.DataSource {
-	return &azurePermissionsDataSource{prefix: keyRubrik}
+	return &azurePermissionsDataSource{prefix: shared.KeyRubrik}
 }
 
 func newPolarisAzurePermissionsDataSource() datasource.DataSource {
-	return &azurePermissionsDataSource{prefix: keyPolaris}
+	return &azurePermissionsDataSource{prefix: shared.KeyPolaris}
 }
 
 func (d *azurePermissionsDataSource) Metadata(ctx context.Context, req datasource.MetadataRequest, res *datasource.MetadataResponse) {
 	tflog.Trace(ctx, "azurePermissionsDataSource.Metadata")
 
-	res.TypeName = d.prefix + "_" + keyAzurePermissions
+	res.TypeName = d.prefix + "_" + shared.KeyAzurePermissions
 }
 
 func (d *azurePermissionsDataSource) Schema(ctx context.Context, _ datasource.SchemaRequest, res *datasource.SchemaResponse) {
 	tflog.Trace(ctx, "azurePermissionsDataSource.Schema")
 
 	res.Schema = schema.Schema{
-		Description: description(dataSourceAzurePermissionsDescription),
+		Description: shared.Description(dataSourceAzurePermissionsDescription),
 		Attributes: map[string]schema.Attribute{
-			keyID: schema.StringAttribute{
+			shared.KeyID: schema.StringAttribute{
 				Computed: true,
 				Description: "SHA-256 hash of the required permissions, will be updated as the required permissions " +
 					"changes.",
 			},
-			keyActions: schema.ListAttribute{
+			shared.KeyActions: schema.ListAttribute{
 				ElementType: types.StringType,
 				Computed:    true,
 				Description: "Azure allowed actions. **Deprecated:** use `subscription_actions` and " +
 					"`resource_group_actions` instead.",
 				DeprecationMessage: "Use `subscription_actions` and `resource_group_actions` instead.",
 			},
-			keyDataActions: schema.ListAttribute{
+			shared.KeyDataActions: schema.ListAttribute{
 				ElementType: types.StringType,
 				Computed:    true,
 				Description: "Azure allowed data actions. **Deprecated:** use `subscription_data_actions` and " +
 					"`resource_group_data_actions` instead.",
 				DeprecationMessage: "Use `subscription_data_actions` and `resource_group_data_actions` instead.",
 			},
-			keyFeature: schema.StringAttribute{
+			shared.KeyFeature: schema.StringAttribute{
 				Optional: true,
 				Description: fmt.Sprintf("RSC feature to look up permissions for. %s.",
-					possibleValues(core.AzureSubscriptionFeatureNames())),
+					shared.PossibleValues(core.AzureSubscriptionFeatureNames())),
 				Validators: []validator.String{
 					stringvalidator.OneOf(core.AzureSubscriptionFeatureNames()...),
-					stringvalidator.ExactlyOneOf(path.MatchRoot(keyFeatures)),
+					stringvalidator.ExactlyOneOf(path.MatchRoot(shared.KeyFeatures)),
 				},
 			},
-			keyFeatures: schema.SetAttribute{
+			shared.KeyFeatures: schema.SetAttribute{
 				ElementType: types.StringType,
 				Optional:    true,
 				Description: fmt.Sprintf("RSC features. %s. **Deprecated:** use `feature` instead.",
-					possibleValues(core.AzureSubscriptionFeatureNames())),
+					shared.PossibleValues(core.AzureSubscriptionFeatureNames())),
 				DeprecationMessage: "Use `feature` instead",
 				Validators: []validator.Set{
 					setvalidator.SizeAtLeast(1),
 					setvalidator.ValueStringsAre(stringvalidator.OneOf(core.AzureSubscriptionFeatureNames()...)),
 				},
 			},
-			keyHash: schema.StringAttribute{
+			shared.KeyHash: schema.StringAttribute{
 				Computed: true,
 				Description: "SHA-256 hash of the permissions, can be used to detect changes to the permissions. " +
 					"**Deprecated:** use `id` instead.",
 				DeprecationMessage: "Use `id` instead.",
 			},
-			keyNotActions: schema.ListAttribute{
+			shared.KeyNotActions: schema.ListAttribute{
 				ElementType: types.StringType,
 				Computed:    true,
 				Description: "Azure disallowed actions. **Deprecated:** use `subscription_not_actions` and " +
 					"`resource_group_not_actions` instead.",
 				DeprecationMessage: "Use `subscription_not_actions` and `resource_group_not_actions` instead.",
 			},
-			keyNotDataActions: schema.ListAttribute{
+			shared.KeyNotDataActions: schema.ListAttribute{
 				ElementType: types.StringType,
 				Computed:    true,
 				Description: "Azure disallowed data actions. **Deprecated:** use `subscription_not_data_actions` and " +
 					"`resource_group_not_data_actions` instead.",
 				DeprecationMessage: "Use `subscription_not_data_actions` and `resource_group_not_data_actions` instead.",
 			},
-			keyPermissionGroups: schema.SetAttribute{
+			shared.KeyPermissionGroups: schema.SetAttribute{
 				ElementType: types.StringType,
 				Optional:    true,
 				Description: fmt.Sprintf("Permission groups for the RSC feature. %s.",
-					possibleValues(core.AzureSubscriptionPermissionGroupNames())),
+					shared.PossibleValues(core.AzureSubscriptionPermissionGroupNames())),
 				Validators: []validator.Set{
 					setvalidator.ValueStringsAre(stringvalidator.OneOf(core.AzureSubscriptionPermissionGroupNames()...)),
-					setvalidator.ConflictsWith(path.MatchRoot(keyFeatures)),
-					setvalidator.AlsoRequires(path.MatchRoot(keyFeature)),
+					setvalidator.ConflictsWith(path.MatchRoot(shared.KeyFeatures)),
+					setvalidator.AlsoRequires(path.MatchRoot(shared.KeyFeature)),
 				},
 			},
-			keyResourceGroupActions: schema.ListAttribute{
+			shared.KeyResourceGroupActions: schema.ListAttribute{
 				ElementType: types.StringType,
 				Computed:    true,
 				Description: "Azure allowed actions on the resource group level.",
 			},
-			keyResourceGroupDataActions: schema.ListAttribute{
+			shared.KeyResourceGroupDataActions: schema.ListAttribute{
 				ElementType: types.StringType,
 				Computed:    true,
 				Description: "Azure allowed data actions on the resource group level.",
 			},
-			keyResourceGroupNotActions: schema.ListAttribute{
+			shared.KeyResourceGroupNotActions: schema.ListAttribute{
 				ElementType: types.StringType,
 				Computed:    true,
 				Description: "Azure disallowed actions on the resource group level.",
 			},
-			keyResourceGroupNotDataActions: schema.ListAttribute{
+			shared.KeyResourceGroupNotDataActions: schema.ListAttribute{
 				ElementType: types.StringType,
 				Computed:    true,
 				Description: "Azure disallowed data actions on the resource group level.",
 			},
-			keySubscriptionActions: schema.ListAttribute{
+			shared.KeySubscriptionActions: schema.ListAttribute{
 				ElementType: types.StringType,
 				Computed:    true,
 				Description: "Azure allowed actions on the subscription level.",
 			},
-			keySubscriptionDataActions: schema.ListAttribute{
+			shared.KeySubscriptionDataActions: schema.ListAttribute{
 				ElementType: types.StringType,
 				Computed:    true,
 				Description: "Azure allowed data actions on the subscription level.",
 			},
-			keySubscriptionNotActions: schema.ListAttribute{
+			shared.KeySubscriptionNotActions: schema.ListAttribute{
 				ElementType: types.StringType,
 				Computed:    true,
 				Description: "Azure disallowed actions on the subscription level.",
 			},
-			keySubscriptionNotDataActions: schema.ListAttribute{
+			shared.KeySubscriptionNotDataActions: schema.ListAttribute{
 				ElementType: types.StringType,
 				Computed:    true,
 				Description: "Azure disallowed data actions on the subscription level.",
@@ -222,7 +223,7 @@ func (d *azurePermissionsDataSource) Schema(ctx context.Context, _ datasource.Sc
 		},
 	}
 
-	if d.prefix == keyPolaris {
+	if d.prefix == shared.KeyPolaris {
 		res.Schema.DeprecationMessage = "use the `rubrik_azure_permissions` data source instead."
 	}
 }
@@ -233,7 +234,7 @@ func (d *azurePermissionsDataSource) Configure(ctx context.Context, req datasour
 	if req.ProviderData == nil {
 		return
 	}
-	d.client = req.ProviderData.(*client)
+	d.client = req.ProviderData.(*shared.Client)
 }
 
 func (d *azurePermissionsDataSource) Read(ctx context.Context, req datasource.ReadRequest, res *datasource.ReadResponse) {
@@ -245,7 +246,7 @@ func (d *azurePermissionsDataSource) Read(ctx context.Context, req datasource.Re
 		return
 	}
 
-	polarisClient, err := d.client.polaris()
+	polarisClient, err := d.client.Polaris()
 	if err != nil {
 		res.Diagnostics.AddError("RSC client error", err.Error())
 		return
@@ -255,7 +256,7 @@ func (d *azurePermissionsDataSource) Read(ctx context.Context, req datasource.Re
 	var perms []azure.Permissions
 	var groups []azure.PermissionGroupWithVersion
 	if !config.Feature.IsNull() {
-		if err := checkFeaturePermissionGroups(core.AzureSubscriptionFeatures(), config.Feature.ValueString(), config.PermissionGroups); err != nil {
+		if err := shared.CheckFeaturePermissionGroups(core.AzureSubscriptionFeatures(), config.Feature.ValueString(), config.PermissionGroups); err != nil {
 			res.Diagnostics.AddError("Invalid permission group", err.Error())
 			return
 		}

@@ -32,6 +32,8 @@ import (
 	"github.com/hashicorp/terraform-plugin-testing/statecheck"
 	"github.com/hashicorp/terraform-plugin-testing/tfjsonpath"
 	"github.com/hashicorp/terraform-plugin-testing/tfversion"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/acctest"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/shared"
 )
 
 // gcpExocomputeTestProject is the GCP project onboarded with the Exocompute
@@ -104,13 +106,13 @@ func TestAccGCPExocomputeResource(t *testing.T) {
 
 	vars := func(secondaryRangeName string, triggerHealthCheck bool) config.Variables {
 		v := config.Variables{
-			"credentials":    config.StringVariable(testGCPCredentials(t)),
-			"project_id":     config.StringVariable(testGCPProjectID(t)),
-			"project_name":   config.StringVariable(testGCPProjectName(t)),
-			"project_number": config.StringVariable(testGCPProjectNumber(t)),
-			"region":         config.StringVariable(testGCPExocomputeRegion(t)),
-			"subnet_name":    config.StringVariable(testGCPExocomputeSubnetName(t)),
-			"vpc_name":       config.StringVariable(testGCPExocomputeVPCName(t)),
+			"credentials":    config.StringVariable(acctest.GCPCredentials(t)),
+			"project_id":     config.StringVariable(acctest.GCPProjectID(t)),
+			"project_name":   config.StringVariable(acctest.GCPProjectName(t)),
+			"project_number": config.StringVariable(acctest.GCPProjectNumber(t)),
+			"region":         config.StringVariable(acctest.GCPExocomputeRegion(t)),
+			"subnet_name":    config.StringVariable(acctest.GCPExocomputeSubnetName(t)),
+			"vpc_name":       config.StringVariable(acctest.GCPExocomputeVPCName(t)),
 		}
 		if secondaryRangeName != "" {
 			v["secondary_range_name"] = config.StringVariable(secondaryRangeName)
@@ -124,8 +126,8 @@ func TestAccGCPExocomputeResource(t *testing.T) {
 	resource.Test(t, resource.TestCase{
 		ProtoV6ProviderFactories: protoV6ProviderFactories,
 		CheckDestroy: resource.ComposeAggregateTestCheckFunc(
-			gcpExocomputeCheckDestroy(t),
-			gcpProjectCheckDestroy(t),
+			acctest.GCPExocomputeCheckDestroy(t),
+			acctest.GCPProjectCheckDestroy(t),
 		),
 		Steps: []resource.TestStep{{
 			// Verify that the Exocompute configuration is created with the
@@ -133,36 +135,36 @@ func TestAccGCPExocomputeResource(t *testing.T) {
 			Config:          conf,
 			ConfigVariables: vars("", false),
 			ConfigStateChecks: []statecheck.StateCheck{
-				statecheck.ExpectKnownValue("rubrik_gcp_project.project", tfjsonpath.New(keyFeature),
+				statecheck.ExpectKnownValue("rubrik_gcp_project.project", tfjsonpath.New(shared.KeyFeature),
 					knownvalue.SetExact([]knownvalue.Check{
 						knownvalue.ObjectPartial(map[string]knownvalue.Check{
-							keyName:   knownvalue.StringExact("EXOCOMPUTE"),
-							keyStatus: knownvalue.StringExact("CONNECTED"),
+							shared.KeyName:   knownvalue.StringExact("EXOCOMPUTE"),
+							shared.KeyStatus: knownvalue.StringExact("CONNECTED"),
 						}),
 					})),
 				statecheck.CompareValuePairs(
-					"rubrik_gcp_project.project", tfjsonpath.New(keyID),
-					"rubrik_gcp_exocompute.exocompute", tfjsonpath.New(keyCloudAccountID),
+					"rubrik_gcp_project.project", tfjsonpath.New(shared.KeyID),
+					"rubrik_gcp_exocompute.exocompute", tfjsonpath.New(shared.KeyCloudAccountID),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"rubrik_gcp_project.project", tfjsonpath.New(keyID),
-					"rubrik_gcp_exocompute.exocompute", tfjsonpath.New(keyID),
+					"rubrik_gcp_project.project", tfjsonpath.New(shared.KeyID),
+					"rubrik_gcp_exocompute.exocompute", tfjsonpath.New(shared.KeyID),
 					compare.ValuesSame()),
-				statecheck.ExpectKnownValue("rubrik_gcp_exocompute.exocompute", tfjsonpath.New(keyRegionalConfig),
+				statecheck.ExpectKnownValue("rubrik_gcp_exocompute.exocompute", tfjsonpath.New(shared.KeyRegionalConfig),
 					knownvalue.SetExact([]knownvalue.Check{
 						knownvalue.ObjectExact(map[string]knownvalue.Check{
-							keyHostProjectID:      knownvalue.Null(),
-							keyRegion:             knownvalue.StringExact(testGCPExocomputeRegion(t)),
-							keySecondaryRangeName: knownvalue.StringExact(gcpDefaultSecondaryRangeName),
-							keySubnetName:         knownvalue.StringExact(testGCPExocomputeSubnetName(t)),
-							keyVPCName:            knownvalue.StringExact(testGCPExocomputeVPCName(t)),
+							shared.KeyHostProjectID:      knownvalue.Null(),
+							shared.KeyRegion:             knownvalue.StringExact(acctest.GCPExocomputeRegion(t)),
+							shared.KeySecondaryRangeName: knownvalue.StringExact(gcpDefaultSecondaryRangeName),
+							shared.KeySubnetName:         knownvalue.StringExact(acctest.GCPExocomputeSubnetName(t)),
+							shared.KeyVPCName:            knownvalue.StringExact(acctest.GCPExocomputeVPCName(t)),
 						}),
 					})),
 				statecheck.ExpectIdentity("rubrik_gcp_exocompute.exocompute", map[string]knownvalue.Check{
-					keyID: NonNullUUID(),
+					shared.KeyID: acctest.NonNullUUID(),
 				}),
 				statecheck.ExpectIdentityValueMatchesState("rubrik_gcp_exocompute.exocompute",
-					tfjsonpath.New(keyID)),
+					tfjsonpath.New(shared.KeyID)),
 			},
 		}, {
 			// Verify that setting the default secondary range name explicitly
@@ -215,20 +217,20 @@ func TestAccGCPExocomputeResource(t *testing.T) {
 				},
 			},
 			ConfigStateChecks: []statecheck.StateCheck{
-				statecheck.ExpectKnownValue("rubrik_gcp_exocompute.exocompute", tfjsonpath.New(keyTriggerHealthCheck),
+				statecheck.ExpectKnownValue("rubrik_gcp_exocompute.exocompute", tfjsonpath.New(shared.KeyTriggerHealthCheck),
 					knownvalue.Bool(true)),
-				statecheck.ExpectKnownValue("rubrik_gcp_exocompute.exocompute", tfjsonpath.New(keyRegionalConfig),
+				statecheck.ExpectKnownValue("rubrik_gcp_exocompute.exocompute", tfjsonpath.New(shared.KeyRegionalConfig),
 					knownvalue.SetExact([]knownvalue.Check{
 						knownvalue.ObjectExact(map[string]knownvalue.Check{
-							keyHostProjectID:      knownvalue.Null(),
-							keyRegion:             knownvalue.StringExact(testGCPExocomputeRegion(t)),
-							keySecondaryRangeName: knownvalue.StringExact(gcpDefaultSecondaryRangeName),
-							keySubnetName:         knownvalue.StringExact(testGCPExocomputeSubnetName(t)),
-							keyVPCName:            knownvalue.StringExact(testGCPExocomputeVPCName(t)),
+							shared.KeyHostProjectID:      knownvalue.Null(),
+							shared.KeyRegion:             knownvalue.StringExact(acctest.GCPExocomputeRegion(t)),
+							shared.KeySecondaryRangeName: knownvalue.StringExact(gcpDefaultSecondaryRangeName),
+							shared.KeySubnetName:         knownvalue.StringExact(acctest.GCPExocomputeSubnetName(t)),
+							shared.KeyVPCName:            knownvalue.StringExact(acctest.GCPExocomputeVPCName(t)),
 						}),
 					})),
 				statecheck.ExpectIdentityValueMatchesState("rubrik_gcp_exocompute.exocompute",
-					tfjsonpath.New(keyID)),
+					tfjsonpath.New(shared.KeyID)),
 			},
 		}, {
 			// Verify that a refresh after the update gives an empty plan, i.e.
@@ -272,20 +274,20 @@ func TestAccGCPExocomputeResource_FrameworkMigration(t *testing.T) {
 		}
 	`
 	vars := config.Variables{
-		"rsc_credentials": config.StringVariable(testCredentials(t)),
-		"credentials":     config.StringVariable(testGCPCredentials(t)),
-		"project_id":      config.StringVariable(testGCPProjectID(t)),
-		"project_name":    config.StringVariable(testGCPProjectName(t)),
-		"project_number":  config.StringVariable(testGCPProjectNumber(t)),
-		"region":          config.StringVariable(testGCPExocomputeRegion(t)),
-		"subnet_name":     config.StringVariable(testGCPExocomputeSubnetName(t)),
-		"vpc_name":        config.StringVariable(testGCPExocomputeVPCName(t)),
+		"rsc_credentials": config.StringVariable(acctest.Credentials(t)),
+		"credentials":     config.StringVariable(acctest.GCPCredentials(t)),
+		"project_id":      config.StringVariable(acctest.GCPProjectID(t)),
+		"project_name":    config.StringVariable(acctest.GCPProjectName(t)),
+		"project_number":  config.StringVariable(acctest.GCPProjectNumber(t)),
+		"region":          config.StringVariable(acctest.GCPExocomputeRegion(t)),
+		"subnet_name":     config.StringVariable(acctest.GCPExocomputeSubnetName(t)),
+		"vpc_name":        config.StringVariable(acctest.GCPExocomputeVPCName(t)),
 	}
 
 	resource.Test(t, resource.TestCase{
 		CheckDestroy: resource.ComposeAggregateTestCheckFunc(
-			gcpExocomputeCheckDestroy(t),
-			gcpProjectCheckDestroy(t),
+			acctest.GCPExocomputeCheckDestroy(t),
+			acctest.GCPProjectCheckDestroy(t),
 		),
 		Steps: []resource.TestStep{{
 			// Create the Exocompute configuration with the SDKv2 resource of
@@ -300,12 +302,12 @@ func TestAccGCPExocomputeResource_FrameworkMigration(t *testing.T) {
 			Config:          conf,
 			ConfigVariables: vars,
 			ConfigStateChecks: []statecheck.StateCheck{
-				statecheck.ExpectKnownValue("rubrik_gcp_exocompute.exocompute", tfjsonpath.New(keyID),
-					NonNullUUID()),
-				statecheck.ExpectKnownValue("rubrik_gcp_exocompute.exocompute", tfjsonpath.New(keyRegionalConfig),
+				statecheck.ExpectKnownValue("rubrik_gcp_exocompute.exocompute", tfjsonpath.New(shared.KeyID),
+					acctest.NonNullUUID()),
+				statecheck.ExpectKnownValue("rubrik_gcp_exocompute.exocompute", tfjsonpath.New(shared.KeyRegionalConfig),
 					knownvalue.SetExact([]knownvalue.Check{
 						knownvalue.ObjectPartial(map[string]knownvalue.Check{
-							keyHostProjectID: knownvalue.StringExact(""),
+							shared.KeyHostProjectID: knownvalue.StringExact(""),
 						}),
 					})),
 			},
@@ -321,21 +323,21 @@ func TestAccGCPExocomputeResource_FrameworkMigration(t *testing.T) {
 				},
 			},
 			ConfigStateChecks: []statecheck.StateCheck{
-				statecheck.ExpectKnownValue("rubrik_gcp_exocompute.exocompute", tfjsonpath.New(keyRegionalConfig),
+				statecheck.ExpectKnownValue("rubrik_gcp_exocompute.exocompute", tfjsonpath.New(shared.KeyRegionalConfig),
 					knownvalue.SetExact([]knownvalue.Check{
 						knownvalue.ObjectExact(map[string]knownvalue.Check{
-							keyHostProjectID:      knownvalue.Null(),
-							keyRegion:             knownvalue.StringExact(testGCPExocomputeRegion(t)),
-							keySecondaryRangeName: knownvalue.StringExact(gcpDefaultSecondaryRangeName),
-							keySubnetName:         knownvalue.StringExact(testGCPExocomputeSubnetName(t)),
-							keyVPCName:            knownvalue.StringExact(testGCPExocomputeVPCName(t)),
+							shared.KeyHostProjectID:      knownvalue.Null(),
+							shared.KeyRegion:             knownvalue.StringExact(acctest.GCPExocomputeRegion(t)),
+							shared.KeySecondaryRangeName: knownvalue.StringExact(gcpDefaultSecondaryRangeName),
+							shared.KeySubnetName:         knownvalue.StringExact(acctest.GCPExocomputeSubnetName(t)),
+							shared.KeyVPCName:            knownvalue.StringExact(acctest.GCPExocomputeVPCName(t)),
 						}),
 					})),
 				statecheck.ExpectIdentity("rubrik_gcp_exocompute.exocompute", map[string]knownvalue.Check{
-					keyID: NonNullUUID(),
+					shared.KeyID: acctest.NonNullUUID(),
 				}),
 				statecheck.ExpectIdentityValueMatchesState("rubrik_gcp_exocompute.exocompute",
-					tfjsonpath.New(keyID)),
+					tfjsonpath.New(shared.KeyID)),
 			},
 		}},
 	})
@@ -346,14 +348,14 @@ func TestAccGCPExocomputeResource_FrameworkMigration(t *testing.T) {
 // be moved to a rubrik_gcp_exocompute resource using the moved {} block.
 func TestAccGCPExocomputeResource_MoveState(t *testing.T) {
 	vars := config.Variables{
-		"rsc_credentials": config.StringVariable(testCredentials(t)),
-		"credentials":     config.StringVariable(testGCPCredentials(t)),
-		"project_id":      config.StringVariable(testGCPProjectID(t)),
-		"project_name":    config.StringVariable(testGCPProjectName(t)),
-		"project_number":  config.StringVariable(testGCPProjectNumber(t)),
-		"region":          config.StringVariable(testGCPExocomputeRegion(t)),
-		"subnet_name":     config.StringVariable(testGCPExocomputeSubnetName(t)),
-		"vpc_name":        config.StringVariable(testGCPExocomputeVPCName(t)),
+		"rsc_credentials": config.StringVariable(acctest.Credentials(t)),
+		"credentials":     config.StringVariable(acctest.GCPCredentials(t)),
+		"project_id":      config.StringVariable(acctest.GCPProjectID(t)),
+		"project_name":    config.StringVariable(acctest.GCPProjectName(t)),
+		"project_number":  config.StringVariable(acctest.GCPProjectNumber(t)),
+		"region":          config.StringVariable(acctest.GCPExocomputeRegion(t)),
+		"subnet_name":     config.StringVariable(acctest.GCPExocomputeSubnetName(t)),
+		"vpc_name":        config.StringVariable(acctest.GCPExocomputeVPCName(t)),
 	}
 
 	// The project stays with the polaris provider, so the polaris name can't
@@ -419,8 +421,8 @@ func TestAccGCPExocomputeResource_MoveState(t *testing.T) {
 			tfversion.SkipBelow(tfversion.Version1_8_0),
 		},
 		CheckDestroy: resource.ComposeAggregateTestCheckFunc(
-			gcpExocomputeCheckDestroy(t),
-			gcpProjectCheckDestroy(t),
+			acctest.GCPExocomputeCheckDestroy(t),
+			acctest.GCPProjectCheckDestroy(t),
 		),
 		Steps: []resource.TestStep{{
 			// Create the Exocompute configuration with the polaris provider.
@@ -438,15 +440,15 @@ func TestAccGCPExocomputeResource_MoveState(t *testing.T) {
 			`,
 			ConfigVariables: vars,
 			ConfigStateChecks: []statecheck.StateCheck{
-				statecheck.ExpectKnownValue("polaris_gcp_exocompute.exocompute", tfjsonpath.New(keyID),
-					NonNullUUID()),
+				statecheck.ExpectKnownValue("polaris_gcp_exocompute.exocompute", tfjsonpath.New(shared.KeyID),
+					acctest.NonNullUUID()),
 			},
 		}, {
 			// Verify that the move gives an empty plan, then apply to save the
 			// moved state, without it destroy can fail on the dependencies.
 			ExternalProviders: polarisProvider,
 			ProtoV6ProviderFactories: map[string]func() (tfprotov6.ProviderServer, error){
-				"rubrik": newMuxedProviderServer,
+				"rubrik": protoV6ProviderFactories["rubrik"],
 			},
 			Config: project + `
 				moved {
@@ -472,7 +474,7 @@ func TestAccGCPExocomputeResource_MoveState(t *testing.T) {
 			},
 			ConfigStateChecks: []statecheck.StateCheck{
 				statecheck.ExpectIdentity("rubrik_gcp_exocompute.exocompute", map[string]knownvalue.Check{
-					keyID: NonNullUUID(),
+					shared.KeyID: acctest.NonNullUUID(),
 				}),
 			},
 		}},

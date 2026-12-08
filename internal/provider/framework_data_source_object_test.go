@@ -33,12 +33,14 @@ import (
 	"github.com/hashicorp/terraform-plugin-testing/knownvalue"
 	"github.com/hashicorp/terraform-plugin-testing/statecheck"
 	"github.com/hashicorp/terraform-plugin-testing/tfjsonpath"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/acctest"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/shared"
 )
 
 func TestAccAwsAccountObject(t *testing.T) {
 	resource.Test(t, resource.TestCase{
 		ProtoV6ProviderFactories: protoV6ProviderFactories,
-		CheckDestroy:             awsAccountCheckDestroy(t),
+		CheckDestroy:             acctest.AWSAccountCheckDestroy(t),
 		Steps: []resource.TestStep{{
 			Config: `
 				variable "account_name" {
@@ -64,16 +66,16 @@ func TestAccAwsAccountObject(t *testing.T) {
 				}
 			`,
 			ConfigVariables: config.Variables{
-				"account_name": config.StringVariable(testAWSAccountName(t)),
-				"profile":      config.StringVariable(testAWSProfile(t)),
+				"account_name": config.StringVariable(acctest.AWSAccountName(t)),
+				"profile":      config.StringVariable(acctest.AWSProfile(t)),
 			},
 			ConfigStateChecks: []statecheck.StateCheck{
 				statecheck.ExpectKnownValue("data.rubrik_object.aws_account",
-					tfjsonpath.New(keyID), NonNullUUID()),
+					tfjsonpath.New(shared.KeyID), acctest.NonNullUUID()),
 				statecheck.ExpectKnownValue("data.rubrik_object.aws_account",
-					tfjsonpath.New(keyName), knownvalue.StringExact(testAWSAccountName(t))),
+					tfjsonpath.New(shared.KeyName), knownvalue.StringExact(acctest.AWSAccountName(t))),
 				statecheck.ExpectKnownValue("data.rubrik_object.aws_account",
-					tfjsonpath.New(keyObjectType), knownvalue.StringExact("AwsNativeAccount")),
+					tfjsonpath.New(shared.KeyObjectType), knownvalue.StringExact("AwsNativeAccount")),
 			},
 		}},
 	})
@@ -88,7 +90,7 @@ func TestAccAzureSubscriptionObject(t *testing.T) {
 			},
 		},
 		ProtoV6ProviderFactories: protoV6ProviderFactories,
-		CheckDestroy:             azureSubscriptionCheckDestroy(t),
+		CheckDestroy:             acctest.AzureSubscriptionCheckDestroy(t),
 		Steps: []resource.TestStep{{
 			Config: `
 				variable "azure_credentials" {
@@ -166,48 +168,48 @@ func TestAccAzureSubscriptionObject(t *testing.T) {
 				}
 			`,
 			ConfigVariables: config.Variables{
-				"azure_credentials":     config.StringVariable(testAzureCredentials(t)),
-				"tenant_domain":         config.StringVariable(testAzureTenantDomain(t)),
-				"subscription_id":       config.StringVariable(testAzureSubscriptionID(t)),
-				"subscription_name":     config.StringVariable(testAzureSubscriptionName(t)),
-				"resource_group_name":   config.StringVariable(testAzureResourceGroupName(t)),
-				"resource_group_region": config.StringVariable(testAzureResourceGroupRegion(t)),
+				"azure_credentials":     config.StringVariable(acctest.AzureCredentials(t)),
+				"tenant_domain":         config.StringVariable(acctest.AzureTenantDomain(t)),
+				"subscription_id":       config.StringVariable(acctest.AzureSubscriptionID(t)),
+				"subscription_name":     config.StringVariable(acctest.AzureSubscriptionName(t)),
+				"resource_group_name":   config.StringVariable(acctest.AzureResourceGroupName(t)),
+				"resource_group_region": config.StringVariable(acctest.AzureResourceGroupRegion(t)),
 			},
 			ConfigStateChecks: []statecheck.StateCheck{
 				// Subscription.
 				statecheck.ExpectKnownValue("data.rubrik_object.subscription",
-					tfjsonpath.New(keyID), NonNullUUID()),
+					tfjsonpath.New(shared.KeyID), acctest.NonNullUUID()),
 				statecheck.ExpectKnownValue("data.rubrik_object.subscription",
-					tfjsonpath.New(keyName), knownvalue.StringExact(testAzureSubscriptionName(t))),
+					tfjsonpath.New(shared.KeyName), knownvalue.StringExact(acctest.AzureSubscriptionName(t))),
 				statecheck.ExpectKnownValue("data.rubrik_object.subscription",
-					tfjsonpath.New(keyObjectType), knownvalue.StringExact("AzureNativeSubscription")),
+					tfjsonpath.New(shared.KeyObjectType), knownvalue.StringExact("AzureNativeSubscription")),
 
 				// Resource group.
 				statecheck.ExpectKnownValue("data.rubrik_object.resource_group",
-					tfjsonpath.New(keyID), NonNullUUID()),
+					tfjsonpath.New(shared.KeyID), acctest.NonNullUUID()),
 				statecheck.ExpectKnownValue("data.rubrik_object.resource_group",
-					tfjsonpath.New(keyName), knownvalue.StringExact(testAzureResourceGroupName(t))),
+					tfjsonpath.New(shared.KeyName), knownvalue.StringExact(acctest.AzureResourceGroupName(t))),
 				statecheck.ExpectKnownValue("data.rubrik_object.resource_group",
-					tfjsonpath.New(keyObjectType), knownvalue.StringExact("AzureNativeResourceGroup")),
+					tfjsonpath.New(shared.KeyObjectType), knownvalue.StringExact("AzureNativeResourceGroup")),
 
 				// Resource group scoped to subscription.
 				statecheck.ExpectKnownValue("data.rubrik_object.resource_group_by_subscription",
-					tfjsonpath.New(keyID), NonNullUUID()),
+					tfjsonpath.New(shared.KeyID), acctest.NonNullUUID()),
 				statecheck.ExpectKnownValue("data.rubrik_object.resource_group_by_subscription",
-					tfjsonpath.New(keyName), knownvalue.StringExact(testAzureResourceGroupName(t))),
+					tfjsonpath.New(shared.KeyName), knownvalue.StringExact(acctest.AzureResourceGroupName(t))),
 				statecheck.ExpectKnownValue("data.rubrik_object.resource_group_by_subscription",
-					tfjsonpath.New(keyObjectType), knownvalue.StringExact("AzureNativeResourceGroup")),
+					tfjsonpath.New(shared.KeyObjectType), knownvalue.StringExact("AzureNativeResourceGroup")),
 			},
 		}},
 	})
 }
 
 func TestAccTagRuleObject(t *testing.T) {
-	tagRuleName := testUniqueName(t)
+	tagRuleName := acctest.UniqueName(t)
 
 	resource.Test(t, resource.TestCase{
 		ProtoV6ProviderFactories: protoV6ProviderFactories,
-		CheckDestroy:             tagRuleCheckDestroy(t),
+		CheckDestroy:             acctest.TagRuleCheckDestroy(t),
 		Steps: []resource.TestStep{{
 			// A tag rule surfaces in the inventory hierarchy immediately after
 			// creation and passes the active-object filters, so a depends_on is
@@ -239,14 +241,14 @@ func TestAccTagRuleObject(t *testing.T) {
 			},
 			ConfigStateChecks: []statecheck.StateCheck{
 				statecheck.ExpectKnownValue("data.rubrik_object.tag_rule",
-					tfjsonpath.New(keyID), NonNullUUID()),
+					tfjsonpath.New(shared.KeyID), acctest.NonNullUUID()),
 				statecheck.ExpectKnownValue("data.rubrik_object.tag_rule",
-					tfjsonpath.New(keyName), knownvalue.StringExact(tagRuleName)),
+					tfjsonpath.New(shared.KeyName), knownvalue.StringExact(tagRuleName)),
 				statecheck.ExpectKnownValue("data.rubrik_object.tag_rule",
-					tfjsonpath.New(keyObjectType), knownvalue.StringExact("CloudNativeTagRule")),
+					tfjsonpath.New(shared.KeyObjectType), knownvalue.StringExact("CloudNativeTagRule")),
 				statecheck.CompareValuePairs(
-					"data.rubrik_object.tag_rule", tfjsonpath.New(keyID),
-					"rubrik_tag_rule.rule", tfjsonpath.New(keyID),
+					"data.rubrik_object.tag_rule", tfjsonpath.New(shared.KeyID),
+					"rubrik_tag_rule.rule", tfjsonpath.New(shared.KeyID),
 					compare.ValuesSame()),
 			},
 		}},
@@ -265,7 +267,7 @@ func TestAccAwsAccountObject_FrameworkMigration(t *testing.T) {
 			},
 		},
 		ProtoV6ProviderFactories: protoV6ProviderFactories,
-		CheckDestroy:             awsAccountCheckDestroy(t),
+		CheckDestroy:             acctest.AWSAccountCheckDestroy(t),
 		Steps: []resource.TestStep{{
 			// Onboard an AWS account and verify the SDKv2 and Framework object
 			// data sources resolve it to identical values.
@@ -307,22 +309,22 @@ func TestAccAwsAccountObject_FrameworkMigration(t *testing.T) {
 				}
 			`,
 			ConfigVariables: config.Variables{
-				"credentials":  config.StringVariable(testCredentials(t)),
-				"account_name": config.StringVariable(testAWSAccountName(t)),
-				"profile":      config.StringVariable(testAWSProfile(t)),
+				"credentials":  config.StringVariable(acctest.Credentials(t)),
+				"account_name": config.StringVariable(acctest.AWSAccountName(t)),
+				"profile":      config.StringVariable(acctest.AWSProfile(t)),
 			},
 			ConfigStateChecks: []statecheck.StateCheck{
 				statecheck.CompareValuePairs(
-					"data.polaris_object.old", tfjsonpath.New(keyID),
-					"data.polaris_object.new", tfjsonpath.New(keyID),
+					"data.polaris_object.old", tfjsonpath.New(shared.KeyID),
+					"data.polaris_object.new", tfjsonpath.New(shared.KeyID),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.polaris_object.old", tfjsonpath.New(keyName),
-					"data.polaris_object.new", tfjsonpath.New(keyName),
+					"data.polaris_object.old", tfjsonpath.New(shared.KeyName),
+					"data.polaris_object.new", tfjsonpath.New(shared.KeyName),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.polaris_object.old", tfjsonpath.New(keyObjectType),
-					"data.polaris_object.new", tfjsonpath.New(keyObjectType),
+					"data.polaris_object.old", tfjsonpath.New(shared.KeyObjectType),
+					"data.polaris_object.new", tfjsonpath.New(shared.KeyObjectType),
 					compare.ValuesSame()),
 			},
 		}},
@@ -341,7 +343,7 @@ func TestAccAzureSubscriptionObject_FrameworkMigration(t *testing.T) {
 			},
 		},
 		ProtoV6ProviderFactories: protoV6ProviderFactories,
-		CheckDestroy:             azureSubscriptionCheckDestroy(t),
+		CheckDestroy:             acctest.AzureSubscriptionCheckDestroy(t),
 		Steps: []resource.TestStep{{
 			// Onboard an Azure subscription and verify the SDKv2 and Framework
 			// object data sources resolve it to identical values.
@@ -410,27 +412,27 @@ func TestAccAzureSubscriptionObject_FrameworkMigration(t *testing.T) {
 				}
 			`,
 			ConfigVariables: config.Variables{
-				"credentials":           config.StringVariable(testCredentials(t)),
-				"azure_credentials":     config.StringVariable(testAzureCredentials(t)),
-				"tenant_domain":         config.StringVariable(testAzureTenantDomain(t)),
-				"subscription_id":       config.StringVariable(testAzureSubscriptionID(t)),
-				"subscription_name":     config.StringVariable(testAzureSubscriptionName(t)),
-				"resource_group_name":   config.StringVariable(testAzureResourceGroupName(t)),
-				"resource_group_region": config.StringVariable(testAzureResourceGroupRegion(t)),
+				"credentials":           config.StringVariable(acctest.Credentials(t)),
+				"azure_credentials":     config.StringVariable(acctest.AzureCredentials(t)),
+				"tenant_domain":         config.StringVariable(acctest.AzureTenantDomain(t)),
+				"subscription_id":       config.StringVariable(acctest.AzureSubscriptionID(t)),
+				"subscription_name":     config.StringVariable(acctest.AzureSubscriptionName(t)),
+				"resource_group_name":   config.StringVariable(acctest.AzureResourceGroupName(t)),
+				"resource_group_region": config.StringVariable(acctest.AzureResourceGroupRegion(t)),
 			},
 			ConfigStateChecks: []statecheck.StateCheck{
 				// Subscription.
 				statecheck.CompareValuePairs(
-					"data.polaris_object.subscription_old", tfjsonpath.New(keyID),
-					"data.polaris_object.subscription_new", tfjsonpath.New(keyID),
+					"data.polaris_object.subscription_old", tfjsonpath.New(shared.KeyID),
+					"data.polaris_object.subscription_new", tfjsonpath.New(shared.KeyID),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.polaris_object.subscription_old", tfjsonpath.New(keyName),
-					"data.polaris_object.subscription_new", tfjsonpath.New(keyName),
+					"data.polaris_object.subscription_old", tfjsonpath.New(shared.KeyName),
+					"data.polaris_object.subscription_new", tfjsonpath.New(shared.KeyName),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.polaris_object.subscription_old", tfjsonpath.New(keyObjectType),
-					"data.polaris_object.subscription_new", tfjsonpath.New(keyObjectType),
+					"data.polaris_object.subscription_old", tfjsonpath.New(shared.KeyObjectType),
+					"data.polaris_object.subscription_new", tfjsonpath.New(shared.KeyObjectType),
 					compare.ValuesSame()),
 			},
 		}},
@@ -494,7 +496,7 @@ func TestValidateObjectConfig(t *testing.T) {
 				ObjectType:     types.StringValue("AwsNativeEc2Instance"),
 				SubscriptionID: types.StringValue("550e8400-e29b-41d4-a716-446655440000"),
 			},
-			wantErrPaths: []string{keySubscriptionID},
+			wantErrPaths: []string{shared.KeySubscriptionID},
 		},
 		{
 			name: "OrgIDWithAzureDevOpsProject",
@@ -516,7 +518,7 @@ func TestValidateObjectConfig(t *testing.T) {
 				ObjectType: types.StringValue("GitHubOrganization"),
 				OrgID:      types.StringValue("550e8400-e29b-41d4-a716-446655440000"),
 			},
-			wantErrPaths: []string{keyOrgID},
+			wantErrPaths: []string{shared.KeyOrgID},
 		},
 		{
 			name: "ProjectIDWithAzureDevOpsRepository",
@@ -531,7 +533,7 @@ func TestValidateObjectConfig(t *testing.T) {
 				ObjectType: types.StringValue("AzureDevOpsProject"),
 				ProjectID:  types.StringValue("550e8400-e29b-41d4-a716-446655440000"),
 			},
-			wantErrPaths: []string{keyProjectID},
+			wantErrPaths: []string{shared.KeyProjectID},
 		},
 		{
 			// A resource group accepts subscription_id but not org_id, so
@@ -542,7 +544,7 @@ func TestValidateObjectConfig(t *testing.T) {
 				SubscriptionID: types.StringValue("550e8400-e29b-41d4-a716-446655440000"),
 				OrgID:          types.StringValue("550e8400-e29b-41d4-a716-446655440001"),
 			},
-			wantErrPaths: []string{keyOrgID},
+			wantErrPaths: []string{shared.KeyOrgID},
 		},
 		{
 			name: "UnknownParentIDSkipped",
@@ -559,7 +561,7 @@ func TestValidateObjectConfig(t *testing.T) {
 				OrgID:          types.StringValue("550e8400-e29b-41d4-a716-446655440001"),
 				ProjectID:      types.StringValue("550e8400-e29b-41d4-a716-446655440002"),
 			},
-			wantErrPaths: []string{keySubscriptionID, keyOrgID, keyProjectID},
+			wantErrPaths: []string{shared.KeySubscriptionID, shared.KeyOrgID, shared.KeyProjectID},
 		},
 	}
 

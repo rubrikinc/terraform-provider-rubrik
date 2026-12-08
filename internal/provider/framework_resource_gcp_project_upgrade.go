@@ -33,6 +33,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-log/tflog"
 	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/gcp"
 	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/graphql/core"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/shared"
 )
 
 // gcpProjectResourceModelV0 is the model of the v0 and v1 state, the two
@@ -52,43 +53,43 @@ type gcpProjectResourceModelV0 struct {
 // gcpProjectSchemaV0 is the SDKv2 schema of the v0 and v1 state.
 var gcpProjectSchemaV0 = &schema.Schema{
 	Attributes: map[string]schema.Attribute{
-		keyID:                       schema.StringAttribute{Computed: true},
-		keyCredentials:              schema.StringAttribute{Optional: true},
-		keyDeleteSnapshotsOnDestroy: schema.BoolAttribute{Optional: true},
-		keyOrganizationName:         schema.StringAttribute{Optional: true, Computed: true},
-		keyProject:                  schema.StringAttribute{Optional: true, Computed: true},
-		keyProjectName:              schema.StringAttribute{Optional: true, Computed: true},
-		keyProjectNumber:            schema.StringAttribute{Optional: true, Computed: true},
+		shared.KeyID:                       schema.StringAttribute{Computed: true},
+		shared.KeyCredentials:              schema.StringAttribute{Optional: true},
+		shared.KeyDeleteSnapshotsOnDestroy: schema.BoolAttribute{Optional: true},
+		shared.KeyOrganizationName:         schema.StringAttribute{Optional: true, Computed: true},
+		shared.KeyProject:                  schema.StringAttribute{Optional: true, Computed: true},
+		shared.KeyProjectName:              schema.StringAttribute{Optional: true, Computed: true},
+		shared.KeyProjectNumber:            schema.StringAttribute{Optional: true, Computed: true},
 	},
 }
 
 // gcpProjectSchemaV2 is the SDKv2 schema of the v2 state.
 var gcpProjectSchemaV2 = &schema.Schema{
 	Attributes: map[string]schema.Attribute{
-		keyID:                       schema.StringAttribute{Computed: true},
-		keyCredentials:              schema.StringAttribute{Optional: true},
-		keyDeleteSnapshotsOnDestroy: schema.BoolAttribute{Optional: true},
-		keyOrganizationName:         schema.StringAttribute{Optional: true},
-		keyPermissionsHash:          schema.StringAttribute{Optional: true},
-		keyProject:                  schema.StringAttribute{Required: true},
-		keyProjectName:              schema.StringAttribute{Required: true},
-		keyProjectNumber:            schema.StringAttribute{Required: true},
+		shared.KeyID:                       schema.StringAttribute{Computed: true},
+		shared.KeyCredentials:              schema.StringAttribute{Optional: true},
+		shared.KeyDeleteSnapshotsOnDestroy: schema.BoolAttribute{Optional: true},
+		shared.KeyOrganizationName:         schema.StringAttribute{Optional: true},
+		shared.KeyPermissionsHash:          schema.StringAttribute{Optional: true},
+		shared.KeyProject:                  schema.StringAttribute{Required: true},
+		shared.KeyProjectName:              schema.StringAttribute{Required: true},
+		shared.KeyProjectNumber:            schema.StringAttribute{Required: true},
 	},
 	Blocks: map[string]schema.Block{
-		keyCloudNativeProtection: schema.ListNestedBlock{
+		shared.KeyCloudNativeProtection: schema.ListNestedBlock{
 			NestedObject: schema.NestedBlockObject{
 				Attributes: map[string]schema.Attribute{
-					keyStatus: schema.StringAttribute{Optional: true, Computed: true},
+					shared.KeyStatus: schema.StringAttribute{Optional: true, Computed: true},
 				},
 			},
 		},
-		keyFeature: schema.SetNestedBlock{
+		shared.KeyFeature: schema.SetNestedBlock{
 			NestedObject: schema.NestedBlockObject{
 				Attributes: map[string]schema.Attribute{
-					keyName:             schema.StringAttribute{Required: true},
-					keyPermissionGroups: schema.SetAttribute{ElementType: types.StringType, Required: true},
-					keyPermissions:      schema.StringAttribute{Optional: true},
-					keyStatus:           schema.StringAttribute{Computed: true},
+					shared.KeyName:             schema.StringAttribute{Required: true},
+					shared.KeyPermissionGroups: schema.SetAttribute{ElementType: types.StringType, Required: true},
+					shared.KeyPermissions:      schema.StringAttribute{Optional: true},
+					shared.KeyStatus:           schema.StringAttribute{Computed: true},
 				},
 			},
 		},
@@ -120,7 +121,7 @@ func (r *gcpProjectResource) upgradeStateV0() resource.StateUpgrader {
 				return
 			}
 
-			polarisClient, err := r.client.polaris()
+			polarisClient, err := r.client.Polaris()
 			if err != nil {
 				res.Diagnostics.AddError("RSC client error", err.Error())
 				return
@@ -181,7 +182,7 @@ func (r *gcpProjectResource) upgradeStateV1() resource.StateUpgrader {
 				return
 			}
 
-			polarisClient, err := r.client.polaris()
+			polarisClient, err := r.client.Polaris()
 			if err != nil {
 				res.Diagnostics.AddError("RSC client error", err.Error())
 				return

@@ -44,6 +44,7 @@ import (
 	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/cluster"
 	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/graphql"
 	gqlcluster "github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/graphql/cluster"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/shared"
 )
 
 const resourceClusterSettingsDescription = `
@@ -87,7 +88,7 @@ var (
 )
 
 type clusterSettingsResource struct {
-	client *client
+	client *shared.Client
 }
 
 // clusterSettingsResourceModel holds the configurable cluster settings:
@@ -117,7 +118,7 @@ func newClusterSettingsResource() resource.Resource {
 func (r *clusterSettingsResource) Metadata(ctx context.Context, req resource.MetadataRequest, res *resource.MetadataResponse) {
 	tflog.Trace(ctx, "clusterSettingsResource.Metadata")
 
-	res.TypeName = keyRubrik + "_" + keyClusterSettings
+	res.TypeName = shared.KeyRubrik + "_" + shared.KeyClusterSettings
 }
 
 func (r *clusterSettingsResource) Schema(ctx context.Context, _ resource.SchemaRequest, res *resource.SchemaResponse) {
@@ -126,9 +127,9 @@ func (r *clusterSettingsResource) Schema(ctx context.Context, _ resource.SchemaR
 	useState := []planmodifier.String{stringplanmodifier.UseStateForUnknown()}
 
 	res.Schema = schema.Schema{
-		Description: description(resourceClusterSettingsDescription),
+		Description: shared.Description(resourceClusterSettingsDescription),
 		Attributes: map[string]schema.Attribute{
-			keyClusterID: schema.StringAttribute{
+			shared.KeyClusterID: schema.StringAttribute{
 				Required: true,
 				Description: "Cluster ID. Changing this forces a new resource to be " +
 					"created.",
@@ -136,22 +137,22 @@ func (r *clusterSettingsResource) Schema(ctx context.Context, _ resource.SchemaR
 					stringplanmodifier.RequiresReplace(),
 				},
 				Validators: []validator.String{
-					isUUID(),
+					shared.IsUUID(),
 				},
 			},
-			keyVersion: schema.StringAttribute{
+			shared.KeyVersion: schema.StringAttribute{
 				Optional: true,
 				Description: "Desired installed CDM version. When set, the cluster is " +
 					"downloaded (if needed) and upgraded to this version, automatically " +
 					"upgrading through any required intermediate releases. Leave unset to " +
 					"not manage the installed version.",
 			},
-			keyDownloadedVersion: schema.StringAttribute{
+			shared.KeyDownloadedVersion: schema.StringAttribute{
 				Optional: true,
 				Description: "Desired staged CDM version. Set this without `version` to " +
 					"pre-stage a package without upgrading.",
 			},
-			keyUpgradeMode: schema.StringAttribute{
+			shared.KeyUpgradeMode: schema.StringAttribute{
 				Optional:      true,
 				Computed:      true,
 				Description:   "Upgrade mode for the cluster. One of `FAST` or `ROLLING`.",
@@ -163,28 +164,28 @@ func (r *clusterSettingsResource) Schema(ctx context.Context, _ resource.SchemaR
 					),
 				},
 			},
-			keyPackageURL: schema.StringAttribute{
+			shared.KeyPackageURL: schema.StringAttribute{
 				Optional: true,
 				Description: "Override URL for the CDM package tarball. When set together " +
 					"with `package_md5`, the support portal lookup is skipped and these are " +
 					"passed directly to the download. Use this for air-gapped environments.",
 			},
-			keyPackageMD5: schema.StringAttribute{
+			shared.KeyPackageMD5: schema.StringAttribute{
 				Optional:    true,
 				Description: "MD5 checksum of the package at `package_url`. Required when `package_url` is set.",
 			},
 
-			keyID: schema.StringAttribute{
+			shared.KeyID: schema.StringAttribute{
 				Computed:      true,
 				Description:   "Cluster ID.",
 				PlanModifiers: useState,
 			},
-			keyName: schema.StringAttribute{
+			shared.KeyName: schema.StringAttribute{
 				Computed:      true,
 				Description:   "Cluster name.",
 				PlanModifiers: useState,
 			},
-			keyTimeouts: timeouts.Attributes(ctx, timeouts.Opts{
+			shared.KeyTimeouts: timeouts.Attributes(ctx, timeouts.Opts{
 				Create: true,
 				Update: true,
 			}),
@@ -216,7 +217,7 @@ func validateClusterSettingsConfig(config clusterSettingsResourceModel) diag.Dia
 	if config.Version.ValueString() != "" {
 		if _, err := cluster.ParseCDMVersion(config.Version.ValueString()); err != nil {
 			diags.AddAttributeError(
-				path.Root(keyVersion),
+				path.Root(shared.KeyVersion),
 				"Invalid version",
 				fmt.Sprintf("version %q is not a valid CDM version: %s", config.Version.ValueString(), err),
 			)
@@ -231,7 +232,7 @@ func validateClusterSettingsConfig(config clusterSettingsResourceModel) diag.Dia
 		v, err := cluster.ParseCDMVersion(config.DownloadedVersion.ValueString())
 		if err != nil {
 			diags.AddAttributeError(
-				path.Root(keyDownloadedVersion),
+				path.Root(shared.KeyDownloadedVersion),
 				"Invalid downloaded_version",
 				fmt.Sprintf("downloaded_version %q is not a valid CDM version: %s", config.DownloadedVersion.ValueString(), err),
 			)
@@ -246,7 +247,7 @@ func validateClusterSettingsConfig(config clusterSettingsResourceModel) diag.Dia
 	// is allowed (equal is a no-op pre-stage, newer stages the next upgrade).
 	if versionOK && downloadedOK && downloadedCDM.LessThan(config.Version.ValueString()) {
 		diags.AddAttributeError(
-			path.Root(keyDownloadedVersion),
+			path.Root(shared.KeyDownloadedVersion),
 			"Conflicting version and downloaded_version",
 			fmt.Sprintf("downloaded_version %q must not be older than version %q. "+
 				"Set only version to download and upgrade, set only downloaded_version to "+
@@ -263,14 +264,14 @@ func validateClusterSettingsConfig(config clusterSettingsResourceModel) diag.Dia
 	md5Set := config.PackageMD5.ValueString() != ""
 	if urlSet && !md5Set && !config.PackageMD5.IsUnknown() {
 		diags.AddAttributeError(
-			path.Root(keyPackageMD5),
+			path.Root(shared.KeyPackageMD5),
 			"package_md5 required",
 			"`package_md5` must be set together with `package_url`.",
 		)
 	}
 	if md5Set && !urlSet && !config.PackageURL.IsUnknown() {
 		diags.AddAttributeError(
-			path.Root(keyPackageURL),
+			path.Root(shared.KeyPackageURL),
 			"package_url required",
 			"`package_url` must be set together with `package_md5`.",
 		)
@@ -285,7 +286,7 @@ func validateClusterSettingsConfig(config clusterSettingsResourceModel) diag.Dia
 	downloadedSet := config.DownloadedVersion.IsUnknown() || config.DownloadedVersion.ValueString() != ""
 	if (urlSet || md5Set) && !versionSet && !downloadedSet {
 		diags.AddAttributeError(
-			path.Root(keyPackageURL),
+			path.Root(shared.KeyPackageURL),
 			"version or downloaded_version required",
 			"`package_url` and `package_md5` only apply when downloading a package; "+
 				"set `version` to download and upgrade, or `downloaded_version` to pre-stage.",
@@ -300,7 +301,7 @@ func (r *clusterSettingsResource) IdentitySchema(ctx context.Context, _ resource
 
 	res.IdentitySchema = identityschema.Schema{
 		Attributes: map[string]identityschema.Attribute{
-			keyClusterID: identityschema.StringAttribute{
+			shared.KeyClusterID: identityschema.StringAttribute{
 				RequiredForImport: true,
 				Description:       "Cluster ID.",
 			},
@@ -314,7 +315,7 @@ func (r *clusterSettingsResource) Configure(ctx context.Context, req resource.Co
 	if req.ProviderData == nil {
 		return
 	}
-	r.client = req.ProviderData.(*client)
+	r.client = req.ProviderData.(*shared.Client)
 }
 
 func (r *clusterSettingsResource) Create(ctx context.Context, req resource.CreateRequest, res *resource.CreateResponse) {
@@ -358,7 +359,7 @@ func (r *clusterSettingsResource) Read(ctx context.Context, req resource.ReadReq
 		return
 	}
 
-	polarisClient, err := r.client.polaris()
+	polarisClient, err := r.client.Polaris()
 	if err != nil {
 		res.Diagnostics.AddError("RSC client error", err.Error())
 		return
@@ -416,7 +417,7 @@ func (r *clusterSettingsResource) Delete(ctx context.Context, _ resource.DeleteR
 func (r *clusterSettingsResource) ImportState(ctx context.Context, req resource.ImportStateRequest, res *resource.ImportStateResponse) {
 	tflog.Trace(ctx, "clusterSettingsResource.ImportState")
 
-	resource.ImportStatePassthroughWithIdentity(ctx, path.Root(keyClusterID), path.Root(keyClusterID), req, res)
+	resource.ImportStatePassthroughWithIdentity(ctx, path.Root(shared.KeyClusterID), path.Root(shared.KeyClusterID), req, res)
 }
 
 // reconcile drives the cluster toward the plan's desired download/upgrade
@@ -430,7 +431,7 @@ func (r *clusterSettingsResource) reconcile(ctx context.Context, plan *clusterSe
 		return
 	}
 
-	polarisClient, err := r.client.polaris()
+	polarisClient, err := r.client.Polaris()
 	if err != nil {
 		diags.AddError("RSC client error", err.Error())
 		return
@@ -439,7 +440,7 @@ func (r *clusterSettingsResource) reconcile(ctx context.Context, plan *clusterSe
 	// The rubrik_cluster_settings resource relies on the RSC upgrade v2 APIs,
 	// which are only available when the RSC_UI_UPGRADE_V2_ENABLED feature flag is
 	// enabled for the account.
-	if !r.client.flag(ctx, "RSC_UI_UPGRADE_V2_ENABLED") {
+	if !r.client.Flag(ctx, "RSC_UI_UPGRADE_V2_ENABLED") {
 		diags.AddError("Feature not enabled",
 			"The rubrik_cluster_settings resource requires the RSC_UI_UPGRADE_V2_ENABLED feature flag to be enabled for the RSC account.")
 		return

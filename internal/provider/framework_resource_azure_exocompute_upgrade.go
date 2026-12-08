@@ -29,6 +29,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-log/tflog"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/shared"
 )
 
 func (r *azureExocomputeResource) UpgradeState(ctx context.Context) map[int64]resource.StateUpgrader {
@@ -150,11 +151,11 @@ func upgradeAzureExocomputeStateV1(prior azureExocomputeModelV1) azureExocompute
 // azureExocomputeSchemaV0 is the schema of the resource in the v0 state.
 var azureExocomputeSchemaV0 = &schema.Schema{
 	Attributes: map[string]schema.Attribute{
-		keyID:             schema.StringAttribute{Computed: true},
-		keyPolarisManaged: schema.BoolAttribute{Optional: true},
-		keyRegion:         schema.StringAttribute{Required: true},
-		keySubnet:         schema.StringAttribute{Required: true},
-		keySubscriptionID: schema.StringAttribute{Required: true},
+		shared.KeyID:             schema.StringAttribute{Computed: true},
+		shared.KeyPolarisManaged: schema.BoolAttribute{Optional: true},
+		shared.KeyRegion:         schema.StringAttribute{Required: true},
+		shared.KeySubnet:         schema.StringAttribute{Required: true},
+		shared.KeySubscriptionID: schema.StringAttribute{Required: true},
 	},
 }
 
@@ -174,38 +175,38 @@ type azureExocomputeModelV0 struct {
 func azureExocomputeSchemaV1(ctx context.Context) *schema.Schema {
 	return &schema.Schema{
 		Attributes: map[string]schema.Attribute{
-			keyID:                    schema.StringAttribute{Computed: true},
-			keyCloudAccountID:        schema.StringAttribute{Optional: true},
-			keyHostCloudAccountID:    schema.StringAttribute{Optional: true},
-			keyPodOverlayNetworkCIDR: schema.StringAttribute{Optional: true},
-			keyRegion:                schema.StringAttribute{Optional: true},
-			keySubnet:                schema.StringAttribute{Optional: true},
-			keySubscriptionID:        schema.StringAttribute{Optional: true},
-			keyTriggerHealthCheck:    schema.BoolAttribute{Optional: true},
+			shared.KeyID:                    schema.StringAttribute{Computed: true},
+			shared.KeyCloudAccountID:        schema.StringAttribute{Optional: true},
+			shared.KeyHostCloudAccountID:    schema.StringAttribute{Optional: true},
+			shared.KeyPodOverlayNetworkCIDR: schema.StringAttribute{Optional: true},
+			shared.KeyRegion:                schema.StringAttribute{Optional: true},
+			shared.KeySubnet:                schema.StringAttribute{Optional: true},
+			shared.KeySubscriptionID:        schema.StringAttribute{Optional: true},
+			shared.KeyTriggerHealthCheck:    schema.BoolAttribute{Optional: true},
 		},
 		Blocks: map[string]schema.Block{
-			keyOptionalConfig: schema.ListNestedBlock{
+			shared.KeyOptionalConfig: schema.ListNestedBlock{
 				NestedObject: schema.NestedBlockObject{
 					Attributes: map[string]schema.Attribute{
-						keyAllowlistAdditionalIPs:         schema.SetAttribute{ElementType: types.StringType, Optional: true},
-						keyAllowlistRubrikIPs:             schema.BoolAttribute{Optional: true},
-						keyClusterAccess:                  schema.StringAttribute{Optional: true},
-						keyClusterTier:                    schema.StringAttribute{Optional: true},
-						keyDiskEncryptionAtHost:           schema.BoolAttribute{Optional: true},
-						keyDiskEncryptionSetID:            schema.StringAttribute{Optional: true, Computed: true},
-						keyHealthCheckVMNamePrefix:        schema.StringAttribute{Optional: true, Computed: true},
-						keyMaxNodeCount:                   schema.StringAttribute{Optional: true},
-						keyPostgresPrivateDNSZoneID:       schema.StringAttribute{Optional: true, Computed: true},
-						keyPostgresSubnetID:               schema.StringAttribute{Optional: true, Computed: true},
-						keyPrivateExocomputeDNSZoneID:     schema.StringAttribute{Optional: true},
-						keyResourceGroupPrefix:            schema.StringAttribute{Optional: true},
-						keySnapshotPrivateAccessDNSZoneID: schema.StringAttribute{Optional: true},
-						keySQLPrivateDNSZoneID:            schema.StringAttribute{Optional: true, Computed: true},
-						keyUserDefinedRouting:             schema.BoolAttribute{Optional: true},
+						shared.KeyAllowlistAdditionalIPs:         schema.SetAttribute{ElementType: types.StringType, Optional: true},
+						shared.KeyAllowlistRubrikIPs:             schema.BoolAttribute{Optional: true},
+						shared.KeyClusterAccess:                  schema.StringAttribute{Optional: true},
+						shared.KeyClusterTier:                    schema.StringAttribute{Optional: true},
+						shared.KeyDiskEncryptionAtHost:           schema.BoolAttribute{Optional: true},
+						shared.KeyDiskEncryptionSetID:            schema.StringAttribute{Optional: true, Computed: true},
+						shared.KeyHealthCheckVMNamePrefix:        schema.StringAttribute{Optional: true, Computed: true},
+						shared.KeyMaxNodeCount:                   schema.StringAttribute{Optional: true},
+						shared.KeyPostgresPrivateDNSZoneID:       schema.StringAttribute{Optional: true, Computed: true},
+						shared.KeyPostgresSubnetID:               schema.StringAttribute{Optional: true, Computed: true},
+						shared.KeyPrivateExocomputeDNSZoneID:     schema.StringAttribute{Optional: true},
+						shared.KeyResourceGroupPrefix:            schema.StringAttribute{Optional: true},
+						shared.KeySnapshotPrivateAccessDNSZoneID: schema.StringAttribute{Optional: true},
+						shared.KeySQLPrivateDNSZoneID:            schema.StringAttribute{Optional: true, Computed: true},
+						shared.KeyUserDefinedRouting:             schema.BoolAttribute{Optional: true},
 					},
 				},
 			},
-			keyTimeouts: timeouts.Block(ctx, timeouts.Opts{Create: true, Update: true}),
+			shared.KeyTimeouts: timeouts.Block(ctx, timeouts.Opts{Create: true, Update: true}),
 		},
 	}
 }

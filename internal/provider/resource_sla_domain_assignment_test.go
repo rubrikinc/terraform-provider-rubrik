@@ -26,6 +26,7 @@ import (
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	"github.com/hashicorp/terraform-plugin-testing/terraform"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/acctest"
 )
 
 // Common template fragments for SLA domain assignment tests.
@@ -83,14 +84,14 @@ resource "polaris_sla_domain_assignment" "default" {
 `
 
 func TestAccPolarisSLADomainAssignment_protectWithSla(t *testing.T) {
-	config, _ := loadRSCTestConfig(t)
-	protectWithSla, err := makeTerraformConfig(config, slaDomainAssignmentProtectWithSlaTmpl)
+	config, _ := acctest.LoadRSCConfig(t)
+	protectWithSla, err := acctest.MakeTerraformConfig(config, slaDomainAssignmentProtectWithSlaTmpl)
 	if err != nil {
 		t.Fatal(err)
 	}
 
 	// Update the SLA domain assignment with different settings.
-	updateConfig, err := makeTerraformConfig(config, tmplProvider+tmplTagRuleTest+tmplSLADomainTest+`
+	updateConfig, err := acctest.MakeTerraformConfig(config, tmplProvider+tmplTagRuleTest+tmplSLADomainTest+`
 resource "polaris_sla_domain_assignment" "default" {
 	assignment_type = "protectWithSlaId"
 	sla_domain_id   = polaris_sla_domain.test.id
@@ -148,13 +149,13 @@ resource "polaris_sla_domain_assignment" "default" {
 )
 
 func TestAccPolarisSLADomainAssignment_doNotProtect(t *testing.T) {
-	config, _ := loadRSCTestConfig(t)
-	doNotProtect, err := makeTerraformConfig(config, slaDomainAssignmentDoNotProtectTmpl)
+	config, _ := acctest.LoadRSCConfig(t)
+	doNotProtect, err := acctest.MakeTerraformConfig(config, slaDomainAssignmentDoNotProtectTmpl)
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	doNotProtectExpire, err := makeTerraformConfig(config, slaDomainAssignmentDoNotProtectExpireImmediatelyTmpl)
+	doNotProtectExpire, err := acctest.MakeTerraformConfig(config, slaDomainAssignmentDoNotProtectExpireImmediatelyTmpl)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -180,15 +181,15 @@ func TestAccPolarisSLADomainAssignment_doNotProtect(t *testing.T) {
 }
 
 func TestAccPolarisSLADomainAssignment_switchAssignmentType(t *testing.T) {
-	config, _ := loadRSCTestConfig(t)
-	protectWithSla, err := makeTerraformConfig(config, slaDomainAssignmentProtectWithSlaTmpl)
+	config, _ := acctest.LoadRSCConfig(t)
+	protectWithSla, err := acctest.MakeTerraformConfig(config, slaDomainAssignmentProtectWithSlaTmpl)
 	if err != nil {
 		t.Fatal(err)
 	}
 
 	// Switch from protectWithSla to doNotProtect while keeping the SLA domain
 	// resource (to prevent deletion during update).
-	switchToDoNotProtect, err := makeTerraformConfig(config, tmplProvider+tmplTagRuleTest+tmplSLADomainTest+`
+	switchToDoNotProtect, err := acctest.MakeTerraformConfig(config, tmplProvider+tmplTagRuleTest+tmplSLADomainTest+`
 resource "polaris_sla_domain_assignment" "default" {
 	assignment_type             = "doNotProtect"
 	object_ids                  = [polaris_tag_rule.test.id]
@@ -289,9 +290,9 @@ resource "polaris_sla_domain" "test" {
 )
 
 func TestAccPolarisSLADomainAssignment_addRemoveObjects(t *testing.T) {
-	config, _ := loadRSCTestConfig(t)
+	config, _ := acctest.LoadRSCConfig(t)
 	// Step 1: Start with a single object assigned.
-	step1, err := makeTerraformConfig(config, tmplProvider+tmplTagRulesAddRemove+tmplSLADomainAddRemove+`
+	step1, err := acctest.MakeTerraformConfig(config, tmplProvider+tmplTagRulesAddRemove+tmplSLADomainAddRemove+`
 resource "polaris_sla_domain_assignment" "default" {
 	assignment_type = "protectWithSlaId"
 	sla_domain_id   = polaris_sla_domain.test.id
@@ -305,7 +306,7 @@ resource "polaris_sla_domain_assignment" "default" {
 	}
 
 	// Step 2: Add a second object to the assignment.
-	step2, err := makeTerraformConfig(config, tmplProvider+tmplTagRulesAddRemove+tmplSLADomainAddRemove+`
+	step2, err := acctest.MakeTerraformConfig(config, tmplProvider+tmplTagRulesAddRemove+tmplSLADomainAddRemove+`
 resource "polaris_sla_domain_assignment" "default" {
 	assignment_type = "protectWithSlaId"
 	sla_domain_id   = polaris_sla_domain.test.id
@@ -319,7 +320,7 @@ resource "polaris_sla_domain_assignment" "default" {
 	}
 
 	// Step 3: Remove the first object, keeping only the second.
-	step3, err := makeTerraformConfig(config, tmplProvider+tmplTagRulesAddRemove+tmplSLADomainAddRemove+`
+	step3, err := acctest.MakeTerraformConfig(config, tmplProvider+tmplTagRulesAddRemove+tmplSLADomainAddRemove+`
 resource "polaris_sla_domain_assignment" "default" {
 	assignment_type = "protectWithSlaId"
 	sla_domain_id   = polaris_sla_domain.test.id
@@ -360,9 +361,9 @@ resource "polaris_sla_domain_assignment" "default" {
 }
 
 func TestAccPolarisSLADomainAssignment_multipleObjects(t *testing.T) {
-	config, _ := loadRSCTestConfig(t)
+	config, _ := acctest.LoadRSCConfig(t)
 	// Create multiple tag rules assigned to the same SLA.
-	multipleObjects, err := makeTerraformConfig(config, tmplProvider+tmplTagRulesMulti+tmplSLADomainMulti+`
+	multipleObjects, err := acctest.MakeTerraformConfig(config, tmplProvider+tmplTagRulesMulti+tmplSLADomainMulti+`
 resource "polaris_sla_domain_assignment" "default" {
 	assignment_type = "protectWithSlaId"
 	sla_domain_id   = polaris_sla_domain.test.id
@@ -378,7 +379,7 @@ resource "polaris_sla_domain_assignment" "default" {
 	// Switch multiple objects to doNotProtect. With RETAIN_SNAPSHOTS, objects
 	// keep the previous SLA as their configured SLA (for retention). The
 	// dependency ensures proper deletion ordering.
-	multipleObjectsDoNotProtect, err := makeTerraformConfig(config, tmplProvider+tmplTagRulesMulti+tmplSLADomainMulti+`
+	multipleObjectsDoNotProtect, err := acctest.MakeTerraformConfig(config, tmplProvider+tmplTagRulesMulti+tmplSLADomainMulti+`
 resource "polaris_sla_domain_assignment" "default" {
 	assignment_type             = "doNotProtect"
 	object_ids                  = [polaris_tag_rule.first.id, polaris_tag_rule.second.id]
@@ -392,7 +393,7 @@ resource "polaris_sla_domain_assignment" "default" {
 	}
 
 	// Create two separate assignments to the same SLA.
-	multipleAssignments, err := makeTerraformConfig(config, tmplProvider+tmplTagRulesMulti+tmplSLADomainMulti+`
+	multipleAssignments, err := acctest.MakeTerraformConfig(config, tmplProvider+tmplTagRulesMulti+tmplSLADomainMulti+`
 resource "polaris_sla_domain_assignment" "first" {
 	assignment_type = "protectWithSlaId"
 	sla_domain_id   = polaris_sla_domain.test.id
@@ -485,9 +486,9 @@ resource "polaris_tag_rule" "test" {
 )
 
 func TestAccPolarisSLADomainAssignment_changeSLADomain(t *testing.T) {
-	config, _ := loadRSCTestConfig(t)
+	config, _ := acctest.LoadRSCConfig(t)
 	// Assign the first SLA domain.
-	step1, err := makeTerraformConfig(config, tmplProvider+tmplTagRuleChangeSLA+tmplTwoSLADomains+`
+	step1, err := acctest.MakeTerraformConfig(config, tmplProvider+tmplTagRuleChangeSLA+tmplTwoSLADomains+`
 resource "polaris_sla_domain_assignment" "default" {
 	assignment_type = "protectWithSlaId"
 	sla_domain_id   = polaris_sla_domain.first.id
@@ -501,7 +502,7 @@ resource "polaris_sla_domain_assignment" "default" {
 	}
 
 	// Switch to the second SLA domain.
-	step2, err := makeTerraformConfig(config, tmplProvider+tmplTagRuleChangeSLA+tmplTwoSLADomains+`
+	step2, err := acctest.MakeTerraformConfig(config, tmplProvider+tmplTagRuleChangeSLA+tmplTwoSLADomains+`
 resource "polaris_sla_domain_assignment" "default" {
 	assignment_type = "protectWithSlaId"
 	sla_domain_id   = polaris_sla_domain.second.id
@@ -542,14 +543,14 @@ resource "polaris_sla_domain_assignment" "default" {
 }
 
 func TestAccPolarisSLADomainAssignment_keepForeverRetention(t *testing.T) {
-	config, _ := loadRSCTestConfig(t)
-	retainSnapshots, err := makeTerraformConfig(config, slaDomainAssignmentDoNotProtectTmpl)
+	config, _ := acctest.LoadRSCConfig(t)
+	retainSnapshots, err := acctest.MakeTerraformConfig(config, slaDomainAssignmentDoNotProtectTmpl)
 	if err != nil {
 		t.Fatal(err)
 	}
 
 	// Test KEEP_FOREVER retention.
-	keepForever, err := makeTerraformConfig(config, tmplProvider+tmplTagRuleDoNotProtect+`
+	keepForever, err := acctest.MakeTerraformConfig(config, tmplProvider+tmplTagRuleDoNotProtect+`
 resource "polaris_sla_domain_assignment" "default" {
 	assignment_type             = "doNotProtect"
 	object_ids                  = [polaris_tag_rule.test.id]
@@ -560,7 +561,7 @@ resource "polaris_sla_domain_assignment" "default" {
 		t.Fatal(err)
 	}
 
-	expireImmediately, err := makeTerraformConfig(config, slaDomainAssignmentDoNotProtectExpireImmediatelyTmpl)
+	expireImmediately, err := acctest.MakeTerraformConfig(config, slaDomainAssignmentDoNotProtectExpireImmediatelyTmpl)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -593,9 +594,9 @@ resource "polaris_sla_domain_assignment" "default" {
 }
 
 func TestAccPolarisSLADomainAssignment_doNotProtectNoRetention(t *testing.T) {
-	config, _ := loadRSCTestConfig(t)
+	config, _ := acctest.LoadRSCConfig(t)
 	// Test doNotProtect without retention policy.
-	noRetention, err := makeTerraformConfig(config, tmplProvider+tmplTagRuleDoNotProtect+`
+	noRetention, err := acctest.MakeTerraformConfig(config, tmplProvider+tmplTagRuleDoNotProtect+`
 resource "polaris_sla_domain_assignment" "default" {
 	assignment_type = "doNotProtect"
 	object_ids      = [polaris_tag_rule.test.id]
@@ -605,7 +606,7 @@ resource "polaris_sla_domain_assignment" "default" {
 		t.Fatal(err)
 	}
 
-	withRetention, err := makeTerraformConfig(config, slaDomainAssignmentDoNotProtectTmpl)
+	withRetention, err := acctest.MakeTerraformConfig(config, slaDomainAssignmentDoNotProtectTmpl)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -631,9 +632,9 @@ resource "polaris_sla_domain_assignment" "default" {
 }
 
 func TestAccPolarisSLADomainAssignment_applyToExistingFalse(t *testing.T) {
-	config, _ := loadRSCTestConfig(t)
+	config, _ := acctest.LoadRSCConfig(t)
 	// Test apply_changes_to_existing_snapshots = false.
-	applyFalse, err := makeTerraformConfig(config, tmplProvider+tmplTagRuleTest+tmplSLADomainTest+`
+	applyFalse, err := acctest.MakeTerraformConfig(config, tmplProvider+tmplTagRuleTest+tmplSLADomainTest+`
 resource "polaris_sla_domain_assignment" "default" {
 	assignment_type = "protectWithSlaId"
 	sla_domain_id   = polaris_sla_domain.test.id
@@ -646,7 +647,7 @@ resource "polaris_sla_domain_assignment" "default" {
 		t.Fatal(err)
 	}
 
-	applyTrue, err := makeTerraformConfig(config, slaDomainAssignmentProtectWithSlaTmpl)
+	applyTrue, err := acctest.MakeTerraformConfig(config, slaDomainAssignmentProtectWithSlaTmpl)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -672,9 +673,9 @@ resource "polaris_sla_domain_assignment" "default" {
 }
 
 func TestAccPolarisSLADomainAssignment_doNotProtectToDifferentSLA(t *testing.T) {
-	config, _ := loadRSCTestConfig(t)
+	config, _ := acctest.LoadRSCConfig(t)
 	// Start with doNotProtect.
-	doNotProtect, err := makeTerraformConfig(config, tmplProvider+tmplTagRuleChangeSLA+tmplTwoSLADomains+`
+	doNotProtect, err := acctest.MakeTerraformConfig(config, tmplProvider+tmplTagRuleChangeSLA+tmplTwoSLADomains+`
 resource "polaris_sla_domain_assignment" "default" {
 	assignment_type             = "doNotProtect"
 	object_ids                  = [polaris_tag_rule.test.id]
@@ -686,7 +687,7 @@ resource "polaris_sla_domain_assignment" "default" {
 	}
 
 	// Switch to protectWithSlaId with second SLA.
-	protectWithSLA, err := makeTerraformConfig(config, tmplProvider+tmplTagRuleChangeSLA+tmplTwoSLADomains+`
+	protectWithSLA, err := acctest.MakeTerraformConfig(config, tmplProvider+tmplTagRuleChangeSLA+tmplTwoSLADomains+`
 resource "polaris_sla_domain_assignment" "default" {
 	assignment_type = "protectWithSlaId"
 	sla_domain_id   = polaris_sla_domain.second.id
@@ -720,9 +721,9 @@ resource "polaris_sla_domain_assignment" "default" {
 }
 
 func TestAccPolarisSLADomainAssignment_import(t *testing.T) {
-	config, _ := loadRSCTestConfig(t)
+	config, _ := acctest.LoadRSCConfig(t)
 	// Create resources for import testing.
-	importConfig, err := makeTerraformConfig(config, tmplProvider+`
+	importConfig, err := acctest.MakeTerraformConfig(config, tmplProvider+`
 resource "polaris_tag_rule" "test" {
 	name           = "Test Tag Rule for Import"
 	object_type    = "AWS_EC2_INSTANCE"
@@ -791,9 +792,9 @@ func testAccPolarisSLADomainAssignmentImportStateIdFunc(resourceName string) res
 }
 
 func TestAccPolarisSLADomainAssignment_importDoNotProtect(t *testing.T) {
-	config, _ := loadRSCTestConfig(t)
+	config, _ := acctest.LoadRSCConfig(t)
 	// Create a doNotProtect assignment for import testing.
-	doNotProtectConfig, err := makeTerraformConfig(config, tmplProvider+tmplTagRuleDoNotProtect+`
+	doNotProtectConfig, err := acctest.MakeTerraformConfig(config, tmplProvider+tmplTagRuleDoNotProtect+`
 resource "polaris_sla_domain_assignment" "default" {
 	assignment_type             = "doNotProtect"
 	object_ids                  = [polaris_tag_rule.test.id]

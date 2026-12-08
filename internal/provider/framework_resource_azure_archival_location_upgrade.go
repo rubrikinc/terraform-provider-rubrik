@@ -28,6 +28,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-log/tflog"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/shared"
 )
 
 func (r *azureArchivalLocationResource) UpgradeState(ctx context.Context) map[int64]resource.StateUpgrader {
@@ -68,39 +69,39 @@ func (r *azureArchivalLocationResource) upgradeStateV0(ctx context.Context) reso
 func azureArchivalLocationSchemaV0(ctx context.Context) *schema.Schema {
 	return &schema.Schema{
 		Attributes: map[string]schema.Attribute{
-			keyID:                       schema.StringAttribute{Computed: true},
-			keyCloudAccountID:           schema.StringAttribute{Required: true},
-			keyConnectionStatus:         schema.StringAttribute{Computed: true},
-			keyContainerName:            schema.StringAttribute{Computed: true},
-			keyLocationTemplate:         schema.StringAttribute{Computed: true},
-			keyName:                     schema.StringAttribute{Required: true},
-			keyNetworkAccessType:        schema.StringAttribute{Optional: true, Computed: true},
-			keyRedundancy:               schema.StringAttribute{Optional: true},
-			keyStorageAccountNamePrefix: schema.StringAttribute{Required: true},
-			keyStorageAccountRegion:     schema.StringAttribute{Optional: true},
-			keyStorageAccountTags:       schema.MapAttribute{ElementType: types.StringType, Optional: true},
-			keyStorageTier:              schema.StringAttribute{Optional: true},
+			shared.KeyID:                       schema.StringAttribute{Computed: true},
+			shared.KeyCloudAccountID:           schema.StringAttribute{Required: true},
+			shared.KeyConnectionStatus:         schema.StringAttribute{Computed: true},
+			shared.KeyContainerName:            schema.StringAttribute{Computed: true},
+			shared.KeyLocationTemplate:         schema.StringAttribute{Computed: true},
+			shared.KeyName:                     schema.StringAttribute{Required: true},
+			shared.KeyNetworkAccessType:        schema.StringAttribute{Optional: true, Computed: true},
+			shared.KeyRedundancy:               schema.StringAttribute{Optional: true},
+			shared.KeyStorageAccountNamePrefix: schema.StringAttribute{Required: true},
+			shared.KeyStorageAccountRegion:     schema.StringAttribute{Optional: true},
+			shared.KeyStorageAccountTags:       schema.MapAttribute{ElementType: types.StringType, Optional: true},
+			shared.KeyStorageTier:              schema.StringAttribute{Optional: true},
 		},
 		Blocks: map[string]schema.Block{
-			keyCustomerManagedKey: schema.SetNestedBlock{
+			shared.KeyCustomerManagedKey: schema.SetNestedBlock{
 				NestedObject: schema.NestedBlockObject{
 					Attributes: map[string]schema.Attribute{
-						keyName:      schema.StringAttribute{Required: true},
-						keyRegion:    schema.StringAttribute{Required: true},
-						keyVaultName: schema.StringAttribute{Required: true},
+						shared.KeyName:      schema.StringAttribute{Required: true},
+						shared.KeyRegion:    schema.StringAttribute{Required: true},
+						shared.KeyVaultName: schema.StringAttribute{Required: true},
 					},
 				},
 			},
-			keyKeyVaultKey: schema.ListNestedBlock{
+			shared.KeyKeyVaultKey: schema.ListNestedBlock{
 				NestedObject: schema.NestedBlockObject{
 					Attributes: map[string]schema.Attribute{
-						keyKeyManagerID: schema.StringAttribute{Required: true},
-						keyKeyName:      schema.StringAttribute{Required: true},
-						keyKeyVersion:   schema.StringAttribute{Required: true},
+						shared.KeyKeyManagerID: schema.StringAttribute{Required: true},
+						shared.KeyKeyName:      schema.StringAttribute{Required: true},
+						shared.KeyKeyVersion:   schema.StringAttribute{Required: true},
 					},
 				},
 			},
-			keyTimeouts: timeouts.Block(ctx, timeouts.Opts{Update: true}),
+			shared.KeyTimeouts: timeouts.Block(ctx, timeouts.Opts{Update: true}),
 		},
 	}
 }

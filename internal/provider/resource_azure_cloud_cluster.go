@@ -39,6 +39,7 @@ import (
 	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/graphql/core"
 	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/graphql/core/secret"
 	azureRegion "github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/graphql/regions/azure"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/shared"
 )
 
 const resourceAzureCloudClusterDescription = `
@@ -74,48 +75,48 @@ func resourceAzureCloudCluster() *schema.Resource {
 		ReadContext:   azureReadCloudCluster,
 		UpdateContext: azureUpdateCloudCluster,
 		DeleteContext: azureDeleteCloudCluster,
-		Description:   description(resourceAzureCloudClusterDescription),
+		Description:   shared.Description(resourceAzureCloudClusterDescription),
 		Schema: map[string]*schema.Schema{
-			keyID: {
+			shared.KeyID: {
 				Type:        schema.TypeString,
 				Computed:    true,
 				Description: "Cloud cluster ID (UUID).",
 			},
-			keyCloudAccountID: {
+			shared.KeyCloudAccountID: {
 				Type:         schema.TypeString,
 				Required:     true,
 				ForceNew:     true,
 				Description:  "RSC cloud account ID (UUID).",
 				ValidateFunc: validation.IsUUID,
 			},
-			keyAzResilient: {
+			shared.KeyAzResilient: {
 				Type:        schema.TypeBool,
 				Optional:    true,
 				Computed:    true,
 				ForceNew:    true,
 				Description: "Whether to deploy the cluster across multiple availability zones for AZ resiliency. When enabled, `subnet_az_config` blocks must be specified in `vm_config` instead of a single `subnet` and `availability_zone`. Changing this forces a new resource to be created.",
 			},
-			keyClusterConfig: {
+			shared.KeyClusterConfig: {
 				Type:        schema.TypeList,
 				Required:    true,
 				MaxItems:    1,
 				Description: "Configuration for the cloud cluster. Changing this forces a new resource to be created.",
 				Elem: &schema.Resource{
 					Schema: map[string]*schema.Schema{
-						keyClusterName: {
+						shared.KeyClusterName: {
 							Type:         schema.TypeString,
 							Required:     true,
 							Description:  "Unique name to assign to the cloud cluster.",
 							ValidateFunc: validation.StringIsNotWhiteSpace,
 						},
-						keyAdminEmail: {
+						shared.KeyAdminEmail: {
 							Type:         schema.TypeString,
 							Required:     true,
 							WriteOnly:    true,
 							Description:  "Email address for the cluster admin user. Changing this value will have no effect on the cluster.",
-							ValidateFunc: validateEmailAddress,
+							ValidateFunc: shared.ValidateEmailAddress,
 						},
-						keyAdminPassword: {
+						shared.KeyAdminPassword: {
 							Type:         schema.TypeString,
 							Required:     true,
 							Sensitive:    true,
@@ -123,14 +124,14 @@ func resourceAzureCloudCluster() *schema.Resource {
 							Description:  "Password for the cluster admin user. Changing this value will have no effect on the cluster.",
 							ValidateFunc: validation.StringIsNotWhiteSpace,
 						},
-						keyNumNodes: {
+						shared.KeyNumNodes: {
 							Type:         schema.TypeInt,
 							Required:     true,
 							ForceNew:     true,
 							Description:  "Number of nodes in the cluster. Changing this forces a new resource to be created.",
-							ValidateFunc: validateNumNodes,
+							ValidateFunc: shared.ValidateNumNodes,
 						},
-						keyDNSNameServers: {
+						shared.KeyDNSNameServers: {
 							Type: schema.TypeSet,
 							Elem: &schema.Schema{
 								Type: schema.TypeString,
@@ -139,7 +140,7 @@ func resourceAzureCloudCluster() *schema.Resource {
 							MinItems:    1,
 							Description: "DNS name servers for the cluster.",
 						},
-						keyDNSSearchDomains: {
+						shared.KeyDNSSearchDomains: {
 							Type: schema.TypeSet,
 							Elem: &schema.Schema{
 								Type: schema.TypeString,
@@ -148,7 +149,7 @@ func resourceAzureCloudCluster() *schema.Resource {
 							MinItems:    1,
 							Description: "DNS search domains for the cluster.",
 						},
-						keyNTPServers: {
+						shared.KeyNTPServers: {
 							Type: schema.TypeSet,
 							Elem: &schema.Schema{
 								Type: schema.TypeString,
@@ -157,26 +158,26 @@ func resourceAzureCloudCluster() *schema.Resource {
 							MinItems:    1,
 							Description: "NTP servers for the cluster.",
 						},
-						keyKeepClusterOnFailure: {
+						shared.KeyKeepClusterOnFailure: {
 							Type:        schema.TypeBool,
 							Required:    true,
 							ForceNew:    true,
 							Description: "Whether to keep the cluster on failure (can be useful for troubleshooting). Changing this forces a new resource to be created.",
 						},
-						keyForceClusterDeleteOnDestroy: {
+						shared.KeyForceClusterDeleteOnDestroy: {
 							Type:        schema.TypeBool,
 							Optional:    true,
 							Default:     false,
 							Description: "Whether to force delete the cluster on destroy.",
 						},
-						keyTimezone: {
+						shared.KeyTimezone: {
 							Type:         schema.TypeString,
 							Optional:     true,
 							Computed:     true,
 							Description:  "Timezone for the cluster using IANA standard format e.g. America/Los_Angeles, Europe/Paris, etc.",
 							ValidateFunc: validation.StringIsNotWhiteSpace,
 						},
-						keyLocation: {
+						shared.KeyLocation: {
 							Type:         schema.TypeString,
 							Optional:     true,
 							Computed:     true,
@@ -186,7 +187,7 @@ func resourceAzureCloudCluster() *schema.Resource {
 					},
 				},
 			},
-			keyVMConfig: {
+			shared.KeyVMConfig: {
 				Type:        schema.TypeList,
 				Required:    true,
 				ForceNew:    true,
@@ -194,19 +195,19 @@ func resourceAzureCloudCluster() *schema.Resource {
 				Description: "VM configuration for the cluster nodes. Changing this forces a new resource to be created.",
 				Elem: &schema.Resource{
 					Schema: map[string]*schema.Schema{
-						keyCDMVersion: {
+						shared.KeyCDMVersion: {
 							Type:         schema.TypeString,
 							Required:     true,
 							ForceNew:     true,
 							Description:  "CDM version to use. Changing this forces a new resource to be created.",
 							ValidateFunc: validation.StringIsNotWhiteSpace,
 						},
-						keyCDMProduct: {
+						shared.KeyCDMProduct: {
 							Type:        schema.TypeString,
 							Computed:    true,
 							Description: "CDM Product Code. This is a read-only field and computed based on the CDM version.",
 						},
-						keyInstanceType: {
+						shared.KeyInstanceType: {
 							Type:        schema.TypeString,
 							Required:    true,
 							ForceNew:    true,
@@ -223,90 +224,90 @@ func resourceAzureCloudCluster() *schema.Resource {
 								string(gqlcloudcluster.AzureInstanceTypeStandardE16ASV5),
 							}, false),
 						},
-						keyResourceGroupName: {
+						shared.KeyResourceGroupName: {
 							Type:         schema.TypeString,
 							Required:     true,
 							ForceNew:     true,
 							Description:  "Azure resource group name where the cluster will be deployed. Changing this forces a new resource to be created.",
 							ValidateFunc: validation.StringIsNotWhiteSpace,
 						},
-						keyStorageAccountName: {
+						shared.KeyStorageAccountName: {
 							Type:         schema.TypeString,
 							Required:     true,
 							ForceNew:     true,
 							Description:  "Azure storage account name for the cluster. Changing this forces a new resource to be created.",
 							ValidateFunc: validation.StringIsNotWhiteSpace,
 						},
-						keyContainerName: {
+						shared.KeyContainerName: {
 							Type:         schema.TypeString,
 							Required:     true,
 							ForceNew:     true,
 							Description:  "Azure storage container name for the cluster. Changing this forces a new resource to be created.",
 							ValidateFunc: validation.StringIsNotWhiteSpace,
 						},
-						keyEnableImmutability: {
+						shared.KeyEnableImmutability: {
 							Type:        schema.TypeBool,
 							Required:    true,
 							ForceNew:    true,
 							Description: "Whether to enable immutability for the storage account. Changing this forces a new resource to be created.",
 						},
-						keyUserAssignedManagedIdentityName: {
+						shared.KeyUserAssignedManagedIdentityName: {
 							Type:         schema.TypeString,
 							Required:     true,
 							ForceNew:     true,
 							Description:  "Name of the user-assigned managed identity. Changing this forces a new resource to be created.",
 							ValidateFunc: validation.StringIsNotWhiteSpace,
 						},
-						keyRegion: {
+						shared.KeyRegion: {
 							Type:         schema.TypeString,
 							Required:     true,
 							ForceNew:     true,
 							Description:  "Azure region to deploy the cluster in. The format should be the native Azure format, e.g. `eastus`, `westus`, etc. Changing this forces a new resource to be created.",
 							ValidateFunc: validation.StringInSlice(azureRegion.AllRegionNames(), false),
 						},
-						keyNetworkResourceGroup: {
+						shared.KeyNetworkResourceGroup: {
 							Type:         schema.TypeString,
 							Required:     true,
 							ForceNew:     true,
 							Description:  "Azure resource group name for network resources. Changing this forces a new resource to be created.",
 							ValidateFunc: validation.StringIsNotWhiteSpace,
 						},
-						keyVnetResourceGroup: {
+						shared.KeyVnetResourceGroup: {
 							Type:         schema.TypeString,
 							Required:     true,
 							ForceNew:     true,
 							Description:  "Azure resource group name for the virtual network. Changing this forces a new resource to be created.",
 							ValidateFunc: validation.StringIsNotWhiteSpace,
 						},
-						keySubnet: {
+						shared.KeySubnet: {
 							Type:         schema.TypeString,
 							Optional:     true,
 							ForceNew:     true,
 							Description:  "Azure subnet name for the cluster nodes. Required when `az_resilient` is false. Changing this forces a new resource to be created.",
 							ValidateFunc: validation.StringIsNotWhiteSpace,
 						},
-						keyVnet: {
+						shared.KeyVnet: {
 							Type:         schema.TypeString,
 							Required:     true,
 							ForceNew:     true,
 							Description:  "Azure virtual network name. Changing this forces a new resource to be created.",
 							ValidateFunc: validation.StringIsNotWhiteSpace,
 						},
-						keyNetworkSecurityGroup: {
+						shared.KeyNetworkSecurityGroup: {
 							Type:         schema.TypeString,
 							Required:     true,
 							ForceNew:     true,
 							Description:  "Azure network security group name. Changing this forces a new resource to be created.",
 							ValidateFunc: validation.StringIsNotWhiteSpace,
 						},
-						keyNetworkSecurityResourceGroup: {
+						shared.KeyNetworkSecurityResourceGroup: {
 							Type:         schema.TypeString,
 							Required:     true,
 							ForceNew:     true,
 							Description:  "Azure resource group name for the network security group. Changing this forces a new resource to be created.",
 							ValidateFunc: validation.StringIsNotWhiteSpace,
 						},
-						keyVMType: {
+						shared.KeyVMType: {
 							Type:        schema.TypeString,
 							Optional:    true,
 							ForceNew:    true,
@@ -318,27 +319,27 @@ func resourceAzureCloudCluster() *schema.Resource {
 								string(gqlcloudcluster.CCVmConfigExtraDense),
 							}, false),
 						},
-						keyAvailabilityZone: {
+						shared.KeyAvailabilityZone: {
 							Type:        schema.TypeString,
 							Optional:    true,
 							ForceNew:    true,
 							Description: "Availability zone for the cluster, if this is not specified, the cluster will be deployed in availability zone 1. Used for single-AZ deployments. Changing this forces a new resource to be created.",
 						},
-						keySubnetAzConfigs: {
+						shared.KeySubnetAzConfigs: {
 							Type:        schema.TypeList,
 							Optional:    true,
 							ForceNew:    true,
 							Description: "Subnet and availability zone pairs for Multi-AZ deployments. Required when `az_resilient` is true. Each block specifies a subnet and its availability zone. Changing this forces a new resource to be created.",
 							Elem: &schema.Resource{
 								Schema: map[string]*schema.Schema{
-									keyAvailabilityZone: {
+									shared.KeyAvailabilityZone: {
 										Type:         schema.TypeString,
 										Required:     true,
 										ForceNew:     true,
 										Description:  "Availability zone identifier.",
 										ValidateFunc: validation.StringIsNotWhiteSpace,
 									},
-									keySubnet: {
+									shared.KeySubnet: {
 										Type:         schema.TypeString,
 										Required:     true,
 										ForceNew:     true,
@@ -353,33 +354,33 @@ func resourceAzureCloudCluster() *schema.Resource {
 			},
 		},
 		CustomizeDiff: func(ctx context.Context, diff *schema.ResourceDiff, meta any) error {
-			vmConfigList := diff.Get(keyVMConfig).([]any)
+			vmConfigList := diff.Get(shared.KeyVMConfig).([]any)
 			if len(vmConfigList) == 0 {
 				return nil
 			}
 			vmConfigMap := vmConfigList[0].(map[string]any)
 
 			hasSubnetAzConfigs := false
-			if configs, ok := vmConfigMap[keySubnetAzConfigs]; ok && len(configs.([]any)) > 0 {
+			if configs, ok := vmConfigMap[shared.KeySubnetAzConfigs]; ok && len(configs.([]any)) > 0 {
 				hasSubnetAzConfigs = true
 			}
 
-			if diff.Get(keyAzResilient).(bool) {
+			if diff.Get(shared.KeyAzResilient).(bool) {
 				if !hasSubnetAzConfigs {
-					return fmt.Errorf("%s is required in %s when %s is true", keySubnetAzConfigs, keyVMConfig, keyAzResilient)
+					return fmt.Errorf("%s is required in %s when %s is true", shared.KeySubnetAzConfigs, shared.KeyVMConfig, shared.KeyAzResilient)
 				}
-				if vmConfigMap[keySubnet] != "" {
-					return fmt.Errorf("%s cannot be specified in %s when %s is true, use %s instead", keySubnet, keyVMConfig, keyAzResilient, keySubnetAzConfigs)
+				if vmConfigMap[shared.KeySubnet] != "" {
+					return fmt.Errorf("%s cannot be specified in %s when %s is true, use %s instead", shared.KeySubnet, shared.KeyVMConfig, shared.KeyAzResilient, shared.KeySubnetAzConfigs)
 				}
-				if vmConfigMap[keyAvailabilityZone] != "" {
-					return fmt.Errorf("%s cannot be specified in %s when %s is true, use %s instead", keyAvailabilityZone, keyVMConfig, keyAzResilient, keySubnetAzConfigs)
+				if vmConfigMap[shared.KeyAvailabilityZone] != "" {
+					return fmt.Errorf("%s cannot be specified in %s when %s is true, use %s instead", shared.KeyAvailabilityZone, shared.KeyVMConfig, shared.KeyAzResilient, shared.KeySubnetAzConfigs)
 				}
 			} else {
 				if hasSubnetAzConfigs {
-					return fmt.Errorf("%s cannot be specified in %s when %s is false", keySubnetAzConfigs, keyVMConfig, keyAzResilient)
+					return fmt.Errorf("%s cannot be specified in %s when %s is false", shared.KeySubnetAzConfigs, shared.KeyVMConfig, shared.KeyAzResilient)
 				}
-				if vmConfigMap[keySubnet] == "" {
-					return fmt.Errorf("%s is required in %s when %s is false", keySubnet, keyVMConfig, keyAzResilient)
+				if vmConfigMap[shared.KeySubnet] == "" {
+					return fmt.Errorf("%s is required in %s when %s is false", shared.KeySubnet, shared.KeyVMConfig, shared.KeyAzResilient)
 				}
 			}
 
@@ -397,44 +398,44 @@ func resourceAzureCloudCluster() *schema.Resource {
 func azureCreateCloudCluster(ctx context.Context, d *schema.ResourceData, m any) diag.Diagnostics {
 	tflog.Trace(ctx, "azureCreateCloudCluster")
 
-	client, err := m.(*client).polaris()
+	client, err := m.(*shared.Client).Polaris()
 	if err != nil {
 		return diag.FromErr(err)
 	}
 
-	cloudAccountID, err := uuid.Parse(d.Get(keyCloudAccountID).(string))
+	cloudAccountID, err := uuid.Parse(d.Get(shared.KeyCloudAccountID).(string))
 	if err != nil {
 		return diag.FromErr(err)
 	}
 
-	vmConfigList := d.Get(keyVMConfig).([]any)
+	vmConfigList := d.Get(shared.KeyVMConfig).([]any)
 	if len(vmConfigList) == 0 {
-		return diag.Errorf("%s is required", keyVMConfig)
+		return diag.Errorf("%s is required", shared.KeyVMConfig)
 	}
 	vmConfigMap := vmConfigList[0].(map[string]any)
 
-	instanceTypeStr := vmConfigMap[keyInstanceType].(string)
-	vmTypeStr := vmConfigMap[keyVMType].(string)
+	instanceTypeStr := vmConfigMap[shared.KeyInstanceType].(string)
+	vmTypeStr := vmConfigMap[shared.KeyVMType].(string)
 	vmType := gqlcloudcluster.VmConfigType(vmTypeStr)
 
-	clusterConfigMap := d.Get(keyClusterConfig).([]any)[0].(map[string]any)
+	clusterConfigMap := d.Get(shared.KeyClusterConfig).([]any)[0].(map[string]any)
 
 	dnsNameServers := make([]string, 0)
-	if dnsNameServersSet, ok := clusterConfigMap[keyDNSNameServers].(*schema.Set); ok {
+	if dnsNameServersSet, ok := clusterConfigMap[shared.KeyDNSNameServers].(*schema.Set); ok {
 		for _, dns := range dnsNameServersSet.List() {
 			dnsNameServers = append(dnsNameServers, dns.(string))
 		}
 	}
 
 	dnsSearchDomains := make([]string, 0)
-	if dnsSearchDomainsSet, ok := clusterConfigMap[keyDNSSearchDomains].(*schema.Set); ok {
+	if dnsSearchDomainsSet, ok := clusterConfigMap[shared.KeyDNSSearchDomains].(*schema.Set); ok {
 		for _, domain := range dnsSearchDomainsSet.List() {
 			dnsSearchDomains = append(dnsSearchDomains, domain.(string))
 		}
 	}
 
 	ntpServers := make([]string, 0)
-	if ntpServersSet, ok := clusterConfigMap[keyNTPServers].(*schema.Set); ok {
+	if ntpServersSet, ok := clusterConfigMap[shared.KeyNTPServers].(*schema.Set); ok {
 		for _, ntp := range ntpServersSet.List() {
 			ntpServers = append(ntpServers, ntp.(string))
 		}
@@ -444,74 +445,74 @@ func azureCreateCloudCluster(ctx context.Context, d *schema.ResourceData, m any)
 		gqlcloudcluster.AllChecks,
 	}
 
-	region := azureRegion.RegionFromName(vmConfigMap[keyRegion].(string))
+	region := azureRegion.RegionFromName(vmConfigMap[shared.KeyRegion].(string))
 
 	var subnetAzConfigs []gqlcloudcluster.SubnetAzConfig
-	if v, ok := vmConfigMap[keySubnetAzConfigs]; ok {
+	if v, ok := vmConfigMap[shared.KeySubnetAzConfigs]; ok {
 		for _, item := range v.([]any) {
 			configMap := item.(map[string]any)
 			subnetAzConfigs = append(subnetAzConfigs, gqlcloudcluster.SubnetAzConfig{
-				AvailabilityZone: configMap[keyAvailabilityZone].(string),
-				Subnet:           configMap[keySubnet].(string),
+				AvailabilityZone: configMap[shared.KeyAvailabilityZone].(string),
+				Subnet:           configMap[shared.KeySubnet].(string),
 			})
 		}
 	}
 
 	vmConfig := gqlcloudcluster.AzureVMConfig{
-		CDMVersion:                   vmConfigMap[keyCDMVersion].(string),
+		CDMVersion:                   vmConfigMap[shared.KeyCDMVersion].(string),
 		InstanceType:                 gqlcloudcluster.AzureCCESSupportedInstanceType(instanceTypeStr),
 		Location:                     region,
-		ResourceGroup:                vmConfigMap[keyResourceGroupName].(string),
-		NetworkResourceGroup:         vmConfigMap[keyNetworkResourceGroup].(string),
-		VnetResourceGroup:            vmConfigMap[keyVnetResourceGroup].(string),
+		ResourceGroup:                vmConfigMap[shared.KeyResourceGroupName].(string),
+		NetworkResourceGroup:         vmConfigMap[shared.KeyNetworkResourceGroup].(string),
+		VnetResourceGroup:            vmConfigMap[shared.KeyVnetResourceGroup].(string),
 		SubnetAzConfigs:              subnetAzConfigs,
-		Vnet:                         vmConfigMap[keyVnet].(string),
-		NetworkSecurityGroup:         vmConfigMap[keyNetworkSecurityGroup].(string),
-		NetworkSecurityResourceGroup: vmConfigMap[keyNetworkSecurityResourceGroup].(string),
+		Vnet:                         vmConfigMap[shared.KeyVnet].(string),
+		NetworkSecurityGroup:         vmConfigMap[shared.KeyNetworkSecurityGroup].(string),
+		NetworkSecurityResourceGroup: vmConfigMap[shared.KeyNetworkSecurityResourceGroup].(string),
 		VMType:                       vmType,
 	}
 
-	if subnet := vmConfigMap[keySubnet].(string); subnet != "" {
+	if subnet := vmConfigMap[shared.KeySubnet].(string); subnet != "" {
 		vmConfig.Subnet = subnet
 	}
-	if az := vmConfigMap[keyAvailabilityZone].(string); az != "" {
+	if az := vmConfigMap[shared.KeyAvailabilityZone].(string); az != "" {
 		vmConfig.AvailabilityZone = az
 	}
 
 	azureEsConfig := gqlcloudcluster.AzureEsConfigInput{
-		ResourceGroup:         vmConfigMap[keyResourceGroupName].(string),
-		StorageAccount:        vmConfigMap[keyStorageAccountName].(string),
-		ContainerName:         vmConfigMap[keyContainerName].(string),
+		ResourceGroup:         vmConfigMap[shared.KeyResourceGroupName].(string),
+		StorageAccount:        vmConfigMap[shared.KeyStorageAccountName].(string),
+		ContainerName:         vmConfigMap[shared.KeyContainerName].(string),
 		ShouldCreateContainer: false,
-		EnableImmutability:    vmConfigMap[keyEnableImmutability].(bool),
+		EnableImmutability:    vmConfigMap[shared.KeyEnableImmutability].(bool),
 		ManagedIdentity: gqlcloudcluster.AzureManagedIdentityName{
-			Name: vmConfigMap[keyUserAssignedManagedIdentityName].(string),
+			Name: vmConfigMap[shared.KeyUserAssignedManagedIdentityName].(string),
 		},
 	}
 
 	// WriteOnly fields are nulled in the planned state, so we must read
 	// them from the raw config.
 	rawConfig := d.GetRawConfig()
-	adminEmail := rawConfig.GetAttr(keyClusterConfig).AsValueSlice()[0].GetAttr(keyAdminEmail).AsString()
-	adminPassword := rawConfig.GetAttr(keyClusterConfig).AsValueSlice()[0].GetAttr(keyAdminPassword).AsString()
+	adminEmail := rawConfig.GetAttr(shared.KeyClusterConfig).AsValueSlice()[0].GetAttr(shared.KeyAdminEmail).AsString()
+	adminPassword := rawConfig.GetAttr(shared.KeyClusterConfig).AsValueSlice()[0].GetAttr(shared.KeyAdminPassword).AsString()
 
 	clusterConfig := gqlcloudcluster.AzureClusterConfig{
-		ClusterName:      clusterConfigMap[keyClusterName].(string),
+		ClusterName:      clusterConfigMap[shared.KeyClusterName].(string),
 		UserEmail:        adminEmail,
 		AdminPassword:    secret.String(adminPassword),
 		DNSNameServers:   dnsNameServers,
 		DNSSearchDomains: dnsSearchDomains,
 		NTPServers:       ntpServers,
-		NumNodes:         clusterConfigMap[keyNumNodes].(int),
+		NumNodes:         clusterConfigMap[shared.KeyNumNodes].(int),
 		AzureESConfig:    azureEsConfig,
 	}
 
 	input := gqlcloudcluster.CreateAzureClusterInput{
 		CloudAccountID:       cloudAccountID,
 		ClusterConfig:        clusterConfig,
-		IsAzResilient:        d.Get(keyAzResilient).(bool),
+		IsAzResilient:        d.Get(shared.KeyAzResilient).(bool),
 		IsESType:             true,
-		KeepClusterOnFailure: clusterConfigMap[keyKeepClusterOnFailure].(bool),
+		KeepClusterOnFailure: clusterConfigMap[shared.KeyKeepClusterOnFailure].(bool),
 		Validations:          validations,
 		VMConfig:             vmConfig,
 	}
@@ -547,7 +548,7 @@ func azureReadCloudCluster(ctx context.Context, d *schema.ResourceData, m any) d
 	// by RSC. We mainly verify that the resource still exists in the state.
 
 	// Create the gqlapi client
-	client, err := m.(*client).polaris()
+	client, err := m.(*shared.Client).Polaris()
 	if err != nil {
 		return diag.FromErr(err)
 	}
@@ -590,7 +591,7 @@ func azureReadCloudCluster(ctx context.Context, d *schema.ResourceData, m any) d
 		return diag.FromErr(err)
 	}
 	// get CDM product code from cloudAccountID and region
-	stateRegion := d.Get(keyVMConfig).([]any)[0].(map[string]any)[keyRegion].(string)
+	stateRegion := d.Get(shared.KeyVMConfig).([]any)[0].(map[string]any)[shared.KeyRegion].(string)
 	region := azureCloudClusterRegion(cloudCluster.CloudInfo.Region, stateRegion)
 	if region == azureRegion.RegionUnknown {
 		return diag.Errorf("failed to determine region of cloud cluster %q: unknown RSC region %q and unknown state region %q",
@@ -610,14 +611,14 @@ func azureReadCloudCluster(ctx context.Context, d *schema.ResourceData, m any) d
 	}
 
 	// Get and update cluster_config block
-	clusterConfigList := d.Get(keyClusterConfig).([]any)
+	clusterConfigList := d.Get(shared.KeyClusterConfig).([]any)
 	clusterConfigMap := clusterConfigList[0].(map[string]any)
 
 	// Check if the CDM version changed
-	vmConfigList := d.Get(keyVMConfig).([]any)
+	vmConfigList := d.Get(shared.KeyVMConfig).([]any)
 	vmConfigMap := vmConfigList[0].(map[string]any)
-	vmConfigMap[keyCDMVersion] = cloudCluster.Version
-	vmConfigMap[keyCDMProduct] = productCode
+	vmConfigMap[shared.KeyCDMVersion] = cloudCluster.Version
+	vmConfigMap[shared.KeyCDMProduct] = productCode
 
 	// Read DNS, NTP, and DNS Search Domains from API and check if they match the Terraform state
 	dnsServers, err := gqlcluster.Wrap(client.GQL).DNSServers(ctx, uuid.MustParse(d.Id()))
@@ -629,13 +630,13 @@ func azureReadCloudCluster(ctx context.Context, d *schema.ResourceData, m any) d
 	for _, server := range dnsServers.Servers {
 		dnsNameServersSet.Add(server)
 	}
-	clusterConfigMap[keyDNSNameServers] = &dnsNameServersSet
+	clusterConfigMap[shared.KeyDNSNameServers] = &dnsNameServersSet
 
 	dnsSearchDomainsSet := schema.Set{F: schema.HashString}
 	for _, domain := range dnsServers.Domains {
 		dnsSearchDomainsSet.Add(domain)
 	}
-	clusterConfigMap[keyDNSSearchDomains] = &dnsSearchDomainsSet
+	clusterConfigMap[shared.KeyDNSSearchDomains] = &dnsSearchDomainsSet
 
 	ntpServers, err := gqlcluster.Wrap(client.GQL).NTPServers(ctx, uuid.MustParse(d.Id()))
 	if err != nil {
@@ -646,7 +647,7 @@ func azureReadCloudCluster(ctx context.Context, d *schema.ResourceData, m any) d
 	for _, server := range ntpServers {
 		ntpServersSet.Add(server.Server)
 	}
-	clusterConfigMap[keyNTPServers] = &ntpServersSet
+	clusterConfigMap[shared.KeyNTPServers] = &ntpServersSet
 
 	// Read cluster settings
 	clusterID, err := uuid.Parse(d.Id())
@@ -658,12 +659,12 @@ func azureReadCloudCluster(ctx context.Context, d *schema.ResourceData, m any) d
 		return diag.FromErr(err)
 	}
 
-	clusterConfigMap[keyClusterName] = clusterSettings.Name
-	clusterConfigMap[keyTimezone] = clusterSettings.Timezone
-	clusterConfigMap[keyLocation] = clusterSettings.RawAddress
+	clusterConfigMap[shared.KeyClusterName] = clusterSettings.Name
+	clusterConfigMap[shared.KeyTimezone] = clusterSettings.Timezone
+	clusterConfigMap[shared.KeyLocation] = clusterSettings.RawAddress
 
-	d.Set(keyClusterConfig, []any{clusterConfigMap})
-	d.Set(keyVMConfig, []any{vmConfigMap})
+	d.Set(shared.KeyClusterConfig, []any{clusterConfigMap})
+	d.Set(shared.KeyVMConfig, []any{vmConfigMap})
 
 	return nil
 }
@@ -672,7 +673,7 @@ func azureReadCloudCluster(ctx context.Context, d *schema.ResourceData, m any) d
 func azureDeleteCloudCluster(ctx context.Context, d *schema.ResourceData, m any) diag.Diagnostics {
 	tflog.Trace(ctx, "azureDeleteCloudCluster")
 
-	client, err := m.(*client).polaris()
+	client, err := m.(*shared.Client).Polaris()
 	if err != nil {
 		return diag.FromErr(err)
 	}
@@ -683,9 +684,9 @@ func azureDeleteCloudCluster(ctx context.Context, d *schema.ResourceData, m any)
 	}
 
 	// Get the force delete flag from the Terraform configuration
-	clusterConfigList := d.Get(keyClusterConfig).([]any)
+	clusterConfigList := d.Get(shared.KeyClusterConfig).([]any)
 	clusterConfigMap := clusterConfigList[0].(map[string]any)
-	forceRemoval := clusterConfigMap[keyForceClusterDeleteOnDestroy].(bool)
+	forceRemoval := clusterConfigMap[shared.KeyForceClusterDeleteOnDestroy].(bool)
 
 	// Attempt cluster removal
 	// The RemoveCluster function will handle all prechecks and validations
@@ -719,7 +720,7 @@ func azureDeleteCloudCluster(ctx context.Context, d *schema.ResourceData, m any)
 func azureUpdateCloudCluster(ctx context.Context, d *schema.ResourceData, m any) diag.Diagnostics {
 	tflog.Trace(ctx, "azureUpdateCloudCluster")
 
-	client, err := m.(*client).polaris()
+	client, err := m.(*shared.Client).Polaris()
 	if err != nil {
 		return diag.FromErr(err)
 	}
@@ -732,24 +733,24 @@ func azureUpdateCloudCluster(ctx context.Context, d *schema.ResourceData, m any)
 	gqlCluster := gqlcluster.Wrap(client.GQL)
 
 	// Check if cluster_config block has changes
-	if d.HasChange(keyClusterConfig) {
-		clusterConfigList := d.Get(keyClusterConfig).([]any)
+	if d.HasChange(shared.KeyClusterConfig) {
+		clusterConfigList := d.Get(shared.KeyClusterConfig).([]any)
 		if len(clusterConfigList) == 0 {
-			return diag.Errorf("%s is required", keyClusterConfig)
+			return diag.Errorf("%s is required", shared.KeyClusterConfig)
 		}
 		clusterConfigMap := clusterConfigList[0].(map[string]any)
 
 		// Check for DNS name servers or DNS search domains change
-		if d.HasChange(keyClusterConfig+".0."+keyDNSNameServers) || d.HasChange(keyClusterConfig+".0."+keyDNSSearchDomains) {
+		if d.HasChange(shared.KeyClusterConfig+".0."+shared.KeyDNSNameServers) || d.HasChange(shared.KeyClusterConfig+".0."+shared.KeyDNSSearchDomains) {
 			dnsNameServers := make([]string, 0)
-			if dnsNameServersSet, ok := clusterConfigMap[keyDNSNameServers].(*schema.Set); ok {
+			if dnsNameServersSet, ok := clusterConfigMap[shared.KeyDNSNameServers].(*schema.Set); ok {
 				for _, dns := range dnsNameServersSet.List() {
 					dnsNameServers = append(dnsNameServers, dns.(string))
 				}
 			}
 
 			dnsSearchDomains := make([]string, 0)
-			if dnsSearchDomainsSet, ok := clusterConfigMap[keyDNSSearchDomains].(*schema.Set); ok {
+			if dnsSearchDomainsSet, ok := clusterConfigMap[shared.KeyDNSSearchDomains].(*schema.Set); ok {
 				for _, domain := range dnsSearchDomainsSet.List() {
 					dnsSearchDomains = append(dnsSearchDomains, domain.(string))
 				}
@@ -777,12 +778,12 @@ func azureUpdateCloudCluster(ctx context.Context, d *schema.ResourceData, m any)
 		}
 
 		// Check for NTP servers change
-		if d.HasChange(keyClusterConfig + ".0." + keyNTPServers) {
+		if d.HasChange(shared.KeyClusterConfig + ".0." + shared.KeyNTPServers) {
 			input := gqlcluster.UpdateClusterNTPServersInput{
 				ClusterID: clusterID,
 			}
 
-			if ntpServersSet, ok := clusterConfigMap[keyNTPServers].(*schema.Set); ok {
+			if ntpServersSet, ok := clusterConfigMap[shared.KeyNTPServers].(*schema.Set); ok {
 				for _, ntp := range ntpServersSet.List() {
 					input.Servers = append(input.Servers, struct {
 						Server       string                      `json:"server"`
@@ -811,10 +812,10 @@ func azureUpdateCloudCluster(ctx context.Context, d *schema.ResourceData, m any)
 
 		// Check for cluster name change, timezone change or location change
 		// since these use the same API we need to update them together
-		if d.HasChanges(keyClusterConfig+".0."+keyClusterName, keyClusterConfig+".0."+keyTimezone, keyClusterConfig+".0."+keyLocation) {
-			clusterName := clusterConfigMap[keyClusterName].(string)
-			timezone := clusterConfigMap[keyTimezone].(string)
-			location := clusterConfigMap[keyLocation].(string)
+		if d.HasChanges(shared.KeyClusterConfig+".0."+shared.KeyClusterName, shared.KeyClusterConfig+".0."+shared.KeyTimezone, shared.KeyClusterConfig+".0."+shared.KeyLocation) {
+			clusterName := clusterConfigMap[shared.KeyClusterName].(string)
+			timezone := clusterConfigMap[shared.KeyTimezone].(string)
+			location := clusterConfigMap[shared.KeyLocation].(string)
 
 			var parsedTimezone gqlcluster.Timezone
 			if timezone != "" {

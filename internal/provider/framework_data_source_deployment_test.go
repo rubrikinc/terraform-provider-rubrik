@@ -37,6 +37,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-testing/knownvalue"
 	"github.com/hashicorp/terraform-plugin-testing/statecheck"
 	"github.com/hashicorp/terraform-plugin-testing/tfjsonpath"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/shared"
 )
 
 // TestDeploymentDataSourceSchema verifies that the migrated data source keeps
@@ -85,7 +86,7 @@ func TestDeploymentDataSourceSchema(t *testing.T) {
 				t.Errorf("deprecated = %t, want %t", got, tc.wantDeprecated)
 			}
 
-			computed := []string{keyID, keyIPAddresses, keyVersion}
+			computed := []string{shared.KeyID, shared.KeyIPAddresses, shared.KeyVersion}
 			if len(res.Schema.Attributes) != len(computed) {
 				t.Errorf("got %d attributes, want %d", len(res.Schema.Attributes), len(computed))
 			}
@@ -177,7 +178,7 @@ func TestDeploymentModelFromRemote(t *testing.T) {
 				t.Fatalf("failed to set the state: %v", diags)
 			}
 			var set types.Set
-			if diags := state.GetAttribute(t.Context(), path.Root(keyIPAddresses), &set); diags.HasError() {
+			if diags := state.GetAttribute(t.Context(), path.Root(shared.KeyIPAddresses), &set); diags.HasError() {
 				t.Fatalf("failed to get ip_addresses: %v", diags)
 			}
 			if set.IsNull() || len(set.Elements()) != len(tc.wantAddresses) {
@@ -207,11 +208,11 @@ func TestAccDeploymentDataSource(t *testing.T) {
 				data "rubrik_deployment" "current" {}
 			`,
 			ConfigStateChecks: []statecheck.StateCheck{
-				statecheck.ExpectKnownValue("data.rubrik_deployment.current", tfjsonpath.New(keyID),
+				statecheck.ExpectKnownValue("data.rubrik_deployment.current", tfjsonpath.New(shared.KeyID),
 					knownvalue.StringRegexp(regexp.MustCompile(`^[0-9a-f]{64}$`))),
-				statecheck.ExpectKnownValue("data.rubrik_deployment.current", tfjsonpath.New(keyVersion),
+				statecheck.ExpectKnownValue("data.rubrik_deployment.current", tfjsonpath.New(shared.KeyVersion),
 					knownvalue.NotNull()),
-				statecheck.ExpectKnownValue("data.rubrik_deployment.current", tfjsonpath.New(keyIPAddresses),
+				statecheck.ExpectKnownValue("data.rubrik_deployment.current", tfjsonpath.New(shared.KeyIPAddresses),
 					knownvalue.NotNull()),
 			},
 		}},
@@ -243,16 +244,16 @@ func TestAccDeploymentDataSource_FrameworkMigration(t *testing.T) {
 			`,
 			ConfigStateChecks: []statecheck.StateCheck{
 				statecheck.CompareValuePairs(
-					"data.rubrik_deployment.old", tfjsonpath.New(keyID),
-					"data.rubrik_deployment.new", tfjsonpath.New(keyID),
+					"data.rubrik_deployment.old", tfjsonpath.New(shared.KeyID),
+					"data.rubrik_deployment.new", tfjsonpath.New(shared.KeyID),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.rubrik_deployment.old", tfjsonpath.New(keyIPAddresses),
-					"data.rubrik_deployment.new", tfjsonpath.New(keyIPAddresses),
+					"data.rubrik_deployment.old", tfjsonpath.New(shared.KeyIPAddresses),
+					"data.rubrik_deployment.new", tfjsonpath.New(shared.KeyIPAddresses),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.rubrik_deployment.old", tfjsonpath.New(keyVersion),
-					"data.rubrik_deployment.new", tfjsonpath.New(keyVersion),
+					"data.rubrik_deployment.old", tfjsonpath.New(shared.KeyVersion),
+					"data.rubrik_deployment.new", tfjsonpath.New(shared.KeyVersion),
 					compare.ValuesSame()),
 			},
 		}},

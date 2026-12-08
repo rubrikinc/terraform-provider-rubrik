@@ -33,14 +33,16 @@ import (
 	"github.com/hashicorp/terraform-plugin-testing/terraform"
 	"github.com/hashicorp/terraform-plugin-testing/tfjsonpath"
 	"github.com/hashicorp/terraform-plugin-testing/tfversion"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/acctest"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/shared"
 )
 
 func TestAccSSOGroupResource(t *testing.T) {
-	skipUnlessSSOGroupDefined(t)
+	acctest.SkipUnlessSSOGroupDefined(t)
 
 	vars := config.Variables{
-		"auth_domain_id": config.StringVariable(testAuthDomainID(t)),
-		"sso_group_name": config.StringVariable(testSSOGroupName(t)),
+		"auth_domain_id": config.StringVariable(acctest.AuthDomainID(t)),
+		"sso_group_name": config.StringVariable(acctest.SSOGroupName(t)),
 	}
 
 	resource.Test(t, resource.TestCase{
@@ -49,8 +51,8 @@ func TestAccSSOGroupResource(t *testing.T) {
 		},
 		ProtoV6ProviderFactories: protoV6ProviderFactories,
 		CheckDestroy: resource.ComposeAggregateTestCheckFunc(
-			customRoleCheckDestroy(t),
-			ssoGroupCheckDestroy(t),
+			acctest.CustomRoleCheckDestroy(t),
+			acctest.SSOGroupCheckDestroy(t),
 		),
 		Steps: []resource.TestStep{{
 			// Verify that the resource can be created.
@@ -110,22 +112,22 @@ func TestAccSSOGroupResource(t *testing.T) {
 			`,
 			ConfigVariables: vars,
 			ConfigStateChecks: []statecheck.StateCheck{
-				statecheck.ExpectKnownValue("rubrik_sso_group.group", tfjsonpath.New(keyID),
+				statecheck.ExpectKnownValue("rubrik_sso_group.group", tfjsonpath.New(shared.KeyID),
 					knownvalue.NotNull()),
-				statecheck.ExpectKnownValue("rubrik_sso_group.group", tfjsonpath.New(keyAuthDomainID),
-					knownvalue.StringExact(testAuthDomainID(t))),
-				statecheck.ExpectKnownValue("rubrik_sso_group.group", tfjsonpath.New(keyGroupName),
-					knownvalue.StringExact(testSSOGroupName(t))),
+				statecheck.ExpectKnownValue("rubrik_sso_group.group", tfjsonpath.New(shared.KeyAuthDomainID),
+					knownvalue.StringExact(acctest.AuthDomainID(t))),
+				statecheck.ExpectKnownValue("rubrik_sso_group.group", tfjsonpath.New(shared.KeyGroupName),
+					knownvalue.StringExact(acctest.SSOGroupName(t))),
 				statecheck.CompareValueCollection(
-					"rubrik_sso_group.group", []tfjsonpath.Path{tfjsonpath.New(keyRoleIDs)},
-					"rubrik_custom_role.role1", tfjsonpath.New(keyID),
+					"rubrik_sso_group.group", []tfjsonpath.Path{tfjsonpath.New(shared.KeyRoleIDs)},
+					"rubrik_custom_role.role1", tfjsonpath.New(shared.KeyID),
 					compare.ValuesSame()),
 				statecheck.ExpectIdentity("rubrik_sso_group.group", map[string]knownvalue.Check{
-					keyID:           knownvalue.NotNull(),
-					keyAuthDomainID: knownvalue.StringExact(testAuthDomainID(t)),
+					shared.KeyID:           knownvalue.NotNull(),
+					shared.KeyAuthDomainID: knownvalue.StringExact(acctest.AuthDomainID(t)),
 				}),
-				statecheck.ExpectIdentityValueMatchesState("rubrik_sso_group.group", tfjsonpath.New(keyID)),
-				statecheck.ExpectIdentityValueMatchesState("rubrik_sso_group.group", tfjsonpath.New(keyAuthDomainID)),
+				statecheck.ExpectIdentityValueMatchesState("rubrik_sso_group.group", tfjsonpath.New(shared.KeyID)),
+				statecheck.ExpectIdentityValueMatchesState("rubrik_sso_group.group", tfjsonpath.New(shared.KeyAuthDomainID)),
 			},
 		}, {
 			// Verify that the resource's role_ids can be updated.
@@ -185,21 +187,21 @@ func TestAccSSOGroupResource(t *testing.T) {
 			`,
 			ConfigVariables: vars,
 			ConfigStateChecks: []statecheck.StateCheck{
-				statecheck.ExpectKnownValue("rubrik_sso_group.group", tfjsonpath.New(keyID),
+				statecheck.ExpectKnownValue("rubrik_sso_group.group", tfjsonpath.New(shared.KeyID),
 					knownvalue.NotNull()),
-				statecheck.ExpectKnownValue("rubrik_sso_group.group", tfjsonpath.New(keyAuthDomainID),
-					knownvalue.StringExact(testAuthDomainID(t))),
-				statecheck.ExpectKnownValue("rubrik_sso_group.group", tfjsonpath.New(keyGroupName),
-					knownvalue.StringExact(testSSOGroupName(t))),
+				statecheck.ExpectKnownValue("rubrik_sso_group.group", tfjsonpath.New(shared.KeyAuthDomainID),
+					knownvalue.StringExact(acctest.AuthDomainID(t))),
+				statecheck.ExpectKnownValue("rubrik_sso_group.group", tfjsonpath.New(shared.KeyGroupName),
+					knownvalue.StringExact(acctest.SSOGroupName(t))),
 				statecheck.CompareValueCollection(
-					"rubrik_sso_group.group", []tfjsonpath.Path{tfjsonpath.New(keyRoleIDs)},
-					"rubrik_custom_role.role2", tfjsonpath.New(keyID), compare.ValuesSame()),
+					"rubrik_sso_group.group", []tfjsonpath.Path{tfjsonpath.New(shared.KeyRoleIDs)},
+					"rubrik_custom_role.role2", tfjsonpath.New(shared.KeyID), compare.ValuesSame()),
 				statecheck.ExpectIdentity("rubrik_sso_group.group", map[string]knownvalue.Check{
-					keyID:           knownvalue.NotNull(),
-					keyAuthDomainID: knownvalue.StringExact(testAuthDomainID(t)),
+					shared.KeyID:           knownvalue.NotNull(),
+					shared.KeyAuthDomainID: knownvalue.StringExact(acctest.AuthDomainID(t)),
 				}),
-				statecheck.ExpectIdentityValueMatchesState("rubrik_sso_group.group", tfjsonpath.New(keyID)),
-				statecheck.ExpectIdentityValueMatchesState("rubrik_sso_group.group", tfjsonpath.New(keyAuthDomainID)),
+				statecheck.ExpectIdentityValueMatchesState("rubrik_sso_group.group", tfjsonpath.New(shared.KeyID)),
+				statecheck.ExpectIdentityValueMatchesState("rubrik_sso_group.group", tfjsonpath.New(shared.KeyAuthDomainID)),
 			},
 		}, {
 			// Terraform import via the composite string format
@@ -242,12 +244,12 @@ func TestAccSSOGroupResource(t *testing.T) {
 // polaris_sso_group resource created by the rubrikinc/polaris provider can be
 // moved to a rubrik_sso_group resource using the moved {} block.
 func TestAccSSOGroupResource_MoveState(t *testing.T) {
-	skipUnlessSSOGroupDefined(t)
+	acctest.SkipUnlessSSOGroupDefined(t)
 
 	vars := config.Variables{
-		"credentials":    config.StringVariable(testCredentials(t)),
-		"auth_domain_id": config.StringVariable(testAuthDomainID(t)),
-		"sso_group_name": config.StringVariable(testSSOGroupName(t)),
+		"credentials":    config.StringVariable(acctest.Credentials(t)),
+		"auth_domain_id": config.StringVariable(acctest.AuthDomainID(t)),
+		"sso_group_name": config.StringVariable(acctest.SSOGroupName(t)),
 	}
 
 	resource.Test(t, resource.TestCase{
@@ -255,8 +257,8 @@ func TestAccSSOGroupResource_MoveState(t *testing.T) {
 			tfversion.SkipBelow(tfversion.Version1_8_0),
 		},
 		CheckDestroy: resource.ComposeAggregateTestCheckFunc(
-			customRoleCheckDestroy(t),
-			ssoGroupCheckDestroy(t),
+			acctest.CustomRoleCheckDestroy(t),
+			acctest.SSOGroupCheckDestroy(t),
 		),
 		Steps: []resource.TestStep{{
 			ExternalProviders: map[string]resource.ExternalProvider{
@@ -308,7 +310,7 @@ func TestAccSSOGroupResource_MoveState(t *testing.T) {
 			`,
 			ConfigVariables: vars,
 			ConfigStateChecks: []statecheck.StateCheck{
-				statecheck.ExpectKnownValue("polaris_sso_group.group", tfjsonpath.New(keyID),
+				statecheck.ExpectKnownValue("polaris_sso_group.group", tfjsonpath.New(shared.KeyID),
 					knownvalue.NotNull()),
 			},
 		}, {
@@ -382,8 +384,8 @@ func ssoGroupImportID(resourceName string) resource.ImportStateIdFunc {
 			return "", fmt.Errorf("resource not found: %s", resourceName)
 		}
 
-		groupName := rs.Primary.Attributes[keyGroupName]
-		authDomainID := rs.Primary.Attributes[keyAuthDomainID]
+		groupName := rs.Primary.Attributes[shared.KeyGroupName]
+		authDomainID := rs.Primary.Attributes[shared.KeyAuthDomainID]
 		return fmt.Sprintf("%s:%s", groupName, authDomainID), nil
 	}
 }

@@ -38,6 +38,7 @@ import (
 	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/graphql/hierarchy"
 	gqlsla "github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/graphql/sla"
 	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/sla"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/shared"
 )
 
 // Note: The description uses acute accent marks (´) instead of backticks (`)
@@ -81,14 +82,14 @@ func resourceSLADomainAssignment() *schema.Resource {
 		UpdateContext: updateSLADomainAssignment,
 		DeleteContext: deleteSLADomainAssignment,
 
-		Description: description(resourceSLADomainAssignmentDescription),
+		Description: shared.Description(resourceSLADomainAssignmentDescription),
 		Schema: map[string]*schema.Schema{
-			keyID: {
+			shared.KeyID: {
 				Type:        schema.TypeString,
 				Computed:    true,
 				Description: "SLA domain ID (UUID).",
 			},
-			keyAssignmentType: {
+			shared.KeyAssignmentType: {
 				Type:     schema.TypeString,
 				Optional: true,
 				Default:  string(gqlsla.ProtectWithSLA),
@@ -99,7 +100,7 @@ func resourceSLADomainAssignment() *schema.Resource {
 				Description: "SLA domain assignment type. Valid values are `protectWithSlaId` and " +
 					"`doNotProtect`. Defaults to `protectWithSlaId`.",
 			},
-			keyObjectIDs: {
+			shared.KeyObjectIDs: {
 				Type: schema.TypeSet,
 				Elem: &schema.Schema{
 					Type:         schema.TypeString,
@@ -109,28 +110,28 @@ func resourceSLADomainAssignment() *schema.Resource {
 				Required:    true,
 				Description: "Object IDs (UUID).",
 			},
-			keySLADomainID: {
+			shared.KeySLADomainID: {
 				Type:          schema.TypeString,
 				Optional:      true,
 				Description:   "SLA domain ID (UUID). Required when `assignment_type` is `protectWithSlaId`.",
 				ValidateFunc:  validation.IsUUID,
-				ConflictsWith: []string{keyExistingSnapshotRetention},
+				ConflictsWith: []string{shared.KeyExistingSnapshotRetention},
 			},
-			keyApplyChangesToExistingSnapshots: {
+			shared.KeyApplyChangesToExistingSnapshots: {
 				Type:          schema.TypeBool,
 				Optional:      true,
 				Default:       true,
 				Description:   "Apply SLA changes to existing snapshots. Only valid when `assignment_type` is `protectWithSlaId`. Defaults to `true`.",
-				ConflictsWith: []string{keyExistingSnapshotRetention},
+				ConflictsWith: []string{shared.KeyExistingSnapshotRetention},
 			},
-			keyApplyChangesToNonPolicySnapshots: {
+			shared.KeyApplyChangesToNonPolicySnapshots: {
 				Type:          schema.TypeBool,
 				Optional:      true,
 				Default:       false,
 				Description:   "Apply SLA changes to non-policy snapshots. Only valid when `assignment_type` is `protectWithSlaId`. Defaults to `false`.",
-				ConflictsWith: []string{keyExistingSnapshotRetention},
+				ConflictsWith: []string{shared.KeyExistingSnapshotRetention},
 			},
-			keyExistingSnapshotRetention: {
+			shared.KeyExistingSnapshotRetention: {
 				Type:     schema.TypeString,
 				Optional: true,
 				ValidateFunc: validation.StringInSlice([]string{
@@ -140,9 +141,9 @@ func resourceSLADomainAssignment() *schema.Resource {
 				}, false),
 				Description: "Existing snapshot retention policy. Only valid when `assignment_type` is " +
 					"`doNotProtect`. Valid values are `RETAIN_SNAPSHOTS`, `KEEP_FOREVER`, and `EXPIRE_IMMEDIATELY`.",
-				ConflictsWith: []string{keySLADomainID, keyApplyChangesToExistingSnapshots, keyApplyChangesToNonPolicySnapshots},
+				ConflictsWith: []string{shared.KeySLADomainID, shared.KeyApplyChangesToExistingSnapshots, shared.KeyApplyChangesToNonPolicySnapshots},
 			},
-			keyWorkload: {
+			shared.KeyWorkload: {
 				Type:         schema.TypeString,
 				Optional:     true,
 				ValidateFunc: validation.StringInSlice(hierarchy.AllWorkloadsAsStrings(), false),
@@ -167,13 +168,13 @@ func resourceSLADomainAssignment() *schema.Resource {
 func createSLADomainAssignment(ctx context.Context, d *schema.ResourceData, m any) diag.Diagnostics {
 	tflog.Trace(ctx, "createSLADomainAssignment")
 
-	client, err := m.(*client).polaris()
+	client, err := m.(*shared.Client).Polaris()
 	if err != nil {
 		return diag.FromErr(err)
 	}
 
 	var objectIDs []uuid.UUID
-	for _, id := range d.Get(keyObjectIDs).(*schema.Set).List() {
+	for _, id := range d.Get(shared.KeyObjectIDs).(*schema.Set).List() {
 		id, err := uuid.Parse(id.(string))
 		if err != nil {
 			return diag.FromErr(err)
@@ -181,15 +182,15 @@ func createSLADomainAssignment(ctx context.Context, d *schema.ResourceData, m an
 		objectIDs = append(objectIDs, id)
 	}
 
-	assignType := gqlsla.AssignmentType(d.Get(keyAssignmentType).(string))
-	domainID := d.Get(keySLADomainID).(string)
-	snapshotRetention := d.Get(keyExistingSnapshotRetention).(string)
-	applyToExisting := d.Get(keyApplyChangesToExistingSnapshots).(bool)
-	applyToNonPolicy := d.Get(keyApplyChangesToNonPolicySnapshots).(bool)
+	assignType := gqlsla.AssignmentType(d.Get(shared.KeyAssignmentType).(string))
+	domainID := d.Get(shared.KeySLADomainID).(string)
+	snapshotRetention := d.Get(shared.KeyExistingSnapshotRetention).(string)
+	applyToExisting := d.Get(shared.KeyApplyChangesToExistingSnapshots).(bool)
+	applyToNonPolicy := d.Get(shared.KeyApplyChangesToNonPolicySnapshots).(bool)
 
 	// Parse workload string, defaulting to AllSubHierarchyType if empty.
 	workload := hierarchy.WorkloadAllSubHierarchyType
-	if wl := d.Get(keyWorkload).(string); wl != "" {
+	if wl := d.Get(shared.KeyWorkload).(string); wl != "" {
 		var err error
 		workload, err = hierarchy.ToWorkload(wl)
 		if err != nil {
@@ -256,17 +257,17 @@ func createSLADomainAssignment(ctx context.Context, d *schema.ResourceData, m an
 
 func readSLADomainAssignment(ctx context.Context, d *schema.ResourceData, m any) diag.Diagnostics {
 	tflog.Trace(ctx, "readSLADomainAssignment")
-	client, err := m.(*client).polaris()
+	client, err := m.(*shared.Client).Polaris()
 	if err != nil {
 		return diag.FromErr(err)
 	}
 
-	assignType := gqlsla.AssignmentType(d.Get(keyAssignmentType).(string))
-	domainIDStr := d.Get(keySLADomainID).(string)
+	assignType := gqlsla.AssignmentType(d.Get(shared.KeyAssignmentType).(string))
+	domainIDStr := d.Get(shared.KeySLADomainID).(string)
 
 	// Parse workload string, defaulting to AllSubHierarchyType if empty.
 	workload := hierarchy.WorkloadAllSubHierarchyType
-	if wl := d.Get(keyWorkload).(string); wl != "" {
+	if wl := d.Get(shared.KeyWorkload).(string); wl != "" {
 		var err error
 		workload, err = hierarchy.ToWorkload(wl)
 		if err != nil {
@@ -290,7 +291,7 @@ func readSLADomainAssignment(ctx context.Context, d *schema.ResourceData, m any)
 	}
 
 	// Query each object to check if it still has the expected SLA directly assigned.
-	objectIDs := d.Get(keyObjectIDs).(*schema.Set)
+	objectIDs := d.Get(shared.KeyObjectIDs).(*schema.Set)
 	remainingIDs := &schema.Set{F: schema.HashString}
 	for _, idStr := range objectIDs.List() {
 		objectID, err := uuid.Parse(idStr.(string))
@@ -333,7 +334,7 @@ func readSLADomainAssignment(ctx context.Context, d *schema.ResourceData, m any)
 		return nil
 	}
 
-	if err := d.Set(keyObjectIDs, remainingIDs); err != nil {
+	if err := d.Set(shared.KeyObjectIDs, remainingIDs); err != nil {
 		return diag.FromErr(err)
 	}
 
@@ -343,7 +344,7 @@ func readSLADomainAssignment(ctx context.Context, d *schema.ResourceData, m any)
 func updateSLADomainAssignment(ctx context.Context, d *schema.ResourceData, m any) diag.Diagnostics {
 	tflog.Trace(ctx, "updateSLADomainAssignment")
 
-	client, err := m.(*client).polaris()
+	client, err := m.(*shared.Client).Polaris()
 	if err != nil {
 		return diag.FromErr(err)
 	}
@@ -353,15 +354,15 @@ func updateSLADomainAssignment(ctx context.Context, d *schema.ResourceData, m an
 		return diag.FromErr(err)
 	}
 
-	assignType := gqlsla.AssignmentType(d.Get(keyAssignmentType).(string))
-	domainIDStr := d.Get(keySLADomainID).(string)
-	snapshotRetention := d.Get(keyExistingSnapshotRetention).(string)
-	applyToExisting := d.Get(keyApplyChangesToExistingSnapshots).(bool)
-	applyToNonPolicy := d.Get(keyApplyChangesToNonPolicySnapshots).(bool)
+	assignType := gqlsla.AssignmentType(d.Get(shared.KeyAssignmentType).(string))
+	domainIDStr := d.Get(shared.KeySLADomainID).(string)
+	snapshotRetention := d.Get(shared.KeyExistingSnapshotRetention).(string)
+	applyToExisting := d.Get(shared.KeyApplyChangesToExistingSnapshots).(bool)
+	applyToNonPolicy := d.Get(shared.KeyApplyChangesToNonPolicySnapshots).(bool)
 
 	// Parse workload string, defaulting to AllSubHierarchyType if empty.
 	workload := hierarchy.WorkloadAllSubHierarchyType
-	if wl := d.Get(keyWorkload).(string); wl != "" {
+	if wl := d.Get(shared.KeyWorkload).(string); wl != "" {
 		workload, err = hierarchy.ToWorkload(wl)
 		if err != nil {
 			return diag.FromErr(err)
@@ -392,7 +393,7 @@ func updateSLADomainAssignment(ctx context.Context, d *schema.ResourceData, m an
 	}
 
 	// Handle assignment type changes.
-	if d.HasChanges(keyAssignmentType, keySLADomainID, keyExistingSnapshotRetention, keyApplyChangesToExistingSnapshots, keyApplyChangesToNonPolicySnapshots, keyWorkload) {
+	if d.HasChanges(shared.KeyAssignmentType, shared.KeySLADomainID, shared.KeyExistingSnapshotRetention, shared.KeyApplyChangesToExistingSnapshots, shared.KeyApplyChangesToNonPolicySnapshots, shared.KeyWorkload) {
 		// When assignment type, domain ID, snapshot retention, apply settings, or workload change, we need to reassign all objects.
 		addObjectIDs = totalObjectIDs
 	}
@@ -460,7 +461,7 @@ func updateSLADomainAssignment(ctx context.Context, d *schema.ResourceData, m an
 func deleteSLADomainAssignment(ctx context.Context, d *schema.ResourceData, m any) diag.Diagnostics {
 	tflog.Trace(ctx, "deleteSLADomainAssignment")
 
-	client, err := m.(*client).polaris()
+	client, err := m.(*shared.Client).Polaris()
 	if err != nil {
 		return diag.FromErr(err)
 	}
@@ -470,7 +471,7 @@ func deleteSLADomainAssignment(ctx context.Context, d *schema.ResourceData, m an
 	if currentSLADomainID == doNotProtectID {
 		currentSLADomainID = gqlsla.DoNotProtectSLAID
 	}
-	workloadStr := d.Get(keyWorkload).(string)
+	workloadStr := d.Get(shared.KeyWorkload).(string)
 
 	// Parse workload string, defaulting to AllSubHierarchyType if empty.
 	workload := hierarchy.WorkloadAllSubHierarchyType
@@ -486,7 +487,7 @@ func deleteSLADomainAssignment(ctx context.Context, d *schema.ResourceData, m an
 	// resource's SLA. This prevents issues where concurrent creates might have
 	// already reassigned the object to a different SLA.
 	var objectsToUnassign []uuid.UUID
-	for _, objectIDStr := range d.Get(keyObjectIDs).(*schema.Set).List() {
+	for _, objectIDStr := range d.Get(shared.KeyObjectIDs).(*schema.Set).List() {
 		objectID, err := uuid.Parse(objectIDStr.(string))
 		if err != nil {
 			return diag.FromErr(err)
@@ -559,7 +560,7 @@ func deleteSLADomainAssignment(ctx context.Context, d *schema.ResourceData, m an
 func importSLADomainAssignment(ctx context.Context, d *schema.ResourceData, m interface{}) ([]*schema.ResourceData, error) {
 	tflog.Trace(ctx, "importSLADomainAssignment")
 
-	client, err := m.(*client).polaris()
+	client, err := m.(*shared.Client).Polaris()
 	if err != nil {
 		return nil, err
 	}
@@ -597,13 +598,13 @@ func importProtectWithSLAAssignment(ctx context.Context, d *schema.ResourceData,
 	for _, object := range objects {
 		objectIDsSet.Add(object.ID.String())
 	}
-	if err := d.Set(keyObjectIDs, objectIDsSet); err != nil {
+	if err := d.Set(shared.KeyObjectIDs, objectIDsSet); err != nil {
 		return nil, err
 	}
-	if err := d.Set(keySLADomainID, domainID.String()); err != nil {
+	if err := d.Set(shared.KeySLADomainID, domainID.String()); err != nil {
 		return nil, err
 	}
-	if err := d.Set(keyAssignmentType, string(gqlsla.ProtectWithSLA)); err != nil {
+	if err := d.Set(shared.KeyAssignmentType, string(gqlsla.ProtectWithSLA)); err != nil {
 		return nil, err
 	}
 
@@ -659,10 +660,10 @@ func importDoNotProtectAssignment(ctx context.Context, d *schema.ResourceData, c
 		objectIDsSet.Add(objectID.String())
 	}
 
-	if err := d.Set(keyObjectIDs, objectIDsSet); err != nil {
+	if err := d.Set(shared.KeyObjectIDs, objectIDsSet); err != nil {
 		return nil, err
 	}
-	if err := d.Set(keyAssignmentType, string(gqlsla.DoNotProtect)); err != nil {
+	if err := d.Set(shared.KeyAssignmentType, string(gqlsla.DoNotProtect)); err != nil {
 		return nil, err
 	}
 
@@ -828,7 +829,7 @@ func waitForAssignmentRemoval(ctx context.Context, client *polaris.Client, curre
 // diffObjectIDs returns the object IDs to add, remove and the total which
 // should be assigned to the SLA domain after the assignment.
 func diffObjectIDs(d *schema.ResourceData) ([]uuid.UUID, []uuid.UUID, []uuid.UUID, error) {
-	oldObjIDs, newObjIDs := d.GetChange(keyObjectIDs)
+	oldObjIDs, newObjIDs := d.GetChange(shared.KeyObjectIDs)
 
 	addSet := make(map[uuid.UUID]struct{}, newObjIDs.(*schema.Set).Len())
 	for _, id := range newObjIDs.(*schema.Set).List() {

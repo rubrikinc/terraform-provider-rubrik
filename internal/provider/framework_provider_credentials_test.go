@@ -29,10 +29,12 @@ import (
 	"github.com/hashicorp/terraform-plugin-testing/knownvalue"
 	"github.com/hashicorp/terraform-plugin-testing/statecheck"
 	"github.com/hashicorp/terraform-plugin-testing/tfjsonpath"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/acctest"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/shared"
 )
 
 func TestAccProviderCredentialsInEnv(t *testing.T) {
-	credentials := testCredentials(t)
+	credentials := acctest.Credentials(t)
 	file := os.Getenv("RUBRIK_SERVICEACCOUNT_FILE")
 
 	clearRSCCredentialEnv(t)
@@ -48,9 +50,9 @@ func TestAccProviderCredentialsInEnv(t *testing.T) {
 				}
 			`,
 			ConfigStateChecks: []statecheck.StateCheck{
-				statecheck.ExpectKnownValue("data.rubrik_role.admin", tfjsonpath.New(keyID),
+				statecheck.ExpectKnownValue("data.rubrik_role.admin", tfjsonpath.New(shared.KeyID),
 					knownvalue.StringExact("00000000-0000-0000-0000-000000000000")),
-				statecheck.ExpectKnownValue("data.rubrik_role.admin", tfjsonpath.New(keyName),
+				statecheck.ExpectKnownValue("data.rubrik_role.admin", tfjsonpath.New(shared.KeyName),
 					knownvalue.StringExact("Administrator")),
 			},
 		}},
@@ -82,9 +84,9 @@ func TestAccProviderCredentialsInEnv(t *testing.T) {
 				}
 			`,
 			ConfigStateChecks: []statecheck.StateCheck{
-				statecheck.ExpectKnownValue("data.rubrik_role.admin", tfjsonpath.New(keyID),
+				statecheck.ExpectKnownValue("data.rubrik_role.admin", tfjsonpath.New(shared.KeyID),
 					knownvalue.StringExact("00000000-0000-0000-0000-000000000000")),
-				statecheck.ExpectKnownValue("data.rubrik_role.admin", tfjsonpath.New(keyName),
+				statecheck.ExpectKnownValue("data.rubrik_role.admin", tfjsonpath.New(shared.KeyName),
 					knownvalue.StringExact("Administrator")),
 			},
 		}},
@@ -141,7 +143,7 @@ func TestAccProviderCredentialsInEnv(t *testing.T) {
 // to the legacy RUBRIK_POLARIS_ prefixed environment variables when the RUBRIK_
 // prefixed variables are not defined.
 func TestAccProviderCredentialsInEnvFallback(t *testing.T) {
-	credentials := testCredentials(t)
+	credentials := acctest.Credentials(t)
 	file := os.Getenv("RUBRIK_SERVICEACCOUNT_FILE")
 
 	clearRSCCredentialEnv(t)
@@ -157,9 +159,9 @@ func TestAccProviderCredentialsInEnvFallback(t *testing.T) {
 				}
 			`,
 			ConfigStateChecks: []statecheck.StateCheck{
-				statecheck.ExpectKnownValue("data.rubrik_role.admin", tfjsonpath.New(keyID),
+				statecheck.ExpectKnownValue("data.rubrik_role.admin", tfjsonpath.New(shared.KeyID),
 					knownvalue.StringExact("00000000-0000-0000-0000-000000000000")),
-				statecheck.ExpectKnownValue("data.rubrik_role.admin", tfjsonpath.New(keyName),
+				statecheck.ExpectKnownValue("data.rubrik_role.admin", tfjsonpath.New(shared.KeyName),
 					knownvalue.StringExact("Administrator")),
 			},
 		}},
@@ -178,9 +180,9 @@ func TestAccProviderCredentialsInEnvFallback(t *testing.T) {
 				}
 			`,
 			ConfigStateChecks: []statecheck.StateCheck{
-				statecheck.ExpectKnownValue("data.rubrik_role.admin", tfjsonpath.New(keyID),
+				statecheck.ExpectKnownValue("data.rubrik_role.admin", tfjsonpath.New(shared.KeyID),
 					knownvalue.StringExact("00000000-0000-0000-0000-000000000000")),
-				statecheck.ExpectKnownValue("data.rubrik_role.admin", tfjsonpath.New(keyName),
+				statecheck.ExpectKnownValue("data.rubrik_role.admin", tfjsonpath.New(shared.KeyName),
 					knownvalue.StringExact("Administrator")),
 			},
 		}},

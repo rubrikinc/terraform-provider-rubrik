@@ -37,6 +37,7 @@ import (
 
 	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/devops"
 	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/graphql/core"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/shared"
 )
 
 const dataSourceAzureDevOpsPermissionsDescription = `
@@ -65,7 +66,7 @@ var (
 )
 
 type azureDevOpsPermissionsDataSource struct {
-	client *client
+	client *shared.Client
 	prefix string
 }
 
@@ -78,54 +79,54 @@ type azureDevOpsPermissionsModel struct {
 }
 
 func newAzureDevOpsPermissionsDataSource() datasource.DataSource {
-	return &azureDevOpsPermissionsDataSource{prefix: keyRubrik}
+	return &azureDevOpsPermissionsDataSource{prefix: shared.KeyRubrik}
 }
 
 func newPolarisAzureDevOpsPermissionsDataSource() datasource.DataSource {
-	return &azureDevOpsPermissionsDataSource{prefix: keyPolaris}
+	return &azureDevOpsPermissionsDataSource{prefix: shared.KeyPolaris}
 }
 
 func (d *azureDevOpsPermissionsDataSource) Metadata(ctx context.Context, req datasource.MetadataRequest, res *datasource.MetadataResponse) {
 	tflog.Trace(ctx, "azureDevOpsPermissionsDataSource.Metadata")
 
-	res.TypeName = d.prefix + "_" + keyAzureDevOpsPermissions
+	res.TypeName = d.prefix + "_" + shared.KeyAzureDevOpsPermissions
 }
 
 func (d *azureDevOpsPermissionsDataSource) Schema(ctx context.Context, _ datasource.SchemaRequest, res *datasource.SchemaResponse) {
 	tflog.Trace(ctx, "azureDevOpsPermissionsDataSource.Schema")
 
 	res.Schema = schema.Schema{
-		Description: description(dataSourceAzureDevOpsPermissionsDescription),
+		Description: shared.Description(dataSourceAzureDevOpsPermissionsDescription),
 		Attributes: map[string]schema.Attribute{
-			keyID: schema.StringAttribute{
+			shared.KeyID: schema.StringAttribute{
 				Computed: true,
 				Description: "SHA-256 hash of the feature, permissions and permission group versions returned. " +
 					"Changes when RSC updates the permissions required for the feature.",
 			},
-			keyFeature: schema.StringAttribute{
+			shared.KeyFeature: schema.StringAttribute{
 				Required: true,
 				Description: fmt.Sprintf("RSC feature to look up permissions for. %s.",
-					possibleValues(core.AzureDevOpsOrganizationFeatureNames())),
+					shared.PossibleValues(core.AzureDevOpsOrganizationFeatureNames())),
 				Validators: []validator.String{
 					stringvalidator.OneOf(core.AzureDevOpsOrganizationFeatureNames()...),
 				},
 			},
-			keyPermissionGroups: schema.SetAttribute{
+			shared.KeyPermissionGroups: schema.SetAttribute{
 				Required:    true,
 				ElementType: types.StringType,
 				Description: fmt.Sprintf("Permission groups for the RSC feature. %s.",
-					possibleValues(core.AzureDevOpsOrganizationPermissionGroupNames())),
+					shared.PossibleValues(core.AzureDevOpsOrganizationPermissionGroupNames())),
 				Validators: []validator.Set{
 					setvalidator.SizeAtLeast(1),
 					setvalidator.ValueStringsAre(stringvalidator.OneOf(core.AzureDevOpsOrganizationPermissionGroupNames()...)),
 				},
 			},
-			keyPermissions: schema.StringAttribute{
+			shared.KeyPermissions: schema.StringAttribute{
 				Computed: true,
 				Description: "The permissions required by the feature, as a raw JSON document returned verbatim by " +
 					"RSC. Use `jsondecode` to inspect it.",
 			},
-			keyPermissionGroupVersions: schema.MapAttribute{
+			shared.KeyPermissionGroupVersions: schema.MapAttribute{
 				Computed:    true,
 				ElementType: types.Int64Type,
 				Description: "Map of permission group name to its permission version.",
@@ -133,7 +134,7 @@ func (d *azureDevOpsPermissionsDataSource) Schema(ctx context.Context, _ datasou
 		},
 	}
 
-	if d.prefix == keyPolaris {
+	if d.prefix == shared.KeyPolaris {
 		res.Schema.DeprecationMessage = "use the `rubrik_azure_devops_permissions` data source instead."
 	}
 }
@@ -144,7 +145,7 @@ func (d *azureDevOpsPermissionsDataSource) Configure(ctx context.Context, req da
 	if req.ProviderData == nil {
 		return
 	}
-	d.client = req.ProviderData.(*client)
+	d.client = req.ProviderData.(*shared.Client)
 }
 
 func (d *azureDevOpsPermissionsDataSource) Read(ctx context.Context, req datasource.ReadRequest, res *datasource.ReadResponse) {
@@ -156,7 +157,7 @@ func (d *azureDevOpsPermissionsDataSource) Read(ctx context.Context, req datasou
 		return
 	}
 
-	polarisClient, err := d.client.polaris()
+	polarisClient, err := d.client.Polaris()
 	if err != nil {
 		res.Diagnostics.AddError("RSC client error", err.Error())
 		return
@@ -168,7 +169,7 @@ func (d *azureDevOpsPermissionsDataSource) Read(ctx context.Context, req datasou
 		return
 	}
 
-	if err := checkFeaturePermissionGroups(core.AzureDevOpsOrganizationFeatures(), config.Feature.ValueString(), groups); err != nil {
+	if err := shared.CheckFeaturePermissionGroups(core.AzureDevOpsOrganizationFeatures(), config.Feature.ValueString(), groups); err != nil {
 		res.Diagnostics.AddError("Invalid permission group", err.Error())
 		return
 	}

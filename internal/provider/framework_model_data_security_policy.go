@@ -28,6 +28,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	gqldspm "github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/graphql/dspm"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/shared"
 )
 
 // RSC accepts exactly one filter shape for a data security policy: a top-level
@@ -361,7 +362,7 @@ func unsupportedThresholdFilterError(reason string) diag.Diagnostic {
 			"The %s block holds a single condition, matching the RSC data security policy editor. RSC does "+
 			"not enforce that, so a policy created outside of the editor can hold additional threshold "+
 			"conditions.",
-		reason, keyThresholdFilter))
+		reason, shared.KeyThresholdFilter))
 }
 
 // unsupportedFilterError returns the diagnostic for a policy whose filter the
@@ -372,5 +373,5 @@ func unsupportedFilterError(reason string) diag.Diagnostic {
 			"RSC accepts only a top-level AND group holding one or two flat condition groups, one per "+
 			"resource type. Predefined policies and policies created before RSC started enforcing that "+
 			"shape are exempt, so they can hold filters that the %s and %s blocks cannot express.",
-		reason, keyObjectFilter, keyIdentityFilter))
+		reason, shared.KeyObjectFilter, shared.KeyIdentityFilter))
 }

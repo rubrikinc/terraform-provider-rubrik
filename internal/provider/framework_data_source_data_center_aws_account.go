@@ -29,6 +29,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-log/tflog"
 	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/archival"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/shared"
 )
 
 const dataSourceDataCenterAWSAccountDescription = `
@@ -47,7 +48,7 @@ var _ datasource.DataSource = &dataCenterAWSAccountDataSource{}
 var _ datasource.DataSourceWithConfigure = &dataCenterAWSAccountDataSource{}
 
 type dataCenterAWSAccountDataSource struct {
-	client *client
+	client *shared.Client
 	prefix string
 }
 
@@ -60,52 +61,52 @@ type dataCenterAWSAccountDataSourceModel struct {
 }
 
 func newDataCenterAWSAccountDataSource() datasource.DataSource {
-	return &dataCenterAWSAccountDataSource{prefix: keyRubrik}
+	return &dataCenterAWSAccountDataSource{prefix: shared.KeyRubrik}
 }
 
 func newPolarisDataCenterAWSAccountDataSource() datasource.DataSource {
-	return &dataCenterAWSAccountDataSource{prefix: keyPolaris}
+	return &dataCenterAWSAccountDataSource{prefix: shared.KeyPolaris}
 }
 
 func (d *dataCenterAWSAccountDataSource) Metadata(ctx context.Context, req datasource.MetadataRequest, res *datasource.MetadataResponse) {
 	tflog.Trace(ctx, "dataCenterAWSAccountDataSource.Metadata")
 
-	res.TypeName = d.prefix + "_" + keyDataCenterAWSAccount
+	res.TypeName = d.prefix + "_" + shared.KeyDataCenterAWSAccount
 }
 
 func (d *dataCenterAWSAccountDataSource) Schema(ctx context.Context, _ datasource.SchemaRequest, res *datasource.SchemaResponse) {
 	tflog.Trace(ctx, "dataCenterAWSAccountDataSource.Schema")
 
 	res.Schema = schema.Schema{
-		Description: description(dataSourceDataCenterAWSAccountDescription),
+		Description: shared.Description(dataSourceDataCenterAWSAccountDescription),
 		Attributes: map[string]schema.Attribute{
-			keyID: schema.StringAttribute{
+			shared.KeyID: schema.StringAttribute{
 				Computed:    true,
 				Description: "RSC data center cloud account ID (UUID).",
 			},
-			keyAccessKey: schema.StringAttribute{
+			shared.KeyAccessKey: schema.StringAttribute{
 				Computed:    true,
 				Description: "AWS access key.",
 			},
-			keyConnectionStatus: schema.StringAttribute{
+			shared.KeyConnectionStatus: schema.StringAttribute{
 				Computed:    true,
 				Description: "Connection status.",
 			},
-			keyDescription: schema.StringAttribute{
+			shared.KeyDescription: schema.StringAttribute{
 				Computed:    true,
 				Description: "Data center account description.",
 			},
-			keyName: schema.StringAttribute{
+			shared.KeyName: schema.StringAttribute{
 				Required:    true,
 				Description: "Data center account name.",
 				Validators: []validator.String{
-					isNotWhiteSpace(),
+					shared.IsNotWhiteSpace(),
 				},
 			},
 		},
 	}
 
-	if d.prefix == keyPolaris {
+	if d.prefix == shared.KeyPolaris {
 		res.Schema.DeprecationMessage = "use the `rubrik_data_center_aws_account` data source instead."
 	}
 }
@@ -117,7 +118,7 @@ func (d *dataCenterAWSAccountDataSource) Configure(ctx context.Context, req data
 		return
 	}
 
-	d.client = req.ProviderData.(*client)
+	d.client = req.ProviderData.(*shared.Client)
 }
 
 func (d *dataCenterAWSAccountDataSource) Read(ctx context.Context, req datasource.ReadRequest, res *datasource.ReadResponse) {
@@ -129,7 +130,7 @@ func (d *dataCenterAWSAccountDataSource) Read(ctx context.Context, req datasourc
 		return
 	}
 
-	polarisClient, err := d.client.polaris()
+	polarisClient, err := d.client.Polaris()
 	if err != nil {
 		res.Diagnostics.AddError("RSC client error", err.Error())
 		return

@@ -29,6 +29,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-go/tftypes"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/shared"
 )
 
 // TestGcpArchivalLocationMoveStateV0 moves hand-built v0 source states, as
@@ -36,7 +37,7 @@ import (
 // the resulting target state.
 func TestGcpArchivalLocationMoveStateV0(t *testing.T) {
 	ctx := context.Background()
-	r := &gcpArchivalLocationResource{prefix: keyRubrik}
+	r := &gcpArchivalLocationResource{prefix: shared.KeyRubrik}
 
 	var schemaRes resource.SchemaResponse
 	r.Schema(ctx, resource.SchemaRequest{}, &schemaRes)
@@ -46,8 +47,8 @@ func TestGcpArchivalLocationMoveStateV0(t *testing.T) {
 
 	mover := r.moveStateV0(ctx)
 	sourceType := mover.SourceSchema.Type().TerraformType(ctx).(tftypes.Object)
-	cmkType := sourceType.AttributeTypes[keyCustomerManagedKey].(tftypes.Set).ElementType
-	kmsKeyType := sourceType.AttributeTypes[keyKMSKey].(tftypes.List).ElementType
+	cmkType := sourceType.AttributeTypes[shared.KeyCustomerManagedKey].(tftypes.Set).ElementType
+	kmsKeyType := sourceType.AttributeTypes[shared.KeyKMSKey].(tftypes.List).ElementType
 
 	str := func(s string) tftypes.Value { return tftypes.NewValue(tftypes.String, s) }
 
@@ -55,13 +56,13 @@ func TestGcpArchivalLocationMoveStateV0(t *testing.T) {
 	// all other attributes are null.
 	sourceState := func(overrides map[string]tftypes.Value) tfsdk.State {
 		values := map[string]tftypes.Value{
-			keyID:               str("4f2c1f43-3a47-4a54-9c3d-5c1f3a2f6b7e"),
-			keyCloudAccountID:   str("8d8f7d2a-0f6e-4b0c-8e2f-9b9e4c6f1a2b"),
-			keyBucketPrefix:     str("prefix"),
-			keyConnectionStatus: str("CONNECTED"),
-			keyLocationTemplate: str("SOURCE_REGION"),
-			keyName:             str("name"),
-			keyStorageClass:     str("STANDARD"),
+			shared.KeyID:               str("4f2c1f43-3a47-4a54-9c3d-5c1f3a2f6b7e"),
+			shared.KeyCloudAccountID:   str("8d8f7d2a-0f6e-4b0c-8e2f-9b9e4c6f1a2b"),
+			shared.KeyBucketPrefix:     str("prefix"),
+			shared.KeyConnectionStatus: str("CONNECTED"),
+			shared.KeyLocationTemplate: str("SOURCE_REGION"),
+			shared.KeyName:             str("name"),
+			shared.KeyStorageClass:     str("STANDARD"),
 		}
 		for k, v := range overrides {
 			values[k] = v
@@ -96,9 +97,9 @@ func TestGcpArchivalLocationMoveStateV0(t *testing.T) {
 		address:  "registry.terraform.io/rubrikinc/polaris",
 		typeName: "polaris_gcp_archival_location",
 		source: sourceState(map[string]tftypes.Value{
-			keyRegion:       str(""),
-			keyBucketLabels: tftypes.NewValue(tftypes.Map{ElementType: tftypes.String}, map[string]tftypes.Value{}),
-			keyCustomerManagedKey: tftypes.NewValue(tftypes.Set{ElementType: cmkType},
+			shared.KeyRegion:       str(""),
+			shared.KeyBucketLabels: tftypes.NewValue(tftypes.Map{ElementType: tftypes.String}, map[string]tftypes.Value{}),
+			shared.KeyCustomerManagedKey: tftypes.NewValue(tftypes.Set{ElementType: cmkType},
 				[]tftypes.Value{}),
 		}),
 		moved:        true,
@@ -114,20 +115,20 @@ func TestGcpArchivalLocationMoveStateV0(t *testing.T) {
 		address:  "registry.terraform.io/rubrikinc/rubrik",
 		typeName: "polaris_gcp_archival_location",
 		source: sourceState(map[string]tftypes.Value{
-			keyRegion:           str("us-east1"),
-			keyLocationTemplate: str("SPECIFIC_REGION"),
-			keyBucketLabels: tftypes.NewValue(tftypes.Map{ElementType: tftypes.String},
+			shared.KeyRegion:           str("us-east1"),
+			shared.KeyLocationTemplate: str("SPECIFIC_REGION"),
+			shared.KeyBucketLabels: tftypes.NewValue(tftypes.Map{ElementType: tftypes.String},
 				map[string]tftypes.Value{"env": str("test")}),
-			keyCustomerManagedKey: tftypes.NewValue(tftypes.Set{ElementType: cmkType}, []tftypes.Value{
+			shared.KeyCustomerManagedKey: tftypes.NewValue(tftypes.Set{ElementType: cmkType}, []tftypes.Value{
 				tftypes.NewValue(cmkType, map[string]tftypes.Value{
-					keyName: str("key"), keyRegion: str("us-east1"), keyRingName: str("ring"),
+					shared.KeyName: str("key"), shared.KeyRegion: str("us-east1"), shared.KeyRingName: str("ring"),
 				}),
 			}),
-			keyKMSKey: tftypes.NewValue(tftypes.List{ElementType: kmsKeyType}, []tftypes.Value{
+			shared.KeyKMSKey: tftypes.NewValue(tftypes.List{ElementType: kmsKeyType}, []tftypes.Value{
 				tftypes.NewValue(kmsKeyType, map[string]tftypes.Value{
-					keyKeyManagerID: str("e9895414-64b4-4e25-a10d-c7a76983953b"),
-					keyKeyName:      str("key"),
-					keyKeyVersion:   str("1"),
+					shared.KeyKeyManagerID: str("e9895414-64b4-4e25-a10d-c7a76983953b"),
+					shared.KeyKeyName:      str("key"),
+					shared.KeyKeyVersion:   str("1"),
 				}),
 			}),
 		}),
@@ -136,15 +137,15 @@ func TestGcpArchivalLocationMoveStateV0(t *testing.T) {
 		wantLabels: types.MapValueMust(types.StringType, map[string]attr.Value{"env": types.StringValue("test")}),
 		wantCMK: types.SetValueMust(gcpArchivalLocationCustomerManagedKeyType, []attr.Value{
 			types.ObjectValueMust(gcpArchivalLocationCustomerManagedKeyType.AttrTypes, map[string]attr.Value{
-				keyName: types.StringValue("key"), keyRegion: types.StringValue("us-east1"),
-				keyRingName: types.StringValue("ring"),
+				shared.KeyName: types.StringValue("key"), shared.KeyRegion: types.StringValue("us-east1"),
+				shared.KeyRingName: types.StringValue("ring"),
 			}),
 		}),
 		wantKMSKey: types.ListValueMust(gcpArchivalLocationKMSKeyType, []attr.Value{
 			types.ObjectValueMust(gcpArchivalLocationKMSKeyType.AttrTypes, map[string]attr.Value{
-				keyKeyManagerID: types.StringValue("e9895414-64b4-4e25-a10d-c7a76983953b"),
-				keyKeyName:      types.StringValue("key"),
-				keyKeyVersion:   types.StringValue("1"),
+				shared.KeyKeyManagerID: types.StringValue("e9895414-64b4-4e25-a10d-c7a76983953b"),
+				shared.KeyKeyName:      types.StringValue("key"),
+				shared.KeyKeyVersion:   types.StringValue("1"),
 			}),
 		}),
 		wantTemplate: "SPECIFIC_REGION",
@@ -229,7 +230,7 @@ func TestGcpArchivalLocationMoveStateV0(t *testing.T) {
 // conflicts with the customer_managed_key block.
 func TestGcpArchivalLocationValidateConfig(t *testing.T) {
 	ctx := context.Background()
-	r := &gcpArchivalLocationResource{prefix: keyRubrik}
+	r := &gcpArchivalLocationResource{prefix: shared.KeyRubrik}
 
 	var schemaRes resource.SchemaResponse
 	r.Schema(ctx, resource.SchemaRequest{}, &schemaRes)
@@ -238,20 +239,20 @@ func TestGcpArchivalLocationValidateConfig(t *testing.T) {
 	}
 
 	configType := schemaRes.Schema.Type().TerraformType(ctx).(tftypes.Object)
-	cmkSetType := configType.AttributeTypes[keyCustomerManagedKey].(tftypes.Set)
-	kmsKeyListType := configType.AttributeTypes[keyKMSKey].(tftypes.List)
+	cmkSetType := configType.AttributeTypes[shared.KeyCustomerManagedKey].(tftypes.Set)
+	kmsKeyListType := configType.AttributeTypes[shared.KeyKMSKey].(tftypes.List)
 	str := func(s string) tftypes.Value { return tftypes.NewValue(tftypes.String, s) }
 
 	cmk := tftypes.NewValue(cmkSetType, []tftypes.Value{
 		tftypes.NewValue(cmkSetType.ElementType, map[string]tftypes.Value{
-			keyName: str("key"), keyRegion: str("us-east1"), keyRingName: str("ring"),
+			shared.KeyName: str("key"), shared.KeyRegion: str("us-east1"), shared.KeyRingName: str("ring"),
 		}),
 	})
 	kmsKey := tftypes.NewValue(kmsKeyListType, []tftypes.Value{
 		tftypes.NewValue(kmsKeyListType.ElementType, map[string]tftypes.Value{
-			keyKeyManagerID: str("e9895414-64b4-4e25-a10d-c7a76983953b"),
-			keyKeyName:      str("key"),
-			keyKeyVersion:   str("1"),
+			shared.KeyKeyManagerID: str("e9895414-64b4-4e25-a10d-c7a76983953b"),
+			shared.KeyKeyName:      str("key"),
+			shared.KeyKeyVersion:   str("1"),
 		}),
 	})
 	emptyCMK := tftypes.NewValue(cmkSetType, []tftypes.Value{})
@@ -288,8 +289,8 @@ func TestGcpArchivalLocationValidateConfig(t *testing.T) {
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			values := map[string]tftypes.Value{
-				keyCustomerManagedKey: tc.cmk,
-				keyKMSKey:             tc.kmsKey,
+				shared.KeyCustomerManagedKey: tc.cmk,
+				shared.KeyKMSKey:             tc.kmsKey,
 			}
 			for k, typ := range configType.AttributeTypes {
 				if _, ok := values[k]; !ok {

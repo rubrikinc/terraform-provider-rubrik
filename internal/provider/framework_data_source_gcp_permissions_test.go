@@ -30,10 +30,12 @@ import (
 	"github.com/hashicorp/terraform-plugin-testing/knownvalue"
 	"github.com/hashicorp/terraform-plugin-testing/statecheck"
 	"github.com/hashicorp/terraform-plugin-testing/tfjsonpath"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/acctest"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/shared"
 )
 
 func TestAccGCPPermissionsDataSource(t *testing.T) {
-	skipUnlessAcceptanceTest(t)
+	acctest.SkipUnlessAcceptanceTest(t)
 
 	resource.Test(t, resource.TestCase{
 		ProtoV6ProviderFactories: protoV6ProviderFactories,
@@ -140,32 +142,32 @@ func TestAccGCPPermissionsDataSource(t *testing.T) {
 			ConfigStateChecks: []statecheck.StateCheck{
 				// Feature without permission groups. The permission groups
 				// are read back from RSC.
-				statecheck.ExpectKnownValue("data.rubrik_gcp_permissions.feature", tfjsonpath.New(keyPermissionGroups),
+				statecheck.ExpectKnownValue("data.rubrik_gcp_permissions.feature", tfjsonpath.New(shared.KeyPermissionGroups),
 					knownvalue.SetPartial([]knownvalue.Check{knownvalue.StringExact("BASIC")})),
-				statecheck.ExpectKnownValue("data.rubrik_gcp_permissions.feature", tfjsonpath.New(keyWithoutConditions),
+				statecheck.ExpectKnownValue("data.rubrik_gcp_permissions.feature", tfjsonpath.New(shared.KeyWithoutConditions),
 					knownvalue.NotNull()),
-				statecheck.ExpectKnownValue("data.rubrik_gcp_permissions.feature", tfjsonpath.New(keyServices),
+				statecheck.ExpectKnownValue("data.rubrik_gcp_permissions.feature", tfjsonpath.New(shared.KeyServices),
 					knownvalue.NotNull()),
 				statecheck.CompareValuePairs(
-					"data.rubrik_gcp_permissions.feature", tfjsonpath.New(keyID),
-					"data.rubrik_gcp_permissions.feature", tfjsonpath.New(keyHash),
+					"data.rubrik_gcp_permissions.feature", tfjsonpath.New(shared.KeyID),
+					"data.rubrik_gcp_permissions.feature", tfjsonpath.New(shared.KeyHash),
 					compare.ValuesSame()),
 				// Feature with permission groups. The configured permission
 				// groups are kept.
-				statecheck.ExpectKnownValue("data.rubrik_gcp_permissions.feature_groups", tfjsonpath.New(keyPermissionGroups),
+				statecheck.ExpectKnownValue("data.rubrik_gcp_permissions.feature_groups", tfjsonpath.New(shared.KeyPermissionGroups),
 					knownvalue.SetExact([]knownvalue.Check{knownvalue.StringExact("BASIC")})),
-				statecheck.ExpectKnownValue("data.rubrik_gcp_permissions.feature_groups", tfjsonpath.New(keyWithoutConditions),
+				statecheck.ExpectKnownValue("data.rubrik_gcp_permissions.feature_groups", tfjsonpath.New(shared.KeyWithoutConditions),
 					knownvalue.NotNull()),
 				statecheck.CompareValuePairs(
-					"data.rubrik_gcp_permissions.feature_groups", tfjsonpath.New(keyID),
-					"data.rubrik_gcp_permissions.feature_groups", tfjsonpath.New(keyHash),
+					"data.rubrik_gcp_permissions.feature_groups", tfjsonpath.New(shared.KeyID),
+					"data.rubrik_gcp_permissions.feature_groups", tfjsonpath.New(shared.KeyHash),
 					compare.ValuesSame()),
 				// Deprecated features field. Only the permissions are set.
-				statecheck.ExpectKnownValue("data.rubrik_gcp_permissions.features", tfjsonpath.New(keyPermissions),
+				statecheck.ExpectKnownValue("data.rubrik_gcp_permissions.features", tfjsonpath.New(shared.KeyPermissions),
 					knownvalue.NotNull()),
 				statecheck.CompareValuePairs(
-					"data.rubrik_gcp_permissions.features", tfjsonpath.New(keyID),
-					"data.rubrik_gcp_permissions.features", tfjsonpath.New(keyHash),
+					"data.rubrik_gcp_permissions.features", tfjsonpath.New(shared.KeyID),
+					"data.rubrik_gcp_permissions.features", tfjsonpath.New(shared.KeyHash),
 					compare.ValuesSame()),
 			},
 		}},
@@ -176,10 +178,10 @@ func TestAccGCPPermissionsDataSource(t *testing.T) {
 // gcp_permissions data source returns the same values as the SDKv2
 // implementation in the polaris provider.
 func TestAccGCPPermissionsDataSourceFrameworkMigration(t *testing.T) {
-	skipUnlessAcceptanceTest(t)
+	acctest.SkipUnlessAcceptanceTest(t)
 
-	attrs := []string{keyID, keyHash, keyConditions, keyPermissionGroups, keyPermissions, keyServices,
-		keyWithConditions, keyWithoutConditions}
+	attrs := []string{shared.KeyID, shared.KeyHash, shared.KeyConditions, shared.KeyPermissionGroups, shared.KeyPermissions, shared.KeyServices,
+		shared.KeyWithConditions, shared.KeyWithoutConditions}
 
 	var checks []statecheck.StateCheck
 	for _, pair := range [][2]string{{"old_feature", "new_feature"}, {"old_groups", "new_groups"},
@@ -254,7 +256,7 @@ func TestAccGCPPermissionsDataSourceFrameworkMigration(t *testing.T) {
 				}
 			`,
 			ConfigVariables: config.Variables{
-				"credentials": config.StringVariable(testCredentials(t)),
+				"credentials": config.StringVariable(acctest.Credentials(t)),
 			},
 			ConfigStateChecks: checks,
 		}},

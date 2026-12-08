@@ -40,6 +40,7 @@ import (
 	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/graphql/core"
 	gqlsla "github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/graphql/sla"
 	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/sla"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/shared"
 )
 
 const resourceTagRuleDescription = `
@@ -61,20 +62,20 @@ func resourceTagRule() *schema.Resource {
 		UpdateContext: updateTagRule,
 		DeleteContext: deleteTagRule,
 
-		Description: description(resourceTagRuleDescription),
+		Description: shared.Description(resourceTagRuleDescription),
 		Schema: map[string]*schema.Schema{
-			keyID: {
+			shared.KeyID: {
 				Type:        schema.TypeString,
 				Computed:    true,
 				Description: "Tag rule ID (UUID).",
 			},
-			keyName: {
+			shared.KeyName: {
 				Type:         schema.TypeString,
 				Required:     true,
 				Description:  "Tag rule name.",
 				ValidateFunc: validation.StringIsNotWhiteSpace,
 			},
-			keyObjectType: {
+			shared.KeyObjectType: {
 				Type:     schema.TypeString,
 				Required: true,
 				ForceNew: true,
@@ -85,49 +86,49 @@ func resourceTagRule() *schema.Resource {
 					"Changing this forces a new resource to be created.",
 				ValidateFunc: validation.StringInSlice(gqlsla.AllCloudNativeTagObjectTypesAsStrings(), false),
 			},
-			keyTagKey: {
+			shared.KeyTagKey: {
 				Type:          schema.TypeString,
 				Optional:      true,
 				ForceNew:      true,
-				ConflictsWith: []string{keyTag},
+				ConflictsWith: []string{shared.KeyTag},
 				Description: "Tag key to match. Changing this forces a new resource to be created. " +
 					"**Deprecated:** Use `tag` instead.",
 				Deprecated:   "Use tag instead.",
 				ValidateFunc: validation.StringIsNotWhiteSpace,
 			},
-			keyTagValue: {
+			shared.KeyTagValue: {
 				Type:          schema.TypeString,
 				Optional:      true,
 				ForceNew:      true,
-				ConflictsWith: []string{keyTag, keyTagAllValues},
+				ConflictsWith: []string{shared.KeyTag, shared.KeyTagAllValues},
 				Description: "Tag value to match. If the tag value is empty, it matches empty values. " +
 					"Changing this forces a new resource to be created. **Deprecated:** Use `tag` instead.",
 				Deprecated: "Use tag instead.",
 			},
-			keyTagAllValues: {
+			shared.KeyTagAllValues: {
 				Type:          schema.TypeBool,
 				Optional:      true,
 				ForceNew:      true,
-				ConflictsWith: []string{keyTag, keyTagValue},
+				ConflictsWith: []string{shared.KeyTag, shared.KeyTagValue},
 				Description: "If true, all tag values are matched. Changing this forces a new resource to be created. " +
 					"**Deprecated:** Use `tag` instead.",
 				Deprecated: "Use tag instead.",
 			},
-			keyTag: {
+			shared.KeyTag: {
 				Type:          schema.TypeList,
 				Optional:      true,
 				ForceNew:      true,
-				ConflictsWith: []string{keyTagKey, keyTagValue, keyTagAllValues},
+				ConflictsWith: []string{shared.KeyTagKey, shared.KeyTagValue, shared.KeyTagAllValues},
 				Description:   "Tag conditions to match. Changing this forces a new resource to be created.",
 				Elem: &schema.Resource{
 					Schema: map[string]*schema.Schema{
-						keyKey: {
+						shared.KeyKey: {
 							Type:         schema.TypeString,
 							Required:     true,
 							Description:  "Tag key to match.",
 							ValidateFunc: validation.StringIsNotWhiteSpace,
 						},
-						keyValues: {
+						shared.KeyValues: {
 							Type: schema.TypeList,
 							Elem: &schema.Schema{
 								Type: schema.TypeString,
@@ -135,7 +136,7 @@ func resourceTagRule() *schema.Resource {
 							Optional:    true,
 							Description: "Tag values to match. If empty and `match_all` is false, matches empty values.",
 						},
-						keyTagMatchAll: {
+						shared.KeyTagMatchAll: {
 							Type:        schema.TypeBool,
 							Optional:    true,
 							Default:     false,
@@ -144,7 +145,7 @@ func resourceTagRule() *schema.Resource {
 					},
 				},
 			},
-			keyCloudAccountIDs: {
+			shared.KeyCloudAccountIDs: {
 				Type: schema.TypeSet,
 				Elem: &schema.Schema{
 					Type:         schema.TypeString,
@@ -162,28 +163,28 @@ func resourceTagRule() *schema.Resource {
 			tflog.Trace(ctx, "customizeDiffTagRule")
 
 			// Validate that at least one of tag or tag_key is specified.
-			tags := diff.Get(keyTag).([]any)
+			tags := diff.Get(shared.KeyTag).([]any)
 			if len(tags) == 0 {
-				if _, ok := diff.GetOk(keyTagKey); !ok {
+				if _, ok := diff.GetOk(shared.KeyTagKey); !ok {
 					return errors.New("one of `tag` or `tag_key` must be specified")
 				}
 
 				// When using the deprecated tag_key field, require either tag_value
 				// or tag_all_values to preserve the original ExactlyOneOf validation.
-				_, tagValueSet := diff.GetOk(keyTagValue)
-				_, tagAllValuesSet := diff.GetOk(keyTagAllValues)
+				_, tagValueSet := diff.GetOk(shared.KeyTagValue)
+				_, tagAllValuesSet := diff.GetOk(shared.KeyTagAllValues)
 				if !tagValueSet && !tagAllValuesSet {
 					return fmt.Errorf("one of `%s` or `%s` must be specified when using `%s`",
-						keyTagValue, keyTagAllValues, keyTagKey)
+						shared.KeyTagValue, shared.KeyTagAllValues, shared.KeyTagKey)
 				}
 			}
 
 			// Validate that values is empty when match_all is true.
 			for _, t := range tags {
 				tMap := t.(map[string]any)
-				if tMap[keyTagMatchAll].(bool) {
-					if values := tMap[keyValues].([]any); len(values) > 0 {
-						return fmt.Errorf("`%s` must be empty when `%s` is true", keyValues, keyTagMatchAll)
+				if tMap[shared.KeyTagMatchAll].(bool) {
+					if values := tMap[shared.KeyValues].([]any); len(values) > 0 {
+						return fmt.Errorf("`%s` must be empty when `%s` is true", shared.KeyValues, shared.KeyTagMatchAll)
 					}
 				}
 			}
@@ -196,13 +197,13 @@ func resourceTagRule() *schema.Resource {
 func createTagRule(ctx context.Context, d *schema.ResourceData, m any) diag.Diagnostics {
 	tflog.Trace(ctx, "createTagRule")
 
-	client, err := m.(*client).polaris()
+	client, err := m.(*shared.Client).Polaris()
 	if err != nil {
 		return diag.FromErr(err)
 	}
 
 	var cloudAccountIDs []uuid.UUID
-	for _, cloudAccountID := range d.Get(keyCloudAccountIDs).(*schema.Set).List() {
+	for _, cloudAccountID := range d.Get(shared.KeyCloudAccountIDs).(*schema.Set).List() {
 		id, err := uuid.Parse(cloudAccountID.(string))
 		if err != nil {
 			return diag.FromErr(err)
@@ -215,25 +216,25 @@ func createTagRule(ctx context.Context, d *schema.ResourceData, m any) diag.Diag
 	}
 
 	params := gqlsla.CreateTagRuleParams{
-		Name:             d.Get(keyName).(string),
-		ObjectType:       gqlsla.CloudNativeTagObjectType(d.Get(keyObjectType).(string)),
+		Name:             d.Get(shared.KeyName).(string),
+		ObjectType:       gqlsla.CloudNativeTagObjectType(d.Get(shared.KeyObjectType).(string)),
 		CloudAccounts:    cloudAccounts,
 		AllCloudAccounts: cloudAccounts == nil,
 	}
 
 	// Check if new style tag block is used.
-	if tags, ok := d.GetOk(keyTag); ok {
+	if tags, ok := d.GetOk(shared.KeyTag); ok {
 		tagList := tags.([]any)
 		tagPairs := make([]gqlsla.TagPair, 0, len(tagList))
 		for _, t := range tagList {
 			tMap := t.(map[string]any)
 			values := make([]string, 0)
-			for _, v := range tMap[keyValues].([]any) {
+			for _, v := range tMap[shared.KeyValues].([]any) {
 				values = append(values, v.(string))
 			}
 			tagPairs = append(tagPairs, gqlsla.TagPair{
-				Key:               tMap[keyKey].(string),
-				MatchAllTagValues: tMap[keyTagMatchAll].(bool),
+				Key:               tMap[shared.KeyKey].(string),
+				MatchAllTagValues: tMap[shared.KeyTagMatchAll].(bool),
 				Values:            values,
 			})
 		}
@@ -242,9 +243,9 @@ func createTagRule(ctx context.Context, d *schema.ResourceData, m any) diag.Diag
 		// Use deprecated tag fields for backward compatibility.
 		//lint:ignore SA1019 using deprecated field for backward compatibility
 		params.Tag = gqlsla.Tag{
-			Key:       d.Get(keyTagKey).(string),
-			Value:     d.Get(keyTagValue).(string),
-			AllValues: d.Get(keyTagAllValues).(bool),
+			Key:       d.Get(shared.KeyTagKey).(string),
+			Value:     d.Get(shared.KeyTagValue).(string),
+			AllValues: d.Get(shared.KeyTagAllValues).(bool),
 		}
 	}
 
@@ -272,7 +273,7 @@ func createTagRule(ctx context.Context, d *schema.ResourceData, m any) diag.Diag
 func readTagRule(ctx context.Context, d *schema.ResourceData, m any) diag.Diagnostics {
 	tflog.Trace(ctx, "readTagRule")
 
-	client, err := m.(*client).polaris()
+	client, err := m.(*shared.Client).Polaris()
 	if err != nil {
 		return diag.FromErr(err)
 	}
@@ -297,21 +298,21 @@ func readTagRule(ctx context.Context, d *schema.ResourceData, m any) diag.Diagno
 	// the new tag block to avoid spurious plan diffs for configurations that
 	// have not yet migrated. On import we always use the new tag block since
 	// there is no prior state to preserve.
-	_, nameSet := d.GetOk(keyName)
-	_, tagKeySet := d.GetOk(keyTagKey)
+	_, nameSet := d.GetOk(shared.KeyName)
+	_, tagKeySet := d.GetOk(shared.KeyTagKey)
 	if useLegacyFields := nameSet && tagKeySet; useLegacyFields {
 		//lint:ignore SA1019 using deprecated field for backward compatibility
 		if tagRule.Tag.Key != "" {
 			//lint:ignore SA1019 using deprecated field for backward compatibility
-			if err := d.Set(keyTagKey, tagRule.Tag.Key); err != nil {
+			if err := d.Set(shared.KeyTagKey, tagRule.Tag.Key); err != nil {
 				return diag.FromErr(err)
 			}
 			//lint:ignore SA1019 using deprecated field for backward compatibility
-			if err := d.Set(keyTagValue, tagRule.Tag.Value); err != nil {
+			if err := d.Set(shared.KeyTagValue, tagRule.Tag.Value); err != nil {
 				return diag.FromErr(err)
 			}
 			//lint:ignore SA1019 using deprecated field for backward compatibility
-			if err := d.Set(keyTagAllValues, tagRule.Tag.AllValues); err != nil {
+			if err := d.Set(shared.KeyTagAllValues, tagRule.Tag.AllValues); err != nil {
 				return diag.FromErr(err)
 			}
 		}
@@ -323,20 +324,20 @@ func readTagRule(ctx context.Context, d *schema.ResourceData, m any) diag.Diagno
 		for _, pair := range tagRule.TagConditions.TagPairs {
 			slices.Sort(pair.Values)
 			tags = append(tags, map[string]any{
-				keyKey:         pair.Key,
-				keyValues:      pair.Values,
-				keyTagMatchAll: pair.MatchAllTagValues,
+				shared.KeyKey:         pair.Key,
+				shared.KeyValues:      pair.Values,
+				shared.KeyTagMatchAll: pair.MatchAllTagValues,
 			})
 		}
 		slices.SortFunc(tags, func(a, b map[string]any) int {
-			return cmp.Compare(a[keyKey].(string), b[keyKey].(string))
+			return cmp.Compare(a[shared.KeyKey].(string), b[shared.KeyKey].(string))
 		})
-		if err := d.Set(keyTag, tags); err != nil {
+		if err := d.Set(shared.KeyTag, tags); err != nil {
 			return diag.FromErr(err)
 		}
 	}
 
-	if err := d.Set(keyName, tagRule.Name); err != nil {
+	if err := d.Set(shared.KeyName, tagRule.Name); err != nil {
 		return diag.FromErr(err)
 	}
 
@@ -344,7 +345,7 @@ func readTagRule(ctx context.Context, d *schema.ResourceData, m any) diag.Diagno
 	if err != nil {
 		return diag.FromErr(err)
 	}
-	if err := d.Set(keyObjectType, string(tagObjectType)); err != nil {
+	if err := d.Set(shared.KeyObjectType, string(tagObjectType)); err != nil {
 		return diag.FromErr(err)
 	}
 
@@ -357,7 +358,7 @@ func readTagRule(ctx context.Context, d *schema.ResourceData, m any) diag.Diagno
 			}
 			cloudAccountIDs.Add(cloudAccountID.String())
 		}
-		if err := d.Set(keyCloudAccountIDs, cloudAccountIDs); err != nil {
+		if err := d.Set(shared.KeyCloudAccountIDs, cloudAccountIDs); err != nil {
 			return diag.FromErr(err)
 		}
 	}
@@ -368,7 +369,7 @@ func readTagRule(ctx context.Context, d *schema.ResourceData, m any) diag.Diagno
 func updateTagRule(ctx context.Context, d *schema.ResourceData, m any) diag.Diagnostics {
 	tflog.Trace(ctx, "updateTagRule")
 
-	client, err := m.(*client).polaris()
+	client, err := m.(*shared.Client).Polaris()
 	if err != nil {
 		return diag.FromErr(err)
 	}
@@ -379,7 +380,7 @@ func updateTagRule(ctx context.Context, d *schema.ResourceData, m any) diag.Diag
 	}
 
 	var cloudAccountIDs []uuid.UUID
-	for _, cloudAccountID := range d.Get(keyCloudAccountIDs).(*schema.Set).List() {
+	for _, cloudAccountID := range d.Get(shared.KeyCloudAccountIDs).(*schema.Set).List() {
 		id, err := uuid.Parse(cloudAccountID.(string))
 		if err != nil {
 			return diag.FromErr(err)
@@ -392,7 +393,7 @@ func updateTagRule(ctx context.Context, d *schema.ResourceData, m any) diag.Diag
 	}
 
 	err = sla.Wrap(client).UpdateTagRule(ctx, id, gqlsla.UpdateTagRuleParams{
-		Name:             d.Get(keyName).(string),
+		Name:             d.Get(shared.KeyName).(string),
 		CloudAccounts:    cloudAccounts,
 		AllCloudAccounts: cloudAccounts == nil,
 	})
@@ -418,7 +419,7 @@ func updateTagRule(ctx context.Context, d *schema.ResourceData, m any) diag.Diag
 func deleteTagRule(ctx context.Context, d *schema.ResourceData, m any) diag.Diagnostics {
 	tflog.Trace(ctx, "deleteTagRule")
 
-	client, err := m.(*client).polaris()
+	client, err := m.(*shared.Client).Polaris()
 	if err != nil {
 		return diag.FromErr(err)
 	}

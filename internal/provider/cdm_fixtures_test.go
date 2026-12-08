@@ -26,6 +26,7 @@ import (
 	"testing"
 
 	"github.com/google/uuid"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/acctest"
 )
 
 // testDataCenter holds the CDM cluster and archival location
@@ -49,12 +50,12 @@ type testArchivalLocation struct {
 
 // loadDataCenterTestConfig loads a Data Center (CDM) test configuration
 // using the default environment variables.
-func loadDataCenterTestConfig(t *testing.T) (testConfig, testDataCenter) {
+func loadDataCenterTestConfig(t *testing.T) (acctest.Config, testDataCenter) {
 	t.Helper()
-	skipUnlessAcceptanceTest(t)
+	acctest.SkipUnlessAcceptanceTest(t)
 
 	dc := testDataCenter{}
-	config := loadTestConfig(t, rscCredentialsEnv, "TEST_DATACENTER_FILE", &dc)
+	config := acctest.LoadConfig(t, acctest.RSCCredentialsEnv, "TEST_DATACENTER_FILE", &dc)
 
 	return config, dc
 }
@@ -64,7 +65,7 @@ func loadDataCenterTestConfig(t *testing.T) (testConfig, testDataCenter) {
 // variables and attribute checks.
 func testClusterID(t *testing.T) string {
 	t.Helper()
-	skipUnlessAcceptanceTest(t)
+	acctest.SkipUnlessAcceptanceTest(t)
 
 	_, dc := loadDataCenterTestConfig(t)
 	return dc.ClusterUUID.String()
@@ -76,7 +77,7 @@ func testClusterID(t *testing.T) string {
 // can't run without.
 func testDataCenterArchivalLocations(t *testing.T) []testArchivalLocation {
 	t.Helper()
-	skipUnlessAcceptanceTest(t)
+	acctest.SkipUnlessAcceptanceTest(t)
 
 	_, dc := loadDataCenterTestConfig(t)
 	if len(dc.ArchivalLocations) == 0 {
@@ -92,7 +93,7 @@ func testDataCenterArchivalLocations(t *testing.T) []testArchivalLocation {
 // to exercise the cluster_settings list resource filters.
 func testClusterIdentity(t *testing.T) (id, name, version string) {
 	t.Helper()
-	skipUnlessAcceptanceTest(t)
+	acctest.SkipUnlessAcceptanceTest(t)
 
 	_, dc := loadDataCenterTestConfig(t)
 	if dc.ClusterName == "" {

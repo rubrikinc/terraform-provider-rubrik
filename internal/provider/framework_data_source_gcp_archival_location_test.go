@@ -29,6 +29,8 @@ import (
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	"github.com/hashicorp/terraform-plugin-testing/statecheck"
 	"github.com/hashicorp/terraform-plugin-testing/tfjsonpath"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/acctest"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/shared"
 )
 
 // TestAccGCPArchivalLocationDataSourceFrameworkMigration verifies that the
@@ -37,22 +39,22 @@ import (
 // when looked up by name. The name lookup uses the name in upper case to verify
 // that the name is returned as stored in RSC, not as configured.
 func TestAccGCPArchivalLocationDataSourceFrameworkMigration(t *testing.T) {
-	skipUnlessGCPArchivalDefined(t)
+	acctest.SkipUnlessGCPArchivalDefined(t)
 
-	name := testUniqueName(t)
+	name := acctest.UniqueName(t)
 
 	var checks []statecheck.StateCheck
 	for _, attr := range []string{
-		keyID,
-		keyBucketLabels,
-		keyBucketPrefix,
-		keyCloudAccountID,
-		keyConnectionStatus,
-		keyCustomerManagedKey,
-		keyLocationTemplate,
-		keyName,
-		keyRegion,
-		keyStorageClass,
+		shared.KeyID,
+		shared.KeyBucketLabels,
+		shared.KeyBucketPrefix,
+		shared.KeyCloudAccountID,
+		shared.KeyConnectionStatus,
+		shared.KeyCustomerManagedKey,
+		shared.KeyLocationTemplate,
+		shared.KeyName,
+		shared.KeyRegion,
+		shared.KeyStorageClass,
 	} {
 		checks = append(checks,
 			statecheck.CompareValuePairs(
@@ -74,8 +76,8 @@ func TestAccGCPArchivalLocationDataSourceFrameworkMigration(t *testing.T) {
 		},
 		ProtoV6ProviderFactories: protoV6ProviderFactories,
 		CheckDestroy: resource.ComposeAggregateTestCheckFunc(
-			gcpArchivalLocationCheckDestroy(t),
-			gcpProjectCheckDestroy(t),
+			acctest.GCPArchivalLocationCheckDestroy(t),
+			acctest.GCPProjectCheckDestroy(t),
 		),
 		Steps: []resource.TestStep{{
 			// Onboard the project, create the archival location and read it
@@ -163,12 +165,12 @@ func TestAccGCPArchivalLocationDataSourceFrameworkMigration(t *testing.T) {
 				}
 			`,
 			ConfigVariables: config.Variables{
-				"credentials":         config.StringVariable(testCredentials(t)),
-				"project_credentials": config.StringVariable(testGCPCredentials(t)),
-				"project_id":          config.StringVariable(testGCPProjectID(t)),
-				"project_name":        config.StringVariable(testGCPProjectName(t)),
-				"project_number":      config.StringVariable(testGCPProjectNumber(t)),
-				"region":              config.StringVariable(testGCPArchivalRegion(t)),
+				"credentials":         config.StringVariable(acctest.Credentials(t)),
+				"project_credentials": config.StringVariable(acctest.GCPCredentials(t)),
+				"project_id":          config.StringVariable(acctest.GCPProjectID(t)),
+				"project_name":        config.StringVariable(acctest.GCPProjectName(t)),
+				"project_number":      config.StringVariable(acctest.GCPProjectNumber(t)),
+				"region":              config.StringVariable(acctest.GCPArchivalRegion(t)),
 				"name":                config.StringVariable(name),
 				"lookup_name":         config.StringVariable(strings.ToUpper(name)),
 			},

@@ -30,15 +30,17 @@ import (
 	"github.com/hashicorp/terraform-plugin-testing/plancheck"
 	"github.com/hashicorp/terraform-plugin-testing/statecheck"
 	"github.com/hashicorp/terraform-plugin-testing/tfjsonpath"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/acctest"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/shared"
 )
 
 // TestAccAzureKeyManagerResource onboards the Azure subscription with the
 // UEM key management feature, registers a key manager, updates and imports it.
 func TestAccAzureKeyManagerResource(t *testing.T) {
-	skipUnlessAzureKMSDefined(t)
-	skipUnlessFeatureEnabled(t, FeatureFlagUnifiedEncryptionManagement)
+	acctest.SkipUnlessAzureKMSDefined(t)
+	acctest.SkipUnlessFeatureEnabled(t, shared.FeatureFlagUnifiedEncryptionManagement)
 
-	name := testUniqueName(t)
+	name := acctest.UniqueName(t)
 
 	const conf = `
 		variable "credentials" {
@@ -96,54 +98,54 @@ func TestAccAzureKeyManagerResource(t *testing.T) {
 	resource.Test(t, resource.TestCase{
 		ProtoV6ProviderFactories: protoV6ProviderFactories,
 		CheckDestroy: resource.ComposeAggregateTestCheckFunc(
-			azureKeyManagerCheckDestroy(t),
-			azureSubscriptionCheckDestroy(t),
+			acctest.AzureKeyManagerCheckDestroy(t),
+			acctest.AzureSubscriptionCheckDestroy(t),
 		),
 		Steps: []resource.TestStep{{
 			// Verify that a key manager can be registered for the
 			// subscription.
 			Config: conf,
 			ConfigVariables: config.Variables{
-				"credentials":       config.StringVariable(testAzureCredentials(t)),
-				"tenant_domain":     config.StringVariable(testAzureTenantDomain(t)),
-				"subscription_id":   config.StringVariable(testAzureSubscriptionID(t)),
-				"subscription_name": config.StringVariable(testAzureSubscriptionName(t)),
-				"kms_region":        config.StringVariable(testAzureKMSRegion(t)),
-				"vault_name":        config.StringVariable(testAzureKMSVaultName(t)),
+				"credentials":       config.StringVariable(acctest.AzureCredentials(t)),
+				"tenant_domain":     config.StringVariable(acctest.AzureTenantDomain(t)),
+				"subscription_id":   config.StringVariable(acctest.AzureSubscriptionID(t)),
+				"subscription_name": config.StringVariable(acctest.AzureSubscriptionName(t)),
+				"kms_region":        config.StringVariable(acctest.AzureKMSRegion(t)),
+				"vault_name":        config.StringVariable(acctest.AzureKMSVaultName(t)),
 				"name":              config.StringVariable(name),
 				"description":       config.StringVariable("Test key manager."),
 			},
 			ConfigStateChecks: []statecheck.StateCheck{
-				statecheck.ExpectKnownValue("rubrik_azure_key_manager.key_manager", tfjsonpath.New(keyID),
-					NonNullUUID()),
-				statecheck.ExpectKnownValue("rubrik_azure_key_manager.key_manager", tfjsonpath.New(keyName),
+				statecheck.ExpectKnownValue("rubrik_azure_key_manager.key_manager", tfjsonpath.New(shared.KeyID),
+					acctest.NonNullUUID()),
+				statecheck.ExpectKnownValue("rubrik_azure_key_manager.key_manager", tfjsonpath.New(shared.KeyName),
 					knownvalue.StringExact(name)),
 				statecheck.ExpectKnownValue("rubrik_azure_key_manager.key_manager",
-					tfjsonpath.New(keyDescription), knownvalue.StringExact("Test key manager.")),
-				statecheck.ExpectKnownValue("rubrik_azure_key_manager.key_manager", tfjsonpath.New(keyRegion),
-					knownvalue.StringExact(testAzureKMSRegion(t))),
+					tfjsonpath.New(shared.KeyDescription), knownvalue.StringExact("Test key manager.")),
+				statecheck.ExpectKnownValue("rubrik_azure_key_manager.key_manager", tfjsonpath.New(shared.KeyRegion),
+					knownvalue.StringExact(acctest.AzureKMSRegion(t))),
 				statecheck.ExpectKnownValue("rubrik_azure_key_manager.key_manager",
-					tfjsonpath.New(keyVaultName), knownvalue.StringExact(testAzureKMSVaultName(t))),
+					tfjsonpath.New(shared.KeyVaultName), knownvalue.StringExact(acctest.AzureKMSVaultName(t))),
 				statecheck.CompareValuePairs(
-					"rubrik_azure_subscription.subscription", tfjsonpath.New(keyID),
-					"rubrik_azure_key_manager.key_manager", tfjsonpath.New(keyCloudAccountID),
+					"rubrik_azure_subscription.subscription", tfjsonpath.New(shared.KeyID),
+					"rubrik_azure_key_manager.key_manager", tfjsonpath.New(shared.KeyCloudAccountID),
 					compare.ValuesSame()),
 				statecheck.ExpectIdentity("rubrik_azure_key_manager.key_manager", map[string]knownvalue.Check{
-					keyID: NonNullUUID(),
+					shared.KeyID: acctest.NonNullUUID(),
 				}),
 				statecheck.ExpectIdentityValueMatchesState("rubrik_azure_key_manager.key_manager",
-					tfjsonpath.New(keyID)),
+					tfjsonpath.New(shared.KeyID)),
 			},
 		}, {
 			// Verify that the name and the description are updated in place.
 			Config: conf,
 			ConfigVariables: config.Variables{
-				"credentials":       config.StringVariable(testAzureCredentials(t)),
-				"tenant_domain":     config.StringVariable(testAzureTenantDomain(t)),
-				"subscription_id":   config.StringVariable(testAzureSubscriptionID(t)),
-				"subscription_name": config.StringVariable(testAzureSubscriptionName(t)),
-				"kms_region":        config.StringVariable(testAzureKMSRegion(t)),
-				"vault_name":        config.StringVariable(testAzureKMSVaultName(t)),
+				"credentials":       config.StringVariable(acctest.AzureCredentials(t)),
+				"tenant_domain":     config.StringVariable(acctest.AzureTenantDomain(t)),
+				"subscription_id":   config.StringVariable(acctest.AzureSubscriptionID(t)),
+				"subscription_name": config.StringVariable(acctest.AzureSubscriptionName(t)),
+				"kms_region":        config.StringVariable(acctest.AzureKMSRegion(t)),
+				"vault_name":        config.StringVariable(acctest.AzureKMSVaultName(t)),
 				"name":              config.StringVariable(name + " Update"),
 				"description":       config.StringVariable("Updated test key manager."),
 			},
@@ -154,23 +156,23 @@ func TestAccAzureKeyManagerResource(t *testing.T) {
 				},
 			},
 			ConfigStateChecks: []statecheck.StateCheck{
-				statecheck.ExpectKnownValue("rubrik_azure_key_manager.key_manager", tfjsonpath.New(keyName),
+				statecheck.ExpectKnownValue("rubrik_azure_key_manager.key_manager", tfjsonpath.New(shared.KeyName),
 					knownvalue.StringExact(name+" Update")),
 				statecheck.ExpectKnownValue("rubrik_azure_key_manager.key_manager",
-					tfjsonpath.New(keyDescription), knownvalue.StringExact("Updated test key manager.")),
+					tfjsonpath.New(shared.KeyDescription), knownvalue.StringExact("Updated test key manager.")),
 				statecheck.ExpectIdentityValueMatchesState("rubrik_azure_key_manager.key_manager",
-					tfjsonpath.New(keyID)),
+					tfjsonpath.New(shared.KeyID)),
 			},
 		}, {
 			// Terraform import.
 			ResourceName: "rubrik_azure_key_manager.key_manager",
 			ConfigVariables: config.Variables{
-				"credentials":       config.StringVariable(testAzureCredentials(t)),
-				"tenant_domain":     config.StringVariable(testAzureTenantDomain(t)),
-				"subscription_id":   config.StringVariable(testAzureSubscriptionID(t)),
-				"subscription_name": config.StringVariable(testAzureSubscriptionName(t)),
-				"kms_region":        config.StringVariable(testAzureKMSRegion(t)),
-				"vault_name":        config.StringVariable(testAzureKMSVaultName(t)),
+				"credentials":       config.StringVariable(acctest.AzureCredentials(t)),
+				"tenant_domain":     config.StringVariable(acctest.AzureTenantDomain(t)),
+				"subscription_id":   config.StringVariable(acctest.AzureSubscriptionID(t)),
+				"subscription_name": config.StringVariable(acctest.AzureSubscriptionName(t)),
+				"kms_region":        config.StringVariable(acctest.AzureKMSRegion(t)),
+				"vault_name":        config.StringVariable(acctest.AzureKMSVaultName(t)),
 				"name":              config.StringVariable(name + " Update"),
 				"description":       config.StringVariable("Updated test key manager."),
 			},
@@ -181,12 +183,12 @@ func TestAccAzureKeyManagerResource(t *testing.T) {
 			// import {} block with id attribute.
 			ResourceName: "rubrik_azure_key_manager.key_manager",
 			ConfigVariables: config.Variables{
-				"credentials":       config.StringVariable(testAzureCredentials(t)),
-				"tenant_domain":     config.StringVariable(testAzureTenantDomain(t)),
-				"subscription_id":   config.StringVariable(testAzureSubscriptionID(t)),
-				"subscription_name": config.StringVariable(testAzureSubscriptionName(t)),
-				"kms_region":        config.StringVariable(testAzureKMSRegion(t)),
-				"vault_name":        config.StringVariable(testAzureKMSVaultName(t)),
+				"credentials":       config.StringVariable(acctest.AzureCredentials(t)),
+				"tenant_domain":     config.StringVariable(acctest.AzureTenantDomain(t)),
+				"subscription_id":   config.StringVariable(acctest.AzureSubscriptionID(t)),
+				"subscription_name": config.StringVariable(acctest.AzureSubscriptionName(t)),
+				"kms_region":        config.StringVariable(acctest.AzureKMSRegion(t)),
+				"vault_name":        config.StringVariable(acctest.AzureKMSVaultName(t)),
 				"name":              config.StringVariable(name + " Update"),
 				"description":       config.StringVariable("Updated test key manager."),
 			},
@@ -201,12 +203,12 @@ func TestAccAzureKeyManagerResource(t *testing.T) {
 			// import {} block with identity attribute.
 			ResourceName: "rubrik_azure_key_manager.key_manager",
 			ConfigVariables: config.Variables{
-				"credentials":       config.StringVariable(testAzureCredentials(t)),
-				"tenant_domain":     config.StringVariable(testAzureTenantDomain(t)),
-				"subscription_id":   config.StringVariable(testAzureSubscriptionID(t)),
-				"subscription_name": config.StringVariable(testAzureSubscriptionName(t)),
-				"kms_region":        config.StringVariable(testAzureKMSRegion(t)),
-				"vault_name":        config.StringVariable(testAzureKMSVaultName(t)),
+				"credentials":       config.StringVariable(acctest.AzureCredentials(t)),
+				"tenant_domain":     config.StringVariable(acctest.AzureTenantDomain(t)),
+				"subscription_id":   config.StringVariable(acctest.AzureSubscriptionID(t)),
+				"subscription_name": config.StringVariable(acctest.AzureSubscriptionName(t)),
+				"kms_region":        config.StringVariable(acctest.AzureKMSRegion(t)),
+				"vault_name":        config.StringVariable(acctest.AzureKMSVaultName(t)),
 				"name":              config.StringVariable(name + " Update"),
 				"description":       config.StringVariable("Updated test key manager."),
 			},

@@ -30,6 +30,8 @@ import (
 	"github.com/hashicorp/terraform-plugin-testing/statecheck"
 	"github.com/hashicorp/terraform-plugin-testing/tfjsonpath"
 	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/graphql/hierarchy"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/acctest"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/shared"
 )
 
 func TestAccRoleTemplateDataSource(t *testing.T) {
@@ -49,31 +51,31 @@ func TestAccRoleTemplateDataSource(t *testing.T) {
 			`,
 			ConfigStateChecks: []statecheck.StateCheck{
 				// By ID.
-				statecheck.ExpectKnownValue("data.rubrik_role_template.by_id", tfjsonpath.New(keyID),
-					NonNullUUID()),
+				statecheck.ExpectKnownValue("data.rubrik_role_template.by_id", tfjsonpath.New(shared.KeyID),
+					acctest.NonNullUUID()),
 				statecheck.CompareValuePairs(
-					"data.rubrik_role_template.by_id", tfjsonpath.New(keyID),
-					"data.rubrik_role_template.by_id", tfjsonpath.New(keyRoleTemplateID),
+					"data.rubrik_role_template.by_id", tfjsonpath.New(shared.KeyID),
+					"data.rubrik_role_template.by_id", tfjsonpath.New(shared.KeyRoleTemplateID),
 					compare.ValuesSame()),
-				statecheck.ExpectKnownValue("data.rubrik_role_template.by_id", tfjsonpath.New(keyName),
+				statecheck.ExpectKnownValue("data.rubrik_role_template.by_id", tfjsonpath.New(shared.KeyName),
 					knownvalue.StringExact("Compliance Auditor")),
-				statecheck.ExpectKnownValue("data.rubrik_role_template.by_id", tfjsonpath.New(keyDescription),
+				statecheck.ExpectKnownValue("data.rubrik_role_template.by_id", tfjsonpath.New(shared.KeyDescription),
 					knownvalue.StringExact("Template for compliance auditor")),
-				statecheck.ExpectKnownValue("data.rubrik_role_template.by_id", tfjsonpath.New(keyPermission),
+				statecheck.ExpectKnownValue("data.rubrik_role_template.by_id", tfjsonpath.New(shared.KeyPermission),
 					knownvalue.SetExact([]knownvalue.Check{
 						knownvalue.ObjectExact(map[string]knownvalue.Check{
-							keyOperation: knownvalue.StringExact("EXPORT_DATA_CLASS_GLOBAL"),
-							keyHierarchy: knownvalue.SetExact([]knownvalue.Check{knownvalue.ObjectExact(map[string]knownvalue.Check{
-								keySnappableType: knownvalue.StringExact("AllSubHierarchyType"),
-								keyObjectIDs: knownvalue.SetExact([]knownvalue.Check{
+							shared.KeyOperation: knownvalue.StringExact("EXPORT_DATA_CLASS_GLOBAL"),
+							shared.KeyHierarchy: knownvalue.SetExact([]knownvalue.Check{knownvalue.ObjectExact(map[string]knownvalue.Check{
+								shared.KeySnappableType: knownvalue.StringExact("AllSubHierarchyType"),
+								shared.KeyObjectIDs: knownvalue.SetExact([]knownvalue.Check{
 									knownvalue.StringExact(hierarchy.GlobalResource)}),
 							})}),
 						}),
 						knownvalue.ObjectExact(map[string]knownvalue.Check{
-							keyOperation: knownvalue.StringExact("VIEW_DATA_CLASS_GLOBAL"),
-							keyHierarchy: knownvalue.SetExact([]knownvalue.Check{knownvalue.ObjectExact(map[string]knownvalue.Check{
-								keySnappableType: knownvalue.StringExact("AllSubHierarchyType"),
-								keyObjectIDs: knownvalue.SetExact([]knownvalue.Check{
+							shared.KeyOperation: knownvalue.StringExact("VIEW_DATA_CLASS_GLOBAL"),
+							shared.KeyHierarchy: knownvalue.SetExact([]knownvalue.Check{knownvalue.ObjectExact(map[string]knownvalue.Check{
+								shared.KeySnappableType: knownvalue.StringExact("AllSubHierarchyType"),
+								shared.KeyObjectIDs: knownvalue.SetExact([]knownvalue.Check{
 									knownvalue.StringExact(hierarchy.GlobalResource),
 								}),
 							})}),
@@ -81,24 +83,24 @@ func TestAccRoleTemplateDataSource(t *testing.T) {
 					})),
 				// By Name.
 				statecheck.CompareValuePairs(
-					"data.rubrik_role_template.by_id", tfjsonpath.New(keyID),
-					"data.rubrik_role_template.by_name", tfjsonpath.New(keyID),
+					"data.rubrik_role_template.by_id", tfjsonpath.New(shared.KeyID),
+					"data.rubrik_role_template.by_name", tfjsonpath.New(shared.KeyID),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.rubrik_role_template.by_id", tfjsonpath.New(keyRoleTemplateID),
-					"data.rubrik_role_template.by_name", tfjsonpath.New(keyRoleTemplateID),
+					"data.rubrik_role_template.by_id", tfjsonpath.New(shared.KeyRoleTemplateID),
+					"data.rubrik_role_template.by_name", tfjsonpath.New(shared.KeyRoleTemplateID),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.rubrik_role_template.by_id", tfjsonpath.New(keyName),
-					"data.rubrik_role_template.by_name", tfjsonpath.New(keyName),
+					"data.rubrik_role_template.by_id", tfjsonpath.New(shared.KeyName),
+					"data.rubrik_role_template.by_name", tfjsonpath.New(shared.KeyName),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.rubrik_role_template.by_id", tfjsonpath.New(keyDescription),
-					"data.rubrik_role_template.by_name", tfjsonpath.New(keyDescription),
+					"data.rubrik_role_template.by_id", tfjsonpath.New(shared.KeyDescription),
+					"data.rubrik_role_template.by_name", tfjsonpath.New(shared.KeyDescription),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.rubrik_role_template.by_id", tfjsonpath.New(keyPermission),
-					"data.rubrik_role_template.by_name", tfjsonpath.New(keyPermission),
+					"data.rubrik_role_template.by_id", tfjsonpath.New(shared.KeyPermission),
+					"data.rubrik_role_template.by_name", tfjsonpath.New(shared.KeyPermission),
 					compare.ValuesSame()),
 			},
 		}},
@@ -138,30 +140,30 @@ func TestAccRoleTemplateDataSource_FrameworkMigration(t *testing.T) {
 				}
 			`,
 			ConfigVariables: config.Variables{
-				"credentials": config.StringVariable(testCredentials(t)),
+				"credentials": config.StringVariable(acctest.Credentials(t)),
 			},
 			ConfigStateChecks: []statecheck.StateCheck{
-				statecheck.ExpectKnownValue("data.polaris_role_template.new", tfjsonpath.New(keyID),
-					NonNullUUID()),
+				statecheck.ExpectKnownValue("data.polaris_role_template.new", tfjsonpath.New(shared.KeyID),
+					acctest.NonNullUUID()),
 				statecheck.CompareValuePairs(
-					"data.polaris_role_template.old", tfjsonpath.New(keyID),
-					"data.polaris_role_template.new", tfjsonpath.New(keyID),
+					"data.polaris_role_template.old", tfjsonpath.New(shared.KeyID),
+					"data.polaris_role_template.new", tfjsonpath.New(shared.KeyID),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.polaris_role_template.old", tfjsonpath.New(keyRoleTemplateID),
-					"data.polaris_role_template.new", tfjsonpath.New(keyRoleTemplateID),
+					"data.polaris_role_template.old", tfjsonpath.New(shared.KeyRoleTemplateID),
+					"data.polaris_role_template.new", tfjsonpath.New(shared.KeyRoleTemplateID),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.polaris_role_template.old", tfjsonpath.New(keyName),
-					"data.polaris_role_template.new", tfjsonpath.New(keyName),
+					"data.polaris_role_template.old", tfjsonpath.New(shared.KeyName),
+					"data.polaris_role_template.new", tfjsonpath.New(shared.KeyName),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.polaris_role_template.old", tfjsonpath.New(keyDescription),
-					"data.polaris_role_template.new", tfjsonpath.New(keyDescription),
+					"data.polaris_role_template.old", tfjsonpath.New(shared.KeyDescription),
+					"data.polaris_role_template.new", tfjsonpath.New(shared.KeyDescription),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.polaris_role_template.old", tfjsonpath.New(keyPermission),
-					"data.polaris_role_template.new", tfjsonpath.New(keyPermission),
+					"data.polaris_role_template.old", tfjsonpath.New(shared.KeyPermission),
+					"data.polaris_role_template.new", tfjsonpath.New(shared.KeyPermission),
 					compare.ValuesSame()),
 			},
 		}},

@@ -27,6 +27,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/graphql/access"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/shared"
 )
 
 type permissionModel struct {
@@ -41,15 +42,15 @@ type hierarchyModel struct {
 
 func permissionModelAttrTypes() map[string]attr.Type {
 	return map[string]attr.Type{
-		keyOperation: types.StringType,
-		keyHierarchy: types.SetType{ElemType: types.ObjectType{AttrTypes: hierarchyModelAttrTypes()}},
+		shared.KeyOperation: types.StringType,
+		shared.KeyHierarchy: types.SetType{ElemType: types.ObjectType{AttrTypes: hierarchyModelAttrTypes()}},
 	}
 }
 
 func hierarchyModelAttrTypes() map[string]attr.Type {
 	return map[string]attr.Type{
-		keySnappableType: types.StringType,
-		keyObjectIDs:     types.SetType{ElemType: types.StringType},
+		shared.KeySnappableType: types.StringType,
+		shared.KeyObjectIDs:     types.SetType{ElemType: types.StringType},
 	}
 }
 
@@ -69,8 +70,8 @@ func fromPermissions(ctx context.Context, permissions []access.Permission) (type
 			}
 
 			hierarchyValue, diags := types.ObjectValue(hierarchyModelAttrTypes(), map[string]attr.Value{
-				keySnappableType: types.StringValue(h.SnappableType),
-				keyObjectIDs:     objectSet,
+				shared.KeySnappableType: types.StringValue(h.SnappableType),
+				shared.KeyObjectIDs:     objectSet,
 			})
 			if diags.HasError() {
 				return types.SetNull(types.ObjectType{AttrTypes: permissionModelAttrTypes()}), diags
@@ -85,8 +86,8 @@ func fromPermissions(ctx context.Context, permissions []access.Permission) (type
 		}
 
 		permissionValue, diags := types.ObjectValue(permissionModelAttrTypes(), map[string]attr.Value{
-			keyOperation: types.StringValue(p.Operation),
-			keyHierarchy: hierarchySet,
+			shared.KeyOperation: types.StringValue(p.Operation),
+			shared.KeyHierarchy: hierarchySet,
 		})
 		if diags.HasError() {
 			return types.SetNull(types.ObjectType{AttrTypes: permissionModelAttrTypes()}), diags

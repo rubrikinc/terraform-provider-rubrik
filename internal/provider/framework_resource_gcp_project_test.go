@@ -33,6 +33,8 @@ import (
 	"github.com/hashicorp/terraform-plugin-testing/tfjsonpath"
 	"github.com/hashicorp/terraform-plugin-testing/tfversion"
 	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/graphql/core"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/acctest"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/shared"
 )
 
 // gcpProjectTestVariables are the variables shared by the GCP project test
@@ -59,10 +61,10 @@ func gcpProjectTestVars(t *testing.T) config.Variables {
 	t.Helper()
 
 	return config.Variables{
-		"credentials":    config.StringVariable(testGCPCredentials(t)),
-		"project_id":     config.StringVariable(testGCPProjectID(t)),
-		"project_name":   config.StringVariable(testGCPProjectName(t)),
-		"project_number": config.StringVariable(testGCPProjectNumber(t)),
+		"credentials":    config.StringVariable(acctest.GCPCredentials(t)),
+		"project_id":     config.StringVariable(acctest.GCPProjectID(t)),
+		"project_name":   config.StringVariable(acctest.GCPProjectName(t)),
+		"project_number": config.StringVariable(acctest.GCPProjectNumber(t)),
 	}
 }
 
@@ -89,7 +91,7 @@ func TestAccGCPProjectResource(t *testing.T) {
 
 	resource.Test(t, resource.TestCase{
 		ProtoV6ProviderFactories: protoV6ProviderFactories,
-		CheckDestroy:             gcpProjectCheckDestroy(t),
+		CheckDestroy:             acctest.GCPProjectCheckDestroy(t),
 		Steps: []resource.TestStep{{
 			// Verify that the project can be onboarded with the deprecated
 			// cloud_native_protection block, and that the block holds the
@@ -97,27 +99,27 @@ func TestAccGCPProjectResource(t *testing.T) {
 			Config:          cnpConf,
 			ConfigVariables: gcpProjectTestVars(t),
 			ConfigStateChecks: []statecheck.StateCheck{
-				statecheck.ExpectKnownValue("rubrik_gcp_project.project", tfjsonpath.New(keyID), NonNullUUID()),
-				statecheck.ExpectKnownValue("rubrik_gcp_project.project", tfjsonpath.New(keyProject),
-					knownvalue.StringExact(testGCPProjectID(t))),
-				statecheck.ExpectKnownValue("rubrik_gcp_project.project", tfjsonpath.New(keyProjectName),
-					knownvalue.StringExact(testGCPProjectName(t))),
-				statecheck.ExpectKnownValue("rubrik_gcp_project.project", tfjsonpath.New(keyProjectNumber),
-					knownvalue.StringExact(testGCPProjectNumber(t))),
+				statecheck.ExpectKnownValue("rubrik_gcp_project.project", tfjsonpath.New(shared.KeyID), acctest.NonNullUUID()),
+				statecheck.ExpectKnownValue("rubrik_gcp_project.project", tfjsonpath.New(shared.KeyProject),
+					knownvalue.StringExact(acctest.GCPProjectID(t))),
+				statecheck.ExpectKnownValue("rubrik_gcp_project.project", tfjsonpath.New(shared.KeyProjectName),
+					knownvalue.StringExact(acctest.GCPProjectName(t))),
+				statecheck.ExpectKnownValue("rubrik_gcp_project.project", tfjsonpath.New(shared.KeyProjectNumber),
+					knownvalue.StringExact(acctest.GCPProjectNumber(t))),
 				statecheck.ExpectKnownValue("rubrik_gcp_project.project",
-					tfjsonpath.New(keyDeleteSnapshotsOnDestroy), knownvalue.Bool(false)),
-				statecheck.ExpectKnownValue("rubrik_gcp_project.project", tfjsonpath.New(keyCloudNativeProtection),
+					tfjsonpath.New(shared.KeyDeleteSnapshotsOnDestroy), knownvalue.Bool(false)),
+				statecheck.ExpectKnownValue("rubrik_gcp_project.project", tfjsonpath.New(shared.KeyCloudNativeProtection),
 					knownvalue.ListExact([]knownvalue.Check{
 						knownvalue.ObjectExact(map[string]knownvalue.Check{
-							keyStatus: knownvalue.StringExact("CONNECTED"),
+							shared.KeyStatus: knownvalue.StringExact("CONNECTED"),
 						}),
 					})),
-				statecheck.ExpectKnownValue("rubrik_gcp_project.project", tfjsonpath.New(keyFeature),
+				statecheck.ExpectKnownValue("rubrik_gcp_project.project", tfjsonpath.New(shared.KeyFeature),
 					knownvalue.SetSizeExact(0)),
 				statecheck.ExpectIdentity("rubrik_gcp_project.project", map[string]knownvalue.Check{
-					keyID: NonNullUUID(),
+					shared.KeyID: acctest.NonNullUUID(),
 				}),
-				statecheck.ExpectIdentityValueMatchesState("rubrik_gcp_project.project", tfjsonpath.New(keyID)),
+				statecheck.ExpectIdentityValueMatchesState("rubrik_gcp_project.project", tfjsonpath.New(shared.KeyID)),
 			},
 		}},
 	})
@@ -166,39 +168,39 @@ func TestAccGCPProjectResource(t *testing.T) {
 
 	resource.Test(t, resource.TestCase{
 		ProtoV6ProviderFactories: protoV6ProviderFactories,
-		CheckDestroy:             gcpProjectCheckDestroy(t),
+		CheckDestroy:             acctest.GCPProjectCheckDestroy(t),
 		Steps: []resource.TestStep{{
 			// Verify that the project can be onboarded with two features.
 			Config:          featureConf,
 			ConfigVariables: featureVars("BASIC"),
 			ConfigStateChecks: []statecheck.StateCheck{
-				statecheck.ExpectKnownValue("rubrik_gcp_project.project", tfjsonpath.New(keyFeature),
+				statecheck.ExpectKnownValue("rubrik_gcp_project.project", tfjsonpath.New(shared.KeyFeature),
 					knownvalue.SetExact([]knownvalue.Check{
 						knownvalue.ObjectExact(map[string]knownvalue.Check{
-							keyName: knownvalue.StringExact("CLOUD_NATIVE_PROTECTION"),
-							keyPermissionGroups: knownvalue.SetExact([]knownvalue.Check{
+							shared.KeyName: knownvalue.StringExact("CLOUD_NATIVE_PROTECTION"),
+							shared.KeyPermissionGroups: knownvalue.SetExact([]knownvalue.Check{
 								knownvalue.StringExact("BASIC"),
 								knownvalue.StringExact("EXPORT_AND_RESTORE"),
 								knownvalue.StringExact("FILE_LEVEL_RECOVERY"),
 							}),
-							keyPermissions: knownvalue.Null(),
-							keyStatus:      knownvalue.StringExact("CONNECTED"),
+							shared.KeyPermissions: knownvalue.Null(),
+							shared.KeyStatus:      knownvalue.StringExact("CONNECTED"),
 						}),
 						knownvalue.ObjectExact(map[string]knownvalue.Check{
-							keyName: knownvalue.StringExact("GCP_SHARED_VPC_HOST"),
-							keyPermissionGroups: knownvalue.SetExact([]knownvalue.Check{
+							shared.KeyName: knownvalue.StringExact("GCP_SHARED_VPC_HOST"),
+							shared.KeyPermissionGroups: knownvalue.SetExact([]knownvalue.Check{
 								knownvalue.StringExact("BASIC"),
 							}),
-							keyPermissions: knownvalue.Null(),
-							keyStatus:      knownvalue.StringExact("CONNECTED"),
+							shared.KeyPermissions: knownvalue.Null(),
+							shared.KeyStatus:      knownvalue.StringExact("CONNECTED"),
 						}),
 					})),
-				statecheck.ExpectKnownValue("rubrik_gcp_project.project", tfjsonpath.New(keyCloudNativeProtection),
+				statecheck.ExpectKnownValue("rubrik_gcp_project.project", tfjsonpath.New(shared.KeyCloudNativeProtection),
 					knownvalue.ListSizeExact(0)),
 				statecheck.ExpectIdentity("rubrik_gcp_project.project", map[string]knownvalue.Check{
-					keyID: NonNullUUID(),
+					shared.KeyID: acctest.NonNullUUID(),
 				}),
-				statecheck.ExpectIdentityValueMatchesState("rubrik_gcp_project.project", tfjsonpath.New(keyID)),
+				statecheck.ExpectIdentityValueMatchesState("rubrik_gcp_project.project", tfjsonpath.New(shared.KeyID)),
 			},
 		}, {
 			// Verify that adding a permission group to a feature updates the
@@ -211,22 +213,22 @@ func TestAccGCPProjectResource(t *testing.T) {
 				},
 			},
 			ConfigStateChecks: []statecheck.StateCheck{
-				statecheck.ExpectKnownValue("rubrik_gcp_project.project", tfjsonpath.New(keyFeature),
+				statecheck.ExpectKnownValue("rubrik_gcp_project.project", tfjsonpath.New(shared.KeyFeature),
 					knownvalue.SetPartial([]knownvalue.Check{
 						knownvalue.ObjectExact(map[string]knownvalue.Check{
-							keyName: knownvalue.StringExact("GCP_SHARED_VPC_HOST"),
-							keyPermissionGroups: knownvalue.SetExact([]knownvalue.Check{
+							shared.KeyName: knownvalue.StringExact("GCP_SHARED_VPC_HOST"),
+							shared.KeyPermissionGroups: knownvalue.SetExact([]knownvalue.Check{
 								knownvalue.StringExact("BASIC"),
 								knownvalue.StringExact("CLOUDSQL"),
 							}),
-							keyPermissions: knownvalue.Null(),
-							keyStatus:      knownvalue.StringExact("CONNECTED"),
+							shared.KeyPermissions: knownvalue.Null(),
+							shared.KeyStatus:      knownvalue.StringExact("CONNECTED"),
 						}),
 					})),
 				statecheck.ExpectIdentity("rubrik_gcp_project.project", map[string]knownvalue.Check{
-					keyID: NonNullUUID(),
+					shared.KeyID: acctest.NonNullUUID(),
 				}),
-				statecheck.ExpectIdentityValueMatchesState("rubrik_gcp_project.project", tfjsonpath.New(keyID)),
+				statecheck.ExpectIdentityValueMatchesState("rubrik_gcp_project.project", tfjsonpath.New(shared.KeyID)),
 			},
 		}, {
 			// Verify that removing the credentials from the configuration
@@ -240,7 +242,7 @@ func TestAccGCPProjectResource(t *testing.T) {
 				},
 			},
 			ConfigStateChecks: []statecheck.StateCheck{
-				statecheck.ExpectKnownValue("rubrik_gcp_project.project", tfjsonpath.New(keyCredentials),
+				statecheck.ExpectKnownValue("rubrik_gcp_project.project", tfjsonpath.New(shared.KeyCredentials),
 					knownvalue.Null()),
 			},
 		}, {
@@ -251,7 +253,7 @@ func TestAccGCPProjectResource(t *testing.T) {
 			ImportStateKind:         resource.ImportCommandWithID,
 			ImportState:             true,
 			ImportStateVerify:       true,
-			ImportStateVerifyIgnore: []string{keyCredentials},
+			ImportStateVerifyIgnore: []string{shared.KeyCredentials},
 		}, {
 			// import {} block with id attribute. RSC never returns the
 			// credentials, so the project is imported without them, as an
@@ -286,11 +288,11 @@ func TestAccGCPProjectResource(t *testing.T) {
 // without credentials, using the default service account.
 func TestAccGCPProjectResourceDefaultServiceAccount(t *testing.T) {
 	vars := gcpProjectTestVars(t)
-	vars["organization_name"] = config.StringVariable(testGCPOrganizationName(t))
+	vars["organization_name"] = config.StringVariable(acctest.GCPOrganizationName(t))
 
 	resource.Test(t, resource.TestCase{
 		ProtoV6ProviderFactories: protoV6ProviderFactories,
-		CheckDestroy:             gcpProjectCheckDestroy(t),
+		CheckDestroy:             acctest.GCPProjectCheckDestroy(t),
 		Steps: []resource.TestStep{{
 			// Verify that the project can be onboarded using the default
 			// service account and the given organization name.
@@ -321,14 +323,14 @@ func TestAccGCPProjectResourceDefaultServiceAccount(t *testing.T) {
 			`,
 			ConfigVariables: vars,
 			ConfigStateChecks: []statecheck.StateCheck{
-				statecheck.ExpectKnownValue("rubrik_gcp_project.project", tfjsonpath.New(keyOrganizationName),
-					knownvalue.StringExact(testGCPOrganizationName(t))),
-				statecheck.ExpectKnownValue("rubrik_gcp_project.project", tfjsonpath.New(keyCredentials),
+				statecheck.ExpectKnownValue("rubrik_gcp_project.project", tfjsonpath.New(shared.KeyOrganizationName),
+					knownvalue.StringExact(acctest.GCPOrganizationName(t))),
+				statecheck.ExpectKnownValue("rubrik_gcp_project.project", tfjsonpath.New(shared.KeyCredentials),
 					knownvalue.Null()),
-				statecheck.ExpectKnownValue("rubrik_gcp_project.project", tfjsonpath.New(keyCloudNativeProtection),
+				statecheck.ExpectKnownValue("rubrik_gcp_project.project", tfjsonpath.New(shared.KeyCloudNativeProtection),
 					knownvalue.ListExact([]knownvalue.Check{
 						knownvalue.ObjectExact(map[string]knownvalue.Check{
-							keyStatus: knownvalue.StringExact("CONNECTED"),
+							shared.KeyStatus: knownvalue.StringExact("CONNECTED"),
 						}),
 					})),
 			},
@@ -344,11 +346,11 @@ func TestAccGCPProjectResourceDefaultServiceAccount(t *testing.T) {
 // The test skips unless the CNP_GCP_SQL_ENABLED feature flag is enabled for the
 // RSC account, since RSC rejects the feature without it.
 func TestAccGCPProjectResourceCloudSQL(t *testing.T) {
-	skipUnlessFeatureEnabled(t, FeatureFlagGCPSQL)
+	acctest.SkipUnlessFeatureEnabled(t, shared.FeatureFlagGCPSQL)
 
 	resource.Test(t, resource.TestCase{
 		ProtoV6ProviderFactories: protoV6ProviderFactories,
-		CheckDestroy:             gcpProjectCheckDestroy(t),
+		CheckDestroy:             acctest.GCPProjectCheckDestroy(t),
 		Steps: []resource.TestStep{{
 			// Verify that the three features are onboarded.
 			Config: gcpProjectTestVariables + `
@@ -380,34 +382,34 @@ func TestAccGCPProjectResourceCloudSQL(t *testing.T) {
 			`,
 			ConfigVariables: gcpProjectTestVars(t),
 			ConfigStateChecks: []statecheck.StateCheck{
-				statecheck.ExpectKnownValue("rubrik_gcp_project.project", tfjsonpath.New(keyFeature),
+				statecheck.ExpectKnownValue("rubrik_gcp_project.project", tfjsonpath.New(shared.KeyFeature),
 					knownvalue.SetExact([]knownvalue.Check{
 						knownvalue.ObjectExact(map[string]knownvalue.Check{
-							keyName: knownvalue.StringExact("CLOUD_SQL_PROTECTION"),
-							keyPermissionGroups: knownvalue.SetExact([]knownvalue.Check{
+							shared.KeyName: knownvalue.StringExact("CLOUD_SQL_PROTECTION"),
+							shared.KeyPermissionGroups: knownvalue.SetExact([]knownvalue.Check{
 								knownvalue.StringExact("BASIC"),
 								knownvalue.StringExact("EXPORT_AND_RESTORE"),
 							}),
-							keyPermissions: knownvalue.Null(),
-							keyStatus:      knownvalue.StringExact("CONNECTED"),
+							shared.KeyPermissions: knownvalue.Null(),
+							shared.KeyStatus:      knownvalue.StringExact("CONNECTED"),
 						}),
 						knownvalue.ObjectExact(map[string]knownvalue.Check{
-							keyName: knownvalue.StringExact("EXOCOMPUTE"),
-							keyPermissionGroups: knownvalue.SetExact([]knownvalue.Check{
+							shared.KeyName: knownvalue.StringExact("EXOCOMPUTE"),
+							shared.KeyPermissionGroups: knownvalue.SetExact([]knownvalue.Check{
 								knownvalue.StringExact("BASIC"),
 								knownvalue.StringExact("CLOUDSQL"),
 							}),
-							keyPermissions: knownvalue.Null(),
-							keyStatus:      knownvalue.StringExact("CONNECTED"),
+							shared.KeyPermissions: knownvalue.Null(),
+							shared.KeyStatus:      knownvalue.StringExact("CONNECTED"),
 						}),
 						knownvalue.ObjectExact(map[string]knownvalue.Check{
-							keyName: knownvalue.StringExact("GCP_SHARED_VPC_HOST"),
-							keyPermissionGroups: knownvalue.SetExact([]knownvalue.Check{
+							shared.KeyName: knownvalue.StringExact("GCP_SHARED_VPC_HOST"),
+							shared.KeyPermissionGroups: knownvalue.SetExact([]knownvalue.Check{
 								knownvalue.StringExact("BASIC"),
 								knownvalue.StringExact("CLOUDSQL"),
 							}),
-							keyPermissions: knownvalue.Null(),
-							keyStatus:      knownvalue.StringExact("CONNECTED"),
+							shared.KeyPermissions: knownvalue.Null(),
+							shared.KeyStatus:      knownvalue.StringExact("CONNECTED"),
 						}),
 					})),
 			},
@@ -423,7 +425,7 @@ func TestAccGCPProjectResourceCloudSQL(t *testing.T) {
 // The test skips unless the REL_ENABLE_CNP_GCP_CLOUD_DISCOVERY_MODE feature
 // flag is enabled for the RSC account, since RSC rejects the feature without it.
 func TestAccGCPProjectResourceCloudDiscovery(t *testing.T) {
-	skipUnlessFeatureEnabled(t, core.FeatureFlagName("REL_ENABLE_CNP_GCP_CLOUD_DISCOVERY_MODE"))
+	acctest.SkipUnlessFeatureEnabled(t, core.FeatureFlagName("REL_ENABLE_CNP_GCP_CLOUD_DISCOVERY_MODE"))
 
 	const conf = gcpProjectTestVariables + `
 		variable "cloud_discovery" {
@@ -467,28 +469,28 @@ func TestAccGCPProjectResourceCloudDiscovery(t *testing.T) {
 		return v
 	}
 	cloudDiscovery := knownvalue.ObjectExact(map[string]knownvalue.Check{
-		keyName:             knownvalue.StringExact("CLOUD_DISCOVERY"),
-		keyPermissionGroups: knownvalue.SetExact([]knownvalue.Check{knownvalue.StringExact("BASIC")}),
-		keyPermissions:      knownvalue.Null(),
-		keyStatus:           knownvalue.StringExact("CONNECTED"),
+		shared.KeyName:             knownvalue.StringExact("CLOUD_DISCOVERY"),
+		shared.KeyPermissionGroups: knownvalue.SetExact([]knownvalue.Check{knownvalue.StringExact("BASIC")}),
+		shared.KeyPermissions:      knownvalue.Null(),
+		shared.KeyStatus:           knownvalue.StringExact("CONNECTED"),
 	})
 
 	resource.Test(t, resource.TestCase{
 		ProtoV6ProviderFactories: protoV6ProviderFactories,
-		CheckDestroy:             gcpProjectCheckDestroy(t),
+		CheckDestroy:             acctest.GCPProjectCheckDestroy(t),
 		Steps: []resource.TestStep{{
 			// Onboard Cloud Discovery together with a protection feature.
 			Config:          conf,
 			ConfigVariables: vars(true, true),
 			ConfigStateChecks: []statecheck.StateCheck{
-				statecheck.ExpectKnownValue("rubrik_gcp_project.project", tfjsonpath.New(keyFeature),
+				statecheck.ExpectKnownValue("rubrik_gcp_project.project", tfjsonpath.New(shared.KeyFeature),
 					knownvalue.SetExact([]knownvalue.Check{
 						cloudDiscovery,
 						knownvalue.ObjectExact(map[string]knownvalue.Check{
-							keyName:             knownvalue.StringExact("CLOUD_NATIVE_PROTECTION"),
-							keyPermissionGroups: knownvalue.SetExact([]knownvalue.Check{knownvalue.StringExact("BASIC")}),
-							keyPermissions:      knownvalue.Null(),
-							keyStatus:           knownvalue.StringExact("CONNECTED"),
+							shared.KeyName:             knownvalue.StringExact("CLOUD_NATIVE_PROTECTION"),
+							shared.KeyPermissionGroups: knownvalue.SetExact([]knownvalue.Check{knownvalue.StringExact("BASIC")}),
+							shared.KeyPermissions:      knownvalue.Null(),
+							shared.KeyStatus:           knownvalue.StringExact("CONNECTED"),
 						}),
 					})),
 			},
@@ -505,7 +507,7 @@ func TestAccGCPProjectResourceCloudDiscovery(t *testing.T) {
 			Config:          conf,
 			ConfigVariables: vars(true, false),
 			ConfigStateChecks: []statecheck.StateCheck{
-				statecheck.ExpectKnownValue("rubrik_gcp_project.project", tfjsonpath.New(keyFeature),
+				statecheck.ExpectKnownValue("rubrik_gcp_project.project", tfjsonpath.New(shared.KeyFeature),
 					knownvalue.SetExact([]knownvalue.Check{cloudDiscovery})),
 			},
 		}},
@@ -553,11 +555,11 @@ func TestAccGCPProjectResource_FrameworkMigration(t *testing.T) {
 		}
 	`
 	vars := gcpProjectTestVars(t)
-	vars["rsc_credentials"] = config.StringVariable(testCredentials(t))
-	vars["organization_name"] = config.StringVariable(testGCPOrganizationName(t))
+	vars["rsc_credentials"] = config.StringVariable(acctest.Credentials(t))
+	vars["organization_name"] = config.StringVariable(acctest.GCPOrganizationName(t))
 
 	resource.Test(t, resource.TestCase{
-		CheckDestroy: gcpProjectCheckDestroy(t),
+		CheckDestroy: acctest.GCPProjectCheckDestroy(t),
 		Steps: []resource.TestStep{{
 			// Onboard the project with the SDKv2 resource of the last release.
 			ExternalProviders: map[string]resource.ExternalProvider{
@@ -569,7 +571,7 @@ func TestAccGCPProjectResource_FrameworkMigration(t *testing.T) {
 			Config:          featureConf,
 			ConfigVariables: vars,
 			ConfigStateChecks: []statecheck.StateCheck{
-				statecheck.ExpectKnownValue("rubrik_gcp_project.project", tfjsonpath.New(keyID), NonNullUUID()),
+				statecheck.ExpectKnownValue("rubrik_gcp_project.project", tfjsonpath.New(shared.KeyID), acctest.NonNullUUID()),
 			},
 		}, {
 			// Verify that the state upgraded in place by the Framework resource
@@ -583,21 +585,21 @@ func TestAccGCPProjectResource_FrameworkMigration(t *testing.T) {
 				},
 			},
 			ConfigStateChecks: []statecheck.StateCheck{
-				statecheck.ExpectKnownValue("rubrik_gcp_project.project", tfjsonpath.New(keyPermissionsHash),
+				statecheck.ExpectKnownValue("rubrik_gcp_project.project", tfjsonpath.New(shared.KeyPermissionsHash),
 					knownvalue.Null()),
-				statecheck.ExpectKnownValue("rubrik_gcp_project.project", tfjsonpath.New(keyFeature),
+				statecheck.ExpectKnownValue("rubrik_gcp_project.project", tfjsonpath.New(shared.KeyFeature),
 					knownvalue.SetExact([]knownvalue.Check{
 						knownvalue.ObjectExact(map[string]knownvalue.Check{
-							keyName:             knownvalue.StringExact("CLOUD_NATIVE_PROTECTION"),
-							keyPermissionGroups: knownvalue.SetExact([]knownvalue.Check{knownvalue.StringExact("BASIC")}),
-							keyPermissions:      knownvalue.Null(),
-							keyStatus:           knownvalue.StringExact("CONNECTED"),
+							shared.KeyName:             knownvalue.StringExact("CLOUD_NATIVE_PROTECTION"),
+							shared.KeyPermissionGroups: knownvalue.SetExact([]knownvalue.Check{knownvalue.StringExact("BASIC")}),
+							shared.KeyPermissions:      knownvalue.Null(),
+							shared.KeyStatus:           knownvalue.StringExact("CONNECTED"),
 						}),
 					})),
-				statecheck.ExpectKnownValue("rubrik_gcp_project.project", tfjsonpath.New(keyCloudNativeProtection),
+				statecheck.ExpectKnownValue("rubrik_gcp_project.project", tfjsonpath.New(shared.KeyCloudNativeProtection),
 					knownvalue.ListSizeExact(0)),
 				statecheck.ExpectIdentity("rubrik_gcp_project.project", map[string]knownvalue.Check{
-					keyID: NonNullUUID(),
+					shared.KeyID: acctest.NonNullUUID(),
 				}),
 			},
 		}},
@@ -661,14 +663,14 @@ func TestAccGCPProjectResource_FrameworkMigration(t *testing.T) {
 	`
 	cnpVars := func(useFeature bool) config.Variables {
 		v := gcpProjectTestVars(t)
-		v["rsc_credentials"] = config.StringVariable(testCredentials(t))
-		v["organization_name"] = config.StringVariable(testGCPOrganizationName(t))
+		v["rsc_credentials"] = config.StringVariable(acctest.Credentials(t))
+		v["organization_name"] = config.StringVariable(acctest.GCPOrganizationName(t))
 		v["use_feature"] = config.BoolVariable(useFeature)
 		return v
 	}
 
 	resource.Test(t, resource.TestCase{
-		CheckDestroy: gcpProjectCheckDestroy(t),
+		CheckDestroy: acctest.GCPProjectCheckDestroy(t),
 		Steps: []resource.TestStep{{
 			// Onboard the project with the deprecated block using the SDKv2
 			// resource of the last release.
@@ -681,7 +683,7 @@ func TestAccGCPProjectResource_FrameworkMigration(t *testing.T) {
 			Config:          cnpConf,
 			ConfigVariables: cnpVars(false),
 			ConfigStateChecks: []statecheck.StateCheck{
-				statecheck.ExpectKnownValue("rubrik_gcp_project.project", tfjsonpath.New(keyID), NonNullUUID()),
+				statecheck.ExpectKnownValue("rubrik_gcp_project.project", tfjsonpath.New(shared.KeyID), acctest.NonNullUUID()),
 			},
 		}, {
 			// Verify that the upgraded state only changes the feature set,
@@ -697,19 +699,19 @@ func TestAccGCPProjectResource_FrameworkMigration(t *testing.T) {
 			ConfigPlanChecks: resource.ConfigPlanChecks{
 				PreApply: []plancheck.PlanCheck{
 					plancheck.ExpectResourceAction("rubrik_gcp_project.project", plancheck.ResourceActionUpdate),
-					plancheck.ExpectKnownValue("rubrik_gcp_project.project", tfjsonpath.New(keyFeature),
+					plancheck.ExpectKnownValue("rubrik_gcp_project.project", tfjsonpath.New(shared.KeyFeature),
 						knownvalue.SetSizeExact(0)),
-					plancheck.ExpectKnownValue("rubrik_gcp_project.project", tfjsonpath.New(keyCredentials),
+					plancheck.ExpectKnownValue("rubrik_gcp_project.project", tfjsonpath.New(shared.KeyCredentials),
 						knownvalue.Null()),
 				},
 			},
 			ConfigStateChecks: []statecheck.StateCheck{
-				statecheck.ExpectKnownValue("rubrik_gcp_project.project", tfjsonpath.New(keyCredentials),
+				statecheck.ExpectKnownValue("rubrik_gcp_project.project", tfjsonpath.New(shared.KeyCredentials),
 					knownvalue.Null()),
-				statecheck.ExpectKnownValue("rubrik_gcp_project.project", tfjsonpath.New(keyCloudNativeProtection),
+				statecheck.ExpectKnownValue("rubrik_gcp_project.project", tfjsonpath.New(shared.KeyCloudNativeProtection),
 					knownvalue.ListExact([]knownvalue.Check{
 						knownvalue.ObjectExact(map[string]knownvalue.Check{
-							keyStatus: knownvalue.StringExact("CONNECTED"),
+							shared.KeyStatus: knownvalue.StringExact("CONNECTED"),
 						}),
 					})),
 			},
@@ -729,22 +731,22 @@ func TestAccGCPProjectResource_FrameworkMigration(t *testing.T) {
 				},
 			},
 			ConfigStateChecks: []statecheck.StateCheck{
-				statecheck.ExpectKnownValue("rubrik_gcp_project.project", tfjsonpath.New(keyFeature),
+				statecheck.ExpectKnownValue("rubrik_gcp_project.project", tfjsonpath.New(shared.KeyFeature),
 					knownvalue.SetExact([]knownvalue.Check{
 						knownvalue.ObjectExact(map[string]knownvalue.Check{
-							keyName:             knownvalue.StringExact("CLOUD_NATIVE_PROTECTION"),
-							keyPermissionGroups: knownvalue.SetExact([]knownvalue.Check{knownvalue.StringExact("BASIC")}),
-							keyPermissions:      knownvalue.Null(),
-							keyStatus:           knownvalue.StringExact("CONNECTED"),
+							shared.KeyName:             knownvalue.StringExact("CLOUD_NATIVE_PROTECTION"),
+							shared.KeyPermissionGroups: knownvalue.SetExact([]knownvalue.Check{knownvalue.StringExact("BASIC")}),
+							shared.KeyPermissions:      knownvalue.Null(),
+							shared.KeyStatus:           knownvalue.StringExact("CONNECTED"),
 						}),
 						knownvalue.ObjectExact(map[string]knownvalue.Check{
-							keyName:             knownvalue.StringExact("GCP_SHARED_VPC_HOST"),
-							keyPermissionGroups: knownvalue.SetExact([]knownvalue.Check{knownvalue.StringExact("BASIC")}),
-							keyPermissions:      knownvalue.Null(),
-							keyStatus:           knownvalue.StringExact("CONNECTED"),
+							shared.KeyName:             knownvalue.StringExact("GCP_SHARED_VPC_HOST"),
+							shared.KeyPermissionGroups: knownvalue.SetExact([]knownvalue.Check{knownvalue.StringExact("BASIC")}),
+							shared.KeyPermissions:      knownvalue.Null(),
+							shared.KeyStatus:           knownvalue.StringExact("CONNECTED"),
 						}),
 					})),
-				statecheck.ExpectKnownValue("rubrik_gcp_project.project", tfjsonpath.New(keyCloudNativeProtection),
+				statecheck.ExpectKnownValue("rubrik_gcp_project.project", tfjsonpath.New(shared.KeyCloudNativeProtection),
 					knownvalue.ListSizeExact(0)),
 			},
 		}},
@@ -756,13 +758,13 @@ func TestAccGCPProjectResource_FrameworkMigration(t *testing.T) {
 // be moved to a rubrik_gcp_project resource using the moved {} block.
 func TestAccGCPProjectResource_MoveState(t *testing.T) {
 	vars := gcpProjectTestVars(t)
-	vars["rsc_credentials"] = config.StringVariable(testCredentials(t))
+	vars["rsc_credentials"] = config.StringVariable(acctest.Credentials(t))
 
 	resource.Test(t, resource.TestCase{
 		TerraformVersionChecks: []tfversion.TerraformVersionCheck{
 			tfversion.SkipBelow(tfversion.Version1_8_0),
 		},
-		CheckDestroy: gcpProjectCheckDestroy(t),
+		CheckDestroy: acctest.GCPProjectCheckDestroy(t),
 		Steps: []resource.TestStep{{
 			// Onboard the project with the polaris provider.
 			ExternalProviders: map[string]resource.ExternalProvider{
@@ -799,13 +801,13 @@ func TestAccGCPProjectResource_MoveState(t *testing.T) {
 			`,
 			ConfigVariables: vars,
 			ConfigStateChecks: []statecheck.StateCheck{
-				statecheck.ExpectKnownValue("polaris_gcp_project.project", tfjsonpath.New(keyID), NonNullUUID()),
+				statecheck.ExpectKnownValue("polaris_gcp_project.project", tfjsonpath.New(shared.KeyID), acctest.NonNullUUID()),
 			},
 		}, {
 			// Verify that the move gives an empty plan, then apply to save the
 			// moved state, without it destroy can fail on the dependencies.
 			ProtoV6ProviderFactories: map[string]func() (tfprotov6.ProviderServer, error){
-				"rubrik": newMuxedProviderServer,
+				"rubrik": protoV6ProviderFactories["rubrik"],
 			},
 			Config: gcpProjectTestVariables + `
 				variable "rsc_credentials" {
@@ -841,10 +843,10 @@ func TestAccGCPProjectResource_MoveState(t *testing.T) {
 				},
 			},
 			ConfigStateChecks: []statecheck.StateCheck{
-				statecheck.ExpectKnownValue("rubrik_gcp_project.project", tfjsonpath.New(keyCloudNativeProtection),
+				statecheck.ExpectKnownValue("rubrik_gcp_project.project", tfjsonpath.New(shared.KeyCloudNativeProtection),
 					knownvalue.ListSizeExact(0)),
 				statecheck.ExpectIdentity("rubrik_gcp_project.project", map[string]knownvalue.Check{
-					keyID: NonNullUUID(),
+					shared.KeyID: acctest.NonNullUUID(),
 				}),
 			},
 		}},

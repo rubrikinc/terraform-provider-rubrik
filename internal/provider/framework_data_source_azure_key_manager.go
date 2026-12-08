@@ -37,6 +37,7 @@ import (
 	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/graphql/core"
 	gqlkms "github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/graphql/kms"
 	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/kms"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/shared"
 )
 
 const dataSourceAzureKeyManagerDescription = `
@@ -59,7 +60,7 @@ var (
 )
 
 type azureKeyManagerDataSource struct {
-	client *client
+	client *shared.Client
 	prefix string
 }
 
@@ -78,85 +79,85 @@ type azureKeyManagerModel struct {
 }
 
 func newAzureKeyManagerDataSource() datasource.DataSource {
-	return &azureKeyManagerDataSource{prefix: keyRubrik}
+	return &azureKeyManagerDataSource{prefix: shared.KeyRubrik}
 }
 
 func newPolarisAzureKeyManagerDataSource() datasource.DataSource {
-	return &azureKeyManagerDataSource{prefix: keyPolaris}
+	return &azureKeyManagerDataSource{prefix: shared.KeyPolaris}
 }
 
 func (d *azureKeyManagerDataSource) Metadata(ctx context.Context, req datasource.MetadataRequest, res *datasource.MetadataResponse) {
 	tflog.Trace(ctx, "azureKeyManagerDataSource.Metadata")
 
-	res.TypeName = d.prefix + "_" + keyAzureKeyManager
+	res.TypeName = d.prefix + "_" + shared.KeyAzureKeyManager
 }
 
 func (d *azureKeyManagerDataSource) Schema(ctx context.Context, _ datasource.SchemaRequest, res *datasource.SchemaResponse) {
 	tflog.Trace(ctx, "azureKeyManagerDataSource.Schema")
 
 	res.Schema = schema.Schema{
-		Description: description(dataSourceAzureKeyManagerDescription),
+		Description: shared.Description(dataSourceAzureKeyManagerDescription),
 		Attributes: map[string]schema.Attribute{
-			keyID: schema.StringAttribute{
+			shared.KeyID: schema.StringAttribute{
 				Optional:    true,
 				Computed:    true,
 				Description: "RSC key manager ID (UUID). Exactly one of `id` and `name` must be specified.",
 				Validators: []validator.String{
-					isUUID(),
-					stringvalidator.ExactlyOneOf(path.MatchRoot(keyID), path.MatchRoot(keyName)),
+					shared.IsUUID(),
+					stringvalidator.ExactlyOneOf(path.MatchRoot(shared.KeyID), path.MatchRoot(shared.KeyName)),
 				},
 			},
-			keyName: schema.StringAttribute{
+			shared.KeyName: schema.StringAttribute{
 				Optional:    true,
 				Computed:    true,
 				Description: "Key manager name. Exactly one of `id` and `name` must be specified.",
 				Validators: []validator.String{
-					isNotWhiteSpace(),
+					shared.IsNotWhiteSpace(),
 				},
 			},
-			keyDescription: schema.StringAttribute{
+			shared.KeyDescription: schema.StringAttribute{
 				Computed:    true,
 				Description: "Key manager description.",
 			},
-			keyProvisioningMethod: schema.StringAttribute{
+			shared.KeyProvisioningMethod: schema.StringAttribute{
 				Computed: true,
 				Description: fmt.Sprintf("How RSC obtains the credentials it reaches the key vault with. %s.",
-					possibleValues(gqlkms.ProvisioningMethodValues(core.CloudVendorAzure))),
+					shared.PossibleValues(gqlkms.ProvisioningMethodValues(core.CloudVendorAzure))),
 			},
-			keyNaturalID: schema.StringAttribute{
+			shared.KeyNaturalID: schema.StringAttribute{
 				Computed: true,
 				Description: "Identifies what the key manager connects to, rather than the key manager itself: " +
 					"the key vault URL.",
 			},
-			keyDataLocationsCount: schema.Int64Attribute{
+			shared.KeyDataLocationsCount: schema.Int64Attribute{
 				Computed:    true,
 				Description: "Number of data locations encrypted with keys from this key manager.",
 			},
-			keyCloudAccountID: schema.StringAttribute{
+			shared.KeyCloudAccountID: schema.StringAttribute{
 				Computed: true,
 				Description: "RSC cloud account ID backing the key manager. Empty unless `provisioning_method` " +
 					"is `CLOUD_ACCOUNT_PROVISION`.",
 			},
-			keyRegion: schema.StringAttribute{
+			shared.KeyRegion: schema.StringAttribute{
 				Computed:    true,
 				Description: "Azure region of the key vault, e.g. `eastus2`.",
 			},
-			keyKeyVaultURL: schema.StringAttribute{
+			shared.KeyKeyVaultURL: schema.StringAttribute{
 				Computed:    true,
 				Description: "Key vault URL.",
 			},
-			keyTenantID: schema.StringAttribute{
+			shared.KeyTenantID: schema.StringAttribute{
 				Computed:    true,
 				Description: "Azure tenant ID.",
 			},
-			keyClientID: schema.StringAttribute{
+			shared.KeyClientID: schema.StringAttribute{
 				Computed:    true,
 				Description: "Azure client ID.",
 			},
 		},
 	}
 
-	if d.prefix == keyPolaris {
+	if d.prefix == shared.KeyPolaris {
 		res.Schema.DeprecationMessage = "use the `rubrik_azure_key_manager` data source instead."
 	}
 }
@@ -167,7 +168,7 @@ func (d *azureKeyManagerDataSource) Configure(ctx context.Context, req datasourc
 	if req.ProviderData == nil {
 		return
 	}
-	d.client = req.ProviderData.(*client)
+	d.client = req.ProviderData.(*shared.Client)
 }
 
 func (d *azureKeyManagerDataSource) Read(ctx context.Context, req datasource.ReadRequest, res *datasource.ReadResponse) {
@@ -179,7 +180,7 @@ func (d *azureKeyManagerDataSource) Read(ctx context.Context, req datasource.Rea
 		return
 	}
 
-	polarisClient, err := d.client.polaris()
+	polarisClient, err := d.client.Polaris()
 	if err != nil {
 		res.Diagnostics.AddError("RSC client error", err.Error())
 		return

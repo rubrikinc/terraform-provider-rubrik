@@ -36,6 +36,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-log/tflog"
 	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/azure"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/shared"
 )
 
 const resourceAzureServicePrincipalDescription = `
@@ -103,7 +104,7 @@ var (
 // that the delete function cannot remove the service principal since there is
 // no delete operation in the RSC API.
 type azureServicePrincipalResource struct {
-	client *client
+	client *shared.Client
 	prefix string
 }
 
@@ -122,27 +123,27 @@ type azureServicePrincipalResourceModel struct {
 }
 
 func newAzureServicePrincipalResource() resource.Resource {
-	return &azureServicePrincipalResource{prefix: keyRubrik}
+	return &azureServicePrincipalResource{prefix: shared.KeyRubrik}
 }
 
 func newPolarisAzureServicePrincipalResource() resource.Resource {
-	return &azureServicePrincipalResource{prefix: keyPolaris}
+	return &azureServicePrincipalResource{prefix: shared.KeyPolaris}
 }
 
 func (r *azureServicePrincipalResource) Metadata(ctx context.Context, req resource.MetadataRequest, res *resource.MetadataResponse) {
 	tflog.Trace(ctx, "azureServicePrincipalResource.Metadata")
 
-	res.TypeName = r.prefix + "_" + keyAzureServicePrincipal
+	res.TypeName = r.prefix + "_" + shared.KeyAzureServicePrincipal
 }
 
 func (r *azureServicePrincipalResource) Schema(ctx context.Context, _ resource.SchemaRequest, res *resource.SchemaResponse) {
 	tflog.Trace(ctx, "azureServicePrincipalResource.Schema")
 
 	res.Schema = schema.Schema{
-		Description: description(resourceAzureServicePrincipalDescription),
+		Description: shared.Description(resourceAzureServicePrincipalDescription),
 		Version:     1,
 		Attributes: map[string]schema.Attribute{
-			keyID: schema.StringAttribute{
+			shared.KeyID: schema.StringAttribute{
 				Computed: true,
 				Description: "Azure app registration application ID (UUID). Also known as the client ID. " +
 					"Note, this might change in the future, use the `app_id` field to reference the application ID " +
@@ -151,7 +152,7 @@ func (r *azureServicePrincipalResource) Schema(ctx context.Context, _ resource.S
 					stringplanmodifier.UseStateForUnknown(),
 				},
 			},
-			keyAppID: schema.StringAttribute{
+			shared.KeyAppID: schema.StringAttribute{
 				Optional: true,
 				Description: "Azure app registration application ID. Also known as the client ID. Changing this " +
 					"forces a new resource to be created.",
@@ -159,25 +160,25 @@ func (r *azureServicePrincipalResource) Schema(ctx context.Context, _ resource.S
 					stringplanmodifier.RequiresReplace(),
 				},
 				Validators: []validator.String{
-					isUUID(),
+					shared.IsUUID(),
 				},
 			},
-			keyAppName: schema.StringAttribute{
+			shared.KeyAppName: schema.StringAttribute{
 				Optional:    true,
 				Description: "Azure app registration display name.",
 				Validators: []validator.String{
-					isNotWhiteSpace(),
+					shared.IsNotWhiteSpace(),
 				},
 			},
-			keyAppSecret: schema.StringAttribute{
+			shared.KeyAppSecret: schema.StringAttribute{
 				Optional:    true,
 				Sensitive:   true,
 				Description: "Azure app registration client secret.",
 				Validators: []validator.String{
-					isNotWhiteSpace(),
+					shared.IsNotWhiteSpace(),
 				},
 			},
-			keyCredentials: schema.StringAttribute{
+			shared.KeyCredentials: schema.StringAttribute{
 				Optional: true,
 				Description: "Path to a custom service principal file. Changing this forces a new resource to be " +
 					"created.",
@@ -188,7 +189,7 @@ func (r *azureServicePrincipalResource) Schema(ctx context.Context, _ resource.S
 					isExistingFile(),
 				},
 			},
-			keySDKAuth: schema.StringAttribute{
+			shared.KeySDKAuth: schema.StringAttribute{
 				Optional: true,
 				Description: "Path to an Azure service principal created with the Azure SDK using the `--sdk-auth` " +
 					"parameter. Changing this forces a new resource to be created.",
@@ -199,7 +200,7 @@ func (r *azureServicePrincipalResource) Schema(ctx context.Context, _ resource.S
 					isExistingFile(),
 				},
 			},
-			keyPermissions: schema.StringAttribute{
+			shared.KeyPermissions: schema.StringAttribute{
 				Optional: true,
 				Description: "Permissions updated signal. When this field is updated, the provider will notify RSC " +
 					"that permissions has been updated. Use this field with the `rubrik_azure_permissions` data " +
@@ -207,29 +208,29 @@ func (r *azureServicePrincipalResource) Schema(ctx context.Context, _ resource.S
 					"instead.",
 				DeprecationMessage: "use the `rubrik_azure_subscription` resource's `permissions` fields instead.",
 				Validators: []validator.String{
-					isNotWhiteSpace(),
+					shared.IsNotWhiteSpace(),
 				},
 			},
-			keyPermissionsHash: schema.StringAttribute{
+			shared.KeyPermissionsHash: schema.StringAttribute{
 				Optional: true,
 				Description: "Permissions updated signal. **Deprecated:** use the `rubrik_azure_subscription` " +
 					"resource's `permissions` fields instead.",
 				DeprecationMessage: "use the `rubrik_azure_subscription` resource's `permissions` fields instead.",
 				Validators: []validator.String{
-					isNotWhiteSpace(),
+					shared.IsNotWhiteSpace(),
 				},
 			},
-			keyTenantDomain: schema.StringAttribute{
+			shared.KeyTenantDomain: schema.StringAttribute{
 				Required:    true,
 				Description: "Azure tenant primary domain. Changing this forces a new resource to be created.",
 				PlanModifiers: []planmodifier.String{
 					stringplanmodifier.RequiresReplace(),
 				},
 				Validators: []validator.String{
-					isNotWhiteSpace(),
+					shared.IsNotWhiteSpace(),
 				},
 			},
-			keyTenantID: schema.StringAttribute{
+			shared.KeyTenantID: schema.StringAttribute{
 				Optional: true,
 				Description: "Azure tenant ID. Also known as the directory ID. Changing this forces a new resource to " +
 					"be created.",
@@ -237,10 +238,10 @@ func (r *azureServicePrincipalResource) Schema(ctx context.Context, _ resource.S
 					stringplanmodifier.RequiresReplace(),
 				},
 				Validators: []validator.String{
-					isUUID(),
+					shared.IsUUID(),
 				},
 			},
-			keyUseCase: schema.StringAttribute{
+			shared.KeyUseCase: schema.StringAttribute{
 				Optional: true,
 				Computed: true,
 				Default:  stringdefault.StaticString(useCaseCloudNativeProtection),
@@ -258,7 +259,7 @@ func (r *azureServicePrincipalResource) Schema(ctx context.Context, _ resource.S
 		},
 	}
 
-	if r.prefix == keyPolaris {
+	if r.prefix == shared.KeyPolaris {
 		res.Schema.DeprecationMessage = "use `rubrik_azure_service_principal` instead."
 	}
 }
@@ -268,15 +269,15 @@ func (r *azureServicePrincipalResource) ConfigValidators(ctx context.Context) []
 
 	return []resource.ConfigValidator{
 		resourcevalidator.ExactlyOneOf(
-			path.MatchRoot(keyAppID),
-			path.MatchRoot(keyCredentials),
-			path.MatchRoot(keySDKAuth),
+			path.MatchRoot(shared.KeyAppID),
+			path.MatchRoot(shared.KeyCredentials),
+			path.MatchRoot(shared.KeySDKAuth),
 		),
 		resourcevalidator.RequiredTogether(
-			path.MatchRoot(keyAppID),
-			path.MatchRoot(keyAppName),
-			path.MatchRoot(keyAppSecret),
-			path.MatchRoot(keyTenantID),
+			path.MatchRoot(shared.KeyAppID),
+			path.MatchRoot(shared.KeyAppName),
+			path.MatchRoot(shared.KeyAppSecret),
+			path.MatchRoot(shared.KeyTenantID),
 		),
 	}
 }
@@ -287,7 +288,7 @@ func (r *azureServicePrincipalResource) Configure(ctx context.Context, req resou
 	if req.ProviderData == nil {
 		return
 	}
-	r.client = req.ProviderData.(*client)
+	r.client = req.ProviderData.(*shared.Client)
 }
 
 func (r *azureServicePrincipalResource) Create(ctx context.Context, req resource.CreateRequest, res *resource.CreateResponse) {
@@ -299,7 +300,7 @@ func (r *azureServicePrincipalResource) Create(ctx context.Context, req resource
 		return
 	}
 
-	polarisClient, err := r.client.polaris()
+	polarisClient, err := r.client.Polaris()
 	if err != nil {
 		res.Diagnostics.AddError("RSC client error", err.Error())
 		return
@@ -368,7 +369,7 @@ func (r *azureServicePrincipalResource) Update(ctx context.Context, req resource
 		return
 	}
 
-	polarisClient, err := r.client.polaris()
+	polarisClient, err := r.client.Polaris()
 	if err != nil {
 		res.Diagnostics.AddError("RSC client error", err.Error())
 		return

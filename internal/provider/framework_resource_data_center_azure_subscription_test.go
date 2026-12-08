@@ -30,6 +30,8 @@ import (
 	"github.com/hashicorp/terraform-plugin-testing/statecheck"
 	"github.com/hashicorp/terraform-plugin-testing/tfjsonpath"
 	"github.com/hashicorp/terraform-plugin-testing/tfversion"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/acctest"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/shared"
 )
 
 // TestAccAzureDataCenterSubscriptionResource adds the Azure subscription to
@@ -37,11 +39,11 @@ import (
 // unique since RSC doesn't allow names of removed data center subscriptions to
 // be reused.
 func TestAccAzureDataCenterSubscriptionResource(t *testing.T) {
-	name := testUniqueName(t)
+	name := acctest.UniqueName(t)
 
 	vars := config.Variables{
 		"name":            config.StringVariable(name),
-		"subscription_id": config.StringVariable(testAzureSubscriptionID(t)),
+		"subscription_id": config.StringVariable(acctest.AzureSubscriptionID(t)),
 	}
 
 	resource.Test(t, resource.TestCase{
@@ -49,7 +51,7 @@ func TestAccAzureDataCenterSubscriptionResource(t *testing.T) {
 			tfversion.SkipBelow(tfversion.Version1_12_0),
 		},
 		ProtoV6ProviderFactories: protoV6ProviderFactories,
-		CheckDestroy:             dataCenterAzureSubscriptionCheckDestroy(t),
+		CheckDestroy:             acctest.DataCenterAzureSubscriptionCheckDestroy(t),
 		Steps: []resource.TestStep{{
 			// Verify that the data center subscription can be added without a
 			// description.
@@ -68,22 +70,22 @@ func TestAccAzureDataCenterSubscriptionResource(t *testing.T) {
 			`,
 			ConfigVariables: vars,
 			ConfigStateChecks: []statecheck.StateCheck{
-				statecheck.ExpectKnownValue("rubrik_data_center_azure_subscription.subscription", tfjsonpath.New(keyID),
-					NonNullUUID()),
+				statecheck.ExpectKnownValue("rubrik_data_center_azure_subscription.subscription", tfjsonpath.New(shared.KeyID),
+					acctest.NonNullUUID()),
 				statecheck.ExpectKnownValue("rubrik_data_center_azure_subscription.subscription",
-					tfjsonpath.New(keyDescription), knownvalue.Null()),
+					tfjsonpath.New(shared.KeyDescription), knownvalue.Null()),
 				statecheck.ExpectKnownValue("rubrik_data_center_azure_subscription.subscription",
-					tfjsonpath.New(keyName), knownvalue.StringExact(name)),
+					tfjsonpath.New(shared.KeyName), knownvalue.StringExact(name)),
 				statecheck.ExpectKnownValue("rubrik_data_center_azure_subscription.subscription",
-					tfjsonpath.New(keySubscriptionID), knownvalue.StringExact(testAzureSubscriptionID(t))),
+					tfjsonpath.New(shared.KeySubscriptionID), knownvalue.StringExact(acctest.AzureSubscriptionID(t))),
 				statecheck.ExpectKnownValue("rubrik_data_center_azure_subscription.subscription",
-					tfjsonpath.New(keyTenantID), knownvalue.StringExact(testAzureTenantID(t))),
+					tfjsonpath.New(shared.KeyTenantID), knownvalue.StringExact(acctest.AzureTenantID(t))),
 				statecheck.ExpectIdentity("rubrik_data_center_azure_subscription.subscription",
 					map[string]knownvalue.Check{
-						keyID: NonNullUUID(),
+						shared.KeyID: acctest.NonNullUUID(),
 					}),
 				statecheck.ExpectIdentityValueMatchesState("rubrik_data_center_azure_subscription.subscription",
-					tfjsonpath.New(keyID)),
+					tfjsonpath.New(shared.KeyID)),
 			},
 		}, {
 			// Verify that the name is updated and the description is added in
@@ -102,7 +104,7 @@ func TestAccAzureDataCenterSubscriptionResource(t *testing.T) {
 					subscription_id = var.subscription_id
 				}
 			`,
-			ConfigVariables: testVariables(t, vars, config.Variables{
+			ConfigVariables: acctest.Variables(t, vars, config.Variables{
 				"name": config.StringVariable(name + "-update"),
 			}),
 			ConfigPlanChecks: resource.ConfigPlanChecks{
@@ -113,16 +115,16 @@ func TestAccAzureDataCenterSubscriptionResource(t *testing.T) {
 			},
 			ConfigStateChecks: []statecheck.StateCheck{
 				statecheck.ExpectKnownValue("rubrik_data_center_azure_subscription.subscription",
-					tfjsonpath.New(keyDescription), knownvalue.StringExact("Test Description")),
+					tfjsonpath.New(shared.KeyDescription), knownvalue.StringExact("Test Description")),
 				statecheck.ExpectKnownValue("rubrik_data_center_azure_subscription.subscription",
-					tfjsonpath.New(keyName), knownvalue.StringExact(name+"-update")),
+					tfjsonpath.New(shared.KeyName), knownvalue.StringExact(name+"-update")),
 				statecheck.ExpectIdentityValueMatchesState("rubrik_data_center_azure_subscription.subscription",
-					tfjsonpath.New(keyID)),
+					tfjsonpath.New(shared.KeyID)),
 			},
 		}, {
 			// Terraform import.
 			ResourceName: "rubrik_data_center_azure_subscription.subscription",
-			ConfigVariables: testVariables(t, vars, config.Variables{
+			ConfigVariables: acctest.Variables(t, vars, config.Variables{
 				"name": config.StringVariable(name + "-update"),
 			}),
 			ImportStateKind:   resource.ImportCommandWithID,
@@ -131,7 +133,7 @@ func TestAccAzureDataCenterSubscriptionResource(t *testing.T) {
 		}, {
 			// import {} block with id attribute.
 			ResourceName: "rubrik_data_center_azure_subscription.subscription",
-			ConfigVariables: testVariables(t, vars, config.Variables{
+			ConfigVariables: acctest.Variables(t, vars, config.Variables{
 				"name": config.StringVariable(name + "-update"),
 			}),
 			ImportStateKind: resource.ImportBlockWithID,
@@ -144,7 +146,7 @@ func TestAccAzureDataCenterSubscriptionResource(t *testing.T) {
 		}, {
 			// import {} block with identity attribute.
 			ResourceName: "rubrik_data_center_azure_subscription.subscription",
-			ConfigVariables: testVariables(t, vars, config.Variables{
+			ConfigVariables: acctest.Variables(t, vars, config.Variables{
 				"name": config.StringVariable(name + "-update"),
 			}),
 			ImportStateKind: resource.ImportBlockWithResourceIdentity,
@@ -164,7 +166,7 @@ func TestAccAzureDataCenterSubscriptionResource(t *testing.T) {
 // using the published SDKv2 provider, step 2 refreshes the state using the
 // local Framework provider and asserts that the plan is empty.
 func TestAccAzureDataCenterSubscriptionResource_FrameworkMigration(t *testing.T) {
-	name := testUniqueName(t)
+	name := acctest.UniqueName(t)
 
 	const conf = `
 		variable "name" {
@@ -182,11 +184,11 @@ func TestAccAzureDataCenterSubscriptionResource_FrameworkMigration(t *testing.T)
 
 	vars := config.Variables{
 		"name":            config.StringVariable(name),
-		"subscription_id": config.StringVariable(testAzureSubscriptionID(t)),
+		"subscription_id": config.StringVariable(acctest.AzureSubscriptionID(t)),
 	}
 
 	resource.Test(t, resource.TestCase{
-		CheckDestroy: dataCenterAzureSubscriptionCheckDestroy(t),
+		CheckDestroy: acctest.DataCenterAzureSubscriptionCheckDestroy(t),
 		Steps: []resource.TestStep{{
 			ExternalProviders: map[string]resource.ExternalProvider{
 				"rubrik": {
@@ -197,8 +199,8 @@ func TestAccAzureDataCenterSubscriptionResource_FrameworkMigration(t *testing.T)
 			Config:          conf,
 			ConfigVariables: vars,
 			ConfigStateChecks: []statecheck.StateCheck{
-				statecheck.ExpectKnownValue("rubrik_data_center_azure_subscription.subscription", tfjsonpath.New(keyID),
-					NonNullUUID()),
+				statecheck.ExpectKnownValue("rubrik_data_center_azure_subscription.subscription", tfjsonpath.New(shared.KeyID),
+					acctest.NonNullUUID()),
 			},
 		}, {
 			ProtoV6ProviderFactories: protoV6ProviderFactories,
@@ -214,19 +216,19 @@ func TestAccAzureDataCenterSubscriptionResource_FrameworkMigration(t *testing.T)
 // rubrikinc/polaris provider can be moved to a
 // rubrik_data_center_azure_subscription resource using the moved {} block.
 func TestAccAzureDataCenterSubscriptionResource_MoveState(t *testing.T) {
-	name := testUniqueName(t)
+	name := acctest.UniqueName(t)
 
 	vars := config.Variables{
-		"credentials":     config.StringVariable(testCredentials(t)),
+		"credentials":     config.StringVariable(acctest.Credentials(t)),
 		"name":            config.StringVariable(name),
-		"subscription_id": config.StringVariable(testAzureSubscriptionID(t)),
+		"subscription_id": config.StringVariable(acctest.AzureSubscriptionID(t)),
 	}
 
 	resource.Test(t, resource.TestCase{
 		TerraformVersionChecks: []tfversion.TerraformVersionCheck{
 			tfversion.SkipBelow(tfversion.Version1_8_0),
 		},
-		CheckDestroy: dataCenterAzureSubscriptionCheckDestroy(t),
+		CheckDestroy: acctest.DataCenterAzureSubscriptionCheckDestroy(t),
 		Steps: []resource.TestStep{{
 			ExternalProviders: map[string]resource.ExternalProvider{
 				"polaris": {
@@ -257,7 +259,7 @@ func TestAccAzureDataCenterSubscriptionResource_MoveState(t *testing.T) {
 			ConfigVariables: vars,
 			ConfigStateChecks: []statecheck.StateCheck{
 				statecheck.ExpectKnownValue("polaris_data_center_azure_subscription.subscription",
-					tfjsonpath.New(keyID), NonNullUUID()),
+					tfjsonpath.New(shared.KeyID), acctest.NonNullUUID()),
 			},
 		}, {
 			ProtoV6ProviderFactories: protoV6ProviderFactories,

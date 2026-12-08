@@ -41,6 +41,7 @@ import (
 	gqlazure "github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/graphql/regions/azure"
 	gqlsla "github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/graphql/sla"
 	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/sla"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/shared"
 )
 
 const resourceSLADomainDescription = `
@@ -131,38 +132,38 @@ func resourceSLADomain() *schema.Resource {
 			Delete: schema.DefaultTimeout(10 * time.Minute),
 		},
 
-		Description: description(resourceSLADomainDescription),
+		Description: shared.Description(resourceSLADomainDescription),
 		Importer: &schema.ResourceImporter{
 			StateContext: importSLADomain,
 		},
 		Schema: map[string]*schema.Schema{
-			keyID: {
+			shared.KeyID: {
 				Type:        schema.TypeString,
 				Computed:    true,
 				Description: "SLA Domain ID (UUID).",
 			},
-			keyApplyChangesToExistingSnapshots: {
+			shared.KeyApplyChangesToExistingSnapshots: {
 				Type:        schema.TypeBool,
 				Optional:    true,
 				Description: "Apply changes to existing snapshots when updating the SLA domain.",
 			},
-			keyApplyChangesToNonPolicySnapshots: {
+			shared.KeyApplyChangesToNonPolicySnapshots: {
 				Type:        schema.TypeBool,
 				Optional:    true,
 				Description: "Apply changes to non-policy snapshots when updating the SLA domain.",
 			},
-			keyArchival: {
+			shared.KeyArchival: {
 				Type: schema.TypeList,
 				Elem: &schema.Resource{
 					Schema: map[string]*schema.Schema{
-						keyArchivalLocationID: {
+						shared.KeyArchivalLocationID: {
 							Type:         schema.TypeString,
 							Optional:     true,
 							Computed:     true,
 							Description:  "Archival location ID (UUID).",
 							ValidateFunc: validation.IsUUID,
 						},
-						keyThreshold: {
+						shared.KeyThreshold: {
 							Type:     schema.TypeInt,
 							Optional: true,
 							Default:  0,
@@ -171,7 +172,7 @@ func resourceSLADomain() *schema.Resource {
 								"Domain schedule.",
 							ValidateFunc: validation.IntAtLeast(0),
 						},
-						keyThresholdUnit: {
+						shared.KeyThresholdUnit: {
 							Type:     schema.TypeString,
 							Optional: true,
 							Default:  string(gqlsla.Days),
@@ -179,29 +180,29 @@ func resourceSLADomain() *schema.Resource {
 								"`DAYS`, `WEEKS`, `MONTHS` and `YEARS`. Default value is `DAYS`.",
 							ValidateFunc: validation.StringInSlice(gqlsla.AllRetentionUnitsAsStrings(), false),
 						},
-						keyArchivalLocationToClusterMapping: {
+						shared.KeyArchivalLocationToClusterMapping: {
 							Type: schema.TypeList,
 							Elem: &schema.Resource{
 								Schema: map[string]*schema.Schema{
-									keyClusterID: {
+									shared.KeyClusterID: {
 										Type:         schema.TypeString,
 										Optional:     true,
 										Computed:     true,
 										Description:  "Cluster ID (UUID).",
 										ValidateFunc: validation.IsUUID,
 									},
-									keyArchivalLocationID: {
+									shared.KeyArchivalLocationID: {
 										Type:         schema.TypeString,
 										Required:     true,
 										Description:  "Archival location ID (UUID).",
 										ValidateFunc: validation.IsUUID,
 									},
-									keyClusterName: {
+									shared.KeyClusterName: {
 										Type:        schema.TypeString,
 										Computed:    true,
 										Description: "Cluster name.",
 									},
-									keyName: {
+									shared.KeyName: {
 										Type:        schema.TypeString,
 										Computed:    true,
 										Description: "Archival location name.",
@@ -211,22 +212,22 @@ func resourceSLADomain() *schema.Resource {
 							Optional:    true,
 							Description: "Mapping between archival location and Rubrik cluster. Each mapping specifies which cluster should be used for archiving to a specific location.",
 						},
-						keyArchivalTiering: {
+						shared.KeyArchivalTiering: {
 							Type: schema.TypeList,
 							Elem: &schema.Resource{
 								Schema: map[string]*schema.Schema{
-									keyInstantTiering: {
+									shared.KeyInstantTiering: {
 										Type:        schema.TypeBool,
 										Optional:    true,
 										Description: "Enable instant tiering to cold storage.",
 									},
-									keyMinAccessibleDurationInSeconds: {
+									shared.KeyMinAccessibleDurationInSeconds: {
 										Type:         schema.TypeInt,
 										Optional:     true,
 										Description:  "Minimum duration in seconds that data must remain accessible before tiering.",
 										ValidateFunc: validation.IntAtLeast(0),
 									},
-									keyColdStorageClass: {
+									shared.KeyColdStorageClass: {
 										Type:     schema.TypeString,
 										Optional: true,
 										Description: "Cold storage class for tiering. Possible values are " +
@@ -237,7 +238,7 @@ func resourceSLADomain() *schema.Resource {
 											string(gqlsla.ColdStorageClassAWSGlacierDeepArchive),
 										}, false),
 									},
-									keyTierExistingSnapshots: {
+									shared.KeyTierExistingSnapshots: {
 										Type:        schema.TypeBool,
 										Optional:    true,
 										Description: "Whether to tier existing snapshots to cold storage.",
@@ -248,7 +249,7 @@ func resourceSLADomain() *schema.Resource {
 							Optional:    true,
 							Description: "Archival tiering specification for cold storage.",
 						},
-						keyFrequency: {
+						shared.KeyFrequency: {
 							Type: schema.TypeSet,
 							Elem: &schema.Schema{
 								Type: schema.TypeString,
@@ -275,11 +276,11 @@ func resourceSLADomain() *schema.Resource {
 				Description: "Archive snapshots to the specified archival location. Note, if `instant_archive` is " +
 					"enabled, `threshold` and `threshold_unit` are ignored.",
 			},
-			keyAWSDynamoDBConfig: {
+			shared.KeyAWSDynamoDBConfig: {
 				Type: schema.TypeList,
 				Elem: &schema.Resource{
 					Schema: map[string]*schema.Schema{
-						keyKMSAlias: {
+						shared.KeyKMSAlias: {
 							Type:         schema.TypeString,
 							Optional:     true,
 							Description:  "KMS alias for primary backup. Ensure the specified KMS key exists in the respective regions of the DynamoDB tables this SLA will be applied to. Avoid deleting it, as it will be used for data decryption during archival and recovery.",
@@ -290,17 +291,17 @@ func resourceSLADomain() *schema.Resource {
 				Optional: true,
 				MaxItems: 1,
 			},
-			keyAWSRDSConfig: {
+			shared.KeyAWSRDSConfig: {
 				Type: schema.TypeList,
 				Elem: &schema.Resource{
 					Schema: map[string]*schema.Schema{
-						keyLogRetention: {
+						shared.KeyLogRetention: {
 							Type:         schema.TypeInt,
 							Required:     true,
 							Description:  "Log retention specifies for how long the backups are kept.",
 							ValidateFunc: validation.IntAtLeast(1),
 						},
-						keyLogRetentionUnit: {
+						shared.KeyLogRetentionUnit: {
 							Type:     schema.TypeString,
 							Optional: true,
 							Default:  string(gqlsla.Days),
@@ -321,11 +322,11 @@ func resourceSLADomain() *schema.Resource {
 					"specified, AWS provides 1 day of continuous backup by default for Aurora databases, which can " +
 					"be changed but not disable.",
 			},
-			keyAzureBlobConfig: {
+			shared.KeyAzureBlobConfig: {
 				Type: schema.TypeList,
 				Elem: &schema.Resource{
 					Schema: map[string]*schema.Schema{
-						keyArchivalLocationID: {
+						shared.KeyArchivalLocationID: {
 							Type:         schema.TypeString,
 							Required:     true,
 							Description:  "Archival location ID (UUID).",
@@ -338,18 +339,18 @@ func resourceSLADomain() *schema.Resource {
 				Description: "Azure Blob Storage backup location for scheduled snapshots. To avoid early deletion " +
 					"fees, retain snapshots in cool tier archival locations for at least 30 days.",
 			},
-			keyAzureSQLDatabaseConfig: {
+			shared.KeyAzureSQLDatabaseConfig: {
 				Type: schema.TypeList,
 				Elem: &schema.Resource{
 					Schema: map[string]*schema.Schema{
-						keyLogRetention: {
+						shared.KeyLogRetention: {
 							Type:     schema.TypeInt,
 							Required: true,
 							Description: "Log retention specifies for how long, in days, the continuous backups are " +
 								"kept.",
 							ValidateFunc: validation.IntBetween(1, 35),
 						},
-						keyLTRConfig: ltrConfigSchema(),
+						shared.KeyLTRConfig: ltrConfigSchema(),
 					},
 				},
 				Optional: true,
@@ -359,17 +360,17 @@ func resourceSLADomain() *schema.Resource {
 					"`ltr_config`; a V2 (Rubrik-managed) SLA omits it and specifies a backup location and " +
 					"snapshot schedule. Note, the changes will be applied during the next maintenance window.",
 			},
-			keyAzureSQLManagedInstanceConfig: {
+			shared.KeyAzureSQLManagedInstanceConfig: {
 				Type: schema.TypeList,
 				Elem: &schema.Resource{
 					Schema: map[string]*schema.Schema{
-						keyLogRetention: {
+						shared.KeyLogRetention: {
 							Type:         schema.TypeInt,
 							Required:     true,
 							Description:  "Log retention specifies for how long, in days, the log backups are kept.",
 							ValidateFunc: validation.IntBetween(1, 35),
 						},
-						keyLTRConfig: ltrConfigSchema(),
+						shared.KeyLTRConfig: ltrConfigSchema(),
 					},
 				},
 				Optional: true,
@@ -378,17 +379,17 @@ func resourceSLADomain() *schema.Resource {
 					"V2 (Rubrik-managed) SLA omits it and specifies a backup location and snapshot schedule. " +
 					"Note, the changes will be applied during the next maintenance window.",
 			},
-			keyBackupType: {
+			shared.KeyBackupType: {
 				Type:     schema.TypeString,
 				Computed: true,
 				Description: "Identifies which system manages the SLA's Azure SQL backups: `NATIVE` for a V1 " +
 					"(Azure-managed / long-term retention) SLA, or the Rubrik-managed value for a V2 SLA. Read-only.",
 			},
-			keyVMwareVMConfig: {
+			shared.KeyVMwareVMConfig: {
 				Type: schema.TypeList,
 				Elem: &schema.Resource{
 					Schema: map[string]*schema.Schema{
-						keyLogRetention: {
+						shared.KeyLogRetention: {
 							Type:         schema.TypeInt,
 							Required:     true,
 							Description:  "Log retention specifies for how long, in seconds, the log backups are kept.",
@@ -400,73 +401,73 @@ func resourceSLADomain() *schema.Resource {
 				MaxItems:    1,
 				Description: "VMware vSphere VM log backups.",
 			},
-			keySapHanaConfig: {
+			shared.KeySapHanaConfig: {
 				Type: schema.TypeList,
 				Elem: &schema.Resource{
 					Schema: map[string]*schema.Schema{
-						keyIncrementalFrequency: {
+						shared.KeyIncrementalFrequency: {
 							Type:         schema.TypeInt,
 							Optional:     true,
 							Description:  "Incremental backup frequency.",
 							ValidateFunc: validation.IntAtLeast(1),
 						},
-						keyIncrementalFrequencyUnit: {
+						shared.KeyIncrementalFrequencyUnit: {
 							Type:         schema.TypeString,
 							Optional:     true,
 							Default:      string(gqlsla.Days),
 							Description:  "Incremental frequency unit. Possible values are `DAYS`, `WEEKS`, `MONTHS`, `YEARS`. Default is `DAYS`.",
 							ValidateFunc: validation.StringInSlice(gqlsla.AllRetentionUnitsAsStrings(), false),
 						},
-						keyLogRetention: {
+						shared.KeyLogRetention: {
 							Type:         schema.TypeInt,
 							Optional:     true,
 							Description:  "Log retention duration.",
 							ValidateFunc: validation.IntAtLeast(1),
 						},
-						keyLogRetentionUnit: {
+						shared.KeyLogRetentionUnit: {
 							Type:         schema.TypeString,
 							Optional:     true,
 							Default:      string(gqlsla.Days),
 							Description:  "Log retention unit. Possible values are `DAYS`, `WEEKS`, `MONTHS`, `YEARS`. Default is `DAYS`.",
 							ValidateFunc: validation.StringInSlice(gqlsla.AllRetentionUnitsAsStrings(), false),
 						},
-						keyDifferentialFrequency: {
+						shared.KeyDifferentialFrequency: {
 							Type:         schema.TypeInt,
 							Optional:     true,
 							Description:  "Differential backup frequency.",
 							ValidateFunc: validation.IntAtLeast(1),
 						},
-						keyDifferentialFrequencyUnit: {
+						shared.KeyDifferentialFrequencyUnit: {
 							Type:         schema.TypeString,
 							Optional:     true,
 							Default:      string(gqlsla.Days),
 							Description:  "Differential frequency unit. Possible values are `DAYS`, `WEEKS`, `MONTHS`, `YEARS`. Default is `DAYS`.",
 							ValidateFunc: validation.StringInSlice(gqlsla.AllRetentionUnitsAsStrings(), false),
 						},
-						keyStorageSnapshotConfig: {
+						shared.KeyStorageSnapshotConfig: {
 							Type: schema.TypeList,
 							Elem: &schema.Resource{
 								Schema: map[string]*schema.Schema{
-									keyFrequency: {
+									shared.KeyFrequency: {
 										Type:         schema.TypeInt,
 										Required:     true,
 										Description:  "Storage snapshot frequency.",
 										ValidateFunc: validation.IntAtLeast(1),
 									},
-									keyFrequencyUnit: {
+									shared.KeyFrequencyUnit: {
 										Type:         schema.TypeString,
 										Optional:     true,
 										Default:      string(gqlsla.Days),
 										Description:  "Frequency unit. Possible values are `DAYS`, `WEEKS`, `MONTHS`, `YEARS`. Default is `DAYS`.",
 										ValidateFunc: validation.StringInSlice(gqlsla.AllRetentionUnitsAsStrings(), false),
 									},
-									keyRetention: {
+									shared.KeyRetention: {
 										Type:         schema.TypeInt,
 										Required:     true,
 										Description:  "Storage snapshot retention.",
 										ValidateFunc: validation.IntAtLeast(1),
 									},
-									keyRetentionUnit: {
+									shared.KeyRetentionUnit: {
 										Type:         schema.TypeString,
 										Optional:     true,
 										Default:      string(gqlsla.Days),
@@ -485,50 +486,50 @@ func resourceSLADomain() *schema.Resource {
 				MaxItems:    1,
 				Description: "SAP HANA database configuration.",
 			},
-			keyDB2Config: {
+			shared.KeyDB2Config: {
 				Type: schema.TypeList,
 				Elem: &schema.Resource{
 					Schema: map[string]*schema.Schema{
-						keyIncrementalFrequency: {
+						shared.KeyIncrementalFrequency: {
 							Type:         schema.TypeInt,
 							Optional:     true,
 							Description:  "Incremental backup frequency.",
 							ValidateFunc: validation.IntAtLeast(1),
 						},
-						keyIncrementalFrequencyUnit: {
+						shared.KeyIncrementalFrequencyUnit: {
 							Type:         schema.TypeString,
 							Optional:     true,
 							Default:      string(gqlsla.Days),
 							Description:  "Incremental frequency unit. Possible values are `DAYS`, `WEEKS`, `MONTHS`, `YEARS`. Default is `DAYS`.",
 							ValidateFunc: validation.StringInSlice(gqlsla.AllRetentionUnitsAsStrings(), false),
 						},
-						keyLogRetention: {
+						shared.KeyLogRetention: {
 							Type:         schema.TypeInt,
 							Optional:     true,
 							Description:  "Log retention duration.",
 							ValidateFunc: validation.IntAtLeast(1),
 						},
-						keyLogRetentionUnit: {
+						shared.KeyLogRetentionUnit: {
 							Type:         schema.TypeString,
 							Optional:     true,
 							Default:      string(gqlsla.Days),
 							Description:  "Log retention unit. Possible values are `DAYS`, `WEEKS`, `MONTHS`, `YEARS`. Default is `DAYS`.",
 							ValidateFunc: validation.StringInSlice(gqlsla.AllRetentionUnitsAsStrings(), false),
 						},
-						keyDifferentialFrequency: {
+						shared.KeyDifferentialFrequency: {
 							Type:         schema.TypeInt,
 							Optional:     true,
 							Description:  "Differential backup frequency.",
 							ValidateFunc: validation.IntAtLeast(1),
 						},
-						keyDifferentialFrequencyUnit: {
+						shared.KeyDifferentialFrequencyUnit: {
 							Type:         schema.TypeString,
 							Optional:     true,
 							Default:      string(gqlsla.Days),
 							Description:  "Differential frequency unit. Possible values are `DAYS`, `WEEKS`, `MONTHS`, `YEARS`. Default is `DAYS`.",
 							ValidateFunc: validation.StringInSlice(gqlsla.AllRetentionUnitsAsStrings(), false),
 						},
-						keyLogArchivalMethod: {
+						shared.KeyLogArchivalMethod: {
 							Type:         schema.TypeString,
 							Optional:     true,
 							Default:      string(gqlsla.Db2LogArchivalMethod1),
@@ -541,30 +542,30 @@ func resourceSLADomain() *schema.Resource {
 				MaxItems:    1,
 				Description: "Db2 database configuration.",
 			},
-			keyMSSQLConfig: {
+			shared.KeyMSSQLConfig: {
 				Type: schema.TypeList,
 				Elem: &schema.Resource{
 					Schema: map[string]*schema.Schema{
-						keyFrequency: {
+						shared.KeyFrequency: {
 							Type:         schema.TypeInt,
 							Required:     true,
 							Description:  "Log backup frequency.",
 							ValidateFunc: validation.IntAtLeast(1),
 						},
-						keyFrequencyUnit: {
+						shared.KeyFrequencyUnit: {
 							Type:         schema.TypeString,
 							Optional:     true,
 							Default:      string(gqlsla.Days),
 							Description:  "Frequency unit. Possible values are `DAYS`, `WEEKS`, `MONTHS`, `YEARS`. Default is `DAYS`.",
 							ValidateFunc: validation.StringInSlice(gqlsla.AllRetentionUnitsAsStrings(), false),
 						},
-						keyLogRetention: {
+						shared.KeyLogRetention: {
 							Type:         schema.TypeInt,
 							Required:     true,
 							Description:  "Log retention duration.",
 							ValidateFunc: validation.IntAtLeast(1),
 						},
-						keyLogRetentionUnit: {
+						shared.KeyLogRetentionUnit: {
 							Type:         schema.TypeString,
 							Optional:     true,
 							Default:      string(gqlsla.Days),
@@ -577,53 +578,53 @@ func resourceSLADomain() *schema.Resource {
 				MaxItems:    1,
 				Description: "SQL Server database configuration.",
 			},
-			keyOracleConfig: {
+			shared.KeyOracleConfig: {
 				Type: schema.TypeList,
 				Elem: &schema.Resource{
 					Schema: map[string]*schema.Schema{
-						keyFrequency: {
+						shared.KeyFrequency: {
 							Type:         schema.TypeInt,
 							Required:     true,
 							Description:  "Log backup frequency.",
 							ValidateFunc: validation.IntAtLeast(1),
 						},
-						keyFrequencyUnit: {
+						shared.KeyFrequencyUnit: {
 							Type:         schema.TypeString,
 							Optional:     true,
 							Default:      string(gqlsla.Days),
 							Description:  "Frequency unit. Possible values are `DAYS`, `WEEKS`, `MONTHS`, `YEARS`. Default is `DAYS`.",
 							ValidateFunc: validation.StringInSlice(gqlsla.AllRetentionUnitsAsStrings(), false),
 						},
-						keyLogRetention: {
+						shared.KeyLogRetention: {
 							Type:         schema.TypeInt,
 							Required:     true,
 							Description:  "Log retention duration.",
 							ValidateFunc: validation.IntAtLeast(1),
 						},
-						keyLogRetentionUnit: {
+						shared.KeyLogRetentionUnit: {
 							Type:         schema.TypeString,
 							Optional:     true,
 							Default:      string(gqlsla.Days),
 							Description:  "Log retention unit. Possible values are `DAYS`, `WEEKS`, `MONTHS`, `YEARS`. Default is `DAYS`.",
 							ValidateFunc: validation.StringInSlice(gqlsla.AllRetentionUnitsAsStrings(), false),
 						},
-						keyHostLogRetention: {
+						shared.KeyHostLogRetention: {
 							Type:         schema.TypeInt,
 							Optional:     true,
 							Description:  "Host log retention duration for archived redo logs.",
 							ValidateFunc: validation.IntAtLeast(1),
 						},
-						keyHostLogRetentionUnit: {
+						shared.KeyHostLogRetentionUnit: {
 							Type:         schema.TypeString,
 							Optional:     true,
 							Default:      string(gqlsla.Days),
 							Description:  "Host log retention unit. Possible values are `MINUTES`, `HOURS`, `DAYS`, `WEEKS`, `MONTHS`, `YEARS`. Default is `DAYS`.",
 							ValidateFunc: validation.StringInSlice(gqlsla.AllRetentionUnitsAsStrings(), false),
 						},
-						keyRetainArchiveLogsIndefinitely: {
+						shared.KeyRetainArchiveLogsIndefinitely: {
 							Type:          schema.TypeBool,
 							Optional:      true,
-							ConflictsWith: []string{keyOracleConfig + ".0." + keyHostLogRetention},
+							ConflictsWith: []string{shared.KeyOracleConfig + ".0." + shared.KeyHostLogRetention},
 							Description:   "When true, Oracle archive logs are retained indefinitely on the host and never deleted. Mutually exclusive with `host_log_retention`.",
 						},
 					},
@@ -632,30 +633,30 @@ func resourceSLADomain() *schema.Resource {
 				MaxItems:    1,
 				Description: "Oracle database configuration.",
 			},
-			keyMongoConfig: {
+			shared.KeyMongoConfig: {
 				Type: schema.TypeList,
 				Elem: &schema.Resource{
 					Schema: map[string]*schema.Schema{
-						keyFrequency: {
+						shared.KeyFrequency: {
 							Type:         schema.TypeInt,
 							Required:     true,
 							Description:  "Log backup frequency.",
 							ValidateFunc: validation.IntAtLeast(1),
 						},
-						keyFrequencyUnit: {
+						shared.KeyFrequencyUnit: {
 							Type:         schema.TypeString,
 							Optional:     true,
 							Default:      string(gqlsla.Days),
 							Description:  "Frequency unit. Possible values are `DAYS`, `WEEKS`, `MONTHS`, `YEARS`. Default is `DAYS`.",
 							ValidateFunc: validation.StringInSlice(gqlsla.AllRetentionUnitsAsStrings(), false),
 						},
-						keyRetention: {
+						shared.KeyRetention: {
 							Type:         schema.TypeInt,
 							Required:     true,
 							Description:  "Log retention duration.",
 							ValidateFunc: validation.IntAtLeast(1),
 						},
-						keyRetentionUnit: {
+						shared.KeyRetentionUnit: {
 							Type:         schema.TypeString,
 							Optional:     true,
 							Default:      string(gqlsla.Days),
@@ -668,17 +669,17 @@ func resourceSLADomain() *schema.Resource {
 				MaxItems:    1,
 				Description: "MongoDB database configuration.",
 			},
-			keyManagedVolumeConfig: {
+			shared.KeyManagedVolumeConfig: {
 				Type: schema.TypeList,
 				Elem: &schema.Resource{
 					Schema: map[string]*schema.Schema{
-						keyLogRetention: {
+						shared.KeyLogRetention: {
 							Type:         schema.TypeInt,
 							Required:     true,
 							Description:  "Log retention duration.",
 							ValidateFunc: validation.IntAtLeast(1),
 						},
-						keyLogRetentionUnit: {
+						shared.KeyLogRetentionUnit: {
 							Type:         schema.TypeString,
 							Optional:     true,
 							Default:      string(gqlsla.Days),
@@ -691,11 +692,11 @@ func resourceSLADomain() *schema.Resource {
 				MaxItems:    1,
 				Description: "Managed Volume configuration.",
 			},
-			keyAzurePostgresFlexibleServerConfig: {
+			shared.KeyAzurePostgresFlexibleServerConfig: {
 				Type: schema.TypeList,
 				Elem: &schema.Resource{
 					Schema: map[string]*schema.Schema{
-						keyBackupRetentionInDays: {
+						shared.KeyBackupRetentionInDays: {
 							Type:     schema.TypeInt,
 							Required: true,
 							Description: "Point-in-time restore retention, in days, that RSC enforces on the source " +
@@ -710,17 +711,17 @@ func resourceSLADomain() *schema.Resource {
 				Description: "Azure Postgres Flexible Server configuration. Only valid when `object_types` is " +
 					"exactly `AZURE_POSTGRES_FLEXIBLE_SERVER_OBJECT_TYPE`.",
 			},
-			keyPostgresDBClusterConfig: {
+			shared.KeyPostgresDBClusterConfig: {
 				Type: schema.TypeList,
 				Elem: &schema.Resource{
 					Schema: map[string]*schema.Schema{
-						keyLogRetention: {
+						shared.KeyLogRetention: {
 							Type:         schema.TypeInt,
 							Required:     true,
 							Description:  "Log retention duration for Write-Ahead Logging (WAL) logs.",
 							ValidateFunc: validation.IntAtLeast(1),
 						},
-						keyLogRetentionUnit: {
+						shared.KeyLogRetentionUnit: {
 							Type:         schema.TypeString,
 							Optional:     true,
 							Default:      string(gqlsla.Days),
@@ -733,30 +734,30 @@ func resourceSLADomain() *schema.Resource {
 				MaxItems:    1,
 				Description: "Postgres DB Cluster configuration.",
 			},
-			keyMySQLDBConfig: {
+			shared.KeyMySQLDBConfig: {
 				Type: schema.TypeList,
 				Elem: &schema.Resource{
 					Schema: map[string]*schema.Schema{
-						keyFrequency: {
+						shared.KeyFrequency: {
 							Type:         schema.TypeInt,
 							Required:     true,
 							Description:  "Log backup frequency.",
 							ValidateFunc: validation.IntAtLeast(1),
 						},
-						keyFrequencyUnit: {
+						shared.KeyFrequencyUnit: {
 							Type:         schema.TypeString,
 							Optional:     true,
 							Default:      string(gqlsla.Days),
 							Description:  "Frequency unit. Possible values are `DAYS`, `WEEKS`, `MONTHS`, `YEARS`. Default is `DAYS`.",
 							ValidateFunc: validation.StringInSlice(gqlsla.AllRetentionUnitsAsStrings(), false),
 						},
-						keyRetention: {
+						shared.KeyRetention: {
 							Type:         schema.TypeInt,
 							Required:     true,
 							Description:  "Log retention duration.",
 							ValidateFunc: validation.IntAtLeast(1),
 						},
-						keyRetentionUnit: {
+						shared.KeyRetentionUnit: {
 							Type:         schema.TypeString,
 							Optional:     true,
 							Default:      string(gqlsla.Days),
@@ -769,56 +770,56 @@ func resourceSLADomain() *schema.Resource {
 				MaxItems:    1,
 				Description: "MySQL database configuration.",
 			},
-			keyInformixConfig: {
+			shared.KeyInformixConfig: {
 				Type: schema.TypeList,
 				Elem: &schema.Resource{
 					Schema: map[string]*schema.Schema{
-						keyIncrementalFrequency: {
+						shared.KeyIncrementalFrequency: {
 							Type:         schema.TypeInt,
 							Optional:     true,
 							Description:  "Incremental backup frequency.",
 							ValidateFunc: validation.IntAtLeast(1),
 						},
-						keyIncrementalFrequencyUnit: {
+						shared.KeyIncrementalFrequencyUnit: {
 							Type:         schema.TypeString,
 							Optional:     true,
 							Default:      string(gqlsla.Days),
 							Description:  "Incremental frequency unit. Possible values are `DAYS`, `WEEKS`, `MONTHS`, `YEARS`. Default is `DAYS`.",
 							ValidateFunc: validation.StringInSlice(gqlsla.AllRetentionUnitsAsStrings(), false),
 						},
-						keyIncrementalRetention: {
+						shared.KeyIncrementalRetention: {
 							Type:         schema.TypeInt,
 							Optional:     true,
 							Description:  "Incremental backup retention duration.",
 							ValidateFunc: validation.IntAtLeast(1),
 						},
-						keyIncrementalRetentionUnit: {
+						shared.KeyIncrementalRetentionUnit: {
 							Type:         schema.TypeString,
 							Optional:     true,
 							Default:      string(gqlsla.Days),
 							Description:  "Incremental retention unit. Possible values are `DAYS`, `WEEKS`, `MONTHS`, `YEARS`. Default is `DAYS`.",
 							ValidateFunc: validation.StringInSlice(gqlsla.AllRetentionUnitsAsStrings(), false),
 						},
-						keyFrequency: {
+						shared.KeyFrequency: {
 							Type:         schema.TypeInt,
 							Optional:     true,
 							Description:  "Log backup frequency.",
 							ValidateFunc: validation.IntAtLeast(1),
 						},
-						keyFrequencyUnit: {
+						shared.KeyFrequencyUnit: {
 							Type:         schema.TypeString,
 							Optional:     true,
 							Default:      string(gqlsla.Days),
 							Description:  "Frequency unit. Possible values are `DAYS`, `WEEKS`, `MONTHS`, `YEARS`. Default is `DAYS`.",
 							ValidateFunc: validation.StringInSlice(gqlsla.AllRetentionUnitsAsStrings(), false),
 						},
-						keyRetention: {
+						shared.KeyRetention: {
 							Type:         schema.TypeInt,
 							Optional:     true,
 							Description:  "Log retention duration.",
 							ValidateFunc: validation.IntAtLeast(1),
 						},
-						keyRetentionUnit: {
+						shared.KeyRetentionUnit: {
 							Type:         schema.TypeString,
 							Optional:     true,
 							Default:      string(gqlsla.Days),
@@ -831,17 +832,17 @@ func resourceSLADomain() *schema.Resource {
 				MaxItems:    1,
 				Description: "Informix database configuration.",
 			},
-			keyGCPCloudSQLConfig: {
+			shared.KeyGCPCloudSQLConfig: {
 				Type: schema.TypeList,
 				Elem: &schema.Resource{
 					Schema: map[string]*schema.Schema{
-						keyLogRetention: {
+						shared.KeyLogRetention: {
 							Type:         schema.TypeInt,
 							Required:     true,
 							Description:  "Log retention duration.",
 							ValidateFunc: validation.IntAtLeast(1),
 						},
-						keyLogRetentionUnit: {
+						shared.KeyLogRetentionUnit: {
 							Type:         schema.TypeString,
 							Optional:     true,
 							Default:      string(gqlsla.Days),
@@ -854,11 +855,11 @@ func resourceSLADomain() *schema.Resource {
 				MaxItems:    1,
 				Description: "GCP Cloud SQL configuration.",
 			},
-			keyNCDConfig: {
+			shared.KeyNCDConfig: {
 				Type: schema.TypeList,
 				Elem: &schema.Resource{
 					Schema: map[string]*schema.Schema{
-						keyMinutelyBackupLocations: {
+						shared.KeyMinutelyBackupLocations: {
 							Type: schema.TypeList,
 							Elem: &schema.Schema{
 								Type:         schema.TypeString,
@@ -867,7 +868,7 @@ func resourceSLADomain() *schema.Resource {
 							Optional:    true,
 							Description: "Target location UUIDs for per-minute schedule backups.",
 						},
-						keyHourlyBackupLocations: {
+						shared.KeyHourlyBackupLocations: {
 							Type: schema.TypeList,
 							Elem: &schema.Schema{
 								Type:         schema.TypeString,
@@ -876,7 +877,7 @@ func resourceSLADomain() *schema.Resource {
 							Optional:    true,
 							Description: "Target location UUIDs for hourly schedule backups.",
 						},
-						keyDailyBackupLocations: {
+						shared.KeyDailyBackupLocations: {
 							Type: schema.TypeList,
 							Elem: &schema.Schema{
 								Type:         schema.TypeString,
@@ -885,7 +886,7 @@ func resourceSLADomain() *schema.Resource {
 							Optional:    true,
 							Description: "Target location UUIDs for daily schedule backups.",
 						},
-						keyWeeklyBackupLocations: {
+						shared.KeyWeeklyBackupLocations: {
 							Type: schema.TypeList,
 							Elem: &schema.Schema{
 								Type:         schema.TypeString,
@@ -894,7 +895,7 @@ func resourceSLADomain() *schema.Resource {
 							Optional:    true,
 							Description: "Target location UUIDs for weekly schedule backups.",
 						},
-						keyMonthlyBackupLocations: {
+						shared.KeyMonthlyBackupLocations: {
 							Type: schema.TypeList,
 							Elem: &schema.Schema{
 								Type:         schema.TypeString,
@@ -903,7 +904,7 @@ func resourceSLADomain() *schema.Resource {
 							Optional:    true,
 							Description: "Target location UUIDs for monthly schedule backups.",
 						},
-						keyQuarterlyBackupLocations: {
+						shared.KeyQuarterlyBackupLocations: {
 							Type: schema.TypeList,
 							Elem: &schema.Schema{
 								Type:         schema.TypeString,
@@ -912,7 +913,7 @@ func resourceSLADomain() *schema.Resource {
 							Optional:    true,
 							Description: "Target location UUIDs for quarterly schedule backups.",
 						},
-						keyYearlyBackupLocations: {
+						shared.KeyYearlyBackupLocations: {
 							Type: schema.TypeList,
 							Elem: &schema.Schema{
 								Type:         schema.TypeString,
@@ -927,11 +928,11 @@ func resourceSLADomain() *schema.Resource {
 				MaxItems:    1,
 				Description: "NAS Cloud Direct configuration.",
 			},
-			keyBackupLocation: {
+			shared.KeyBackupLocation: {
 				Type: schema.TypeList,
 				Elem: &schema.Resource{
 					Schema: map[string]*schema.Schema{
-						keyArchivalGroupID: {
+						shared.KeyArchivalGroupID: {
 							Type:         schema.TypeString,
 							Required:     true,
 							Description:  "Archival group ID (UUID).",
@@ -941,23 +942,23 @@ func resourceSLADomain() *schema.Resource {
 				},
 				Optional: true,
 			},
-			keyDailySchedule: {
+			shared.KeyDailySchedule: {
 				Type: schema.TypeList,
 				Elem: &schema.Resource{
 					Schema: map[string]*schema.Schema{
-						keyFrequency: {
+						shared.KeyFrequency: {
 							Type:         schema.TypeInt,
 							Required:     true,
 							Description:  "Frequency in days.",
 							ValidateFunc: validation.IntAtLeast(1),
 						},
-						keyRetention: {
+						shared.KeyRetention: {
 							Type:         schema.TypeInt,
 							Required:     true,
 							Description:  "Retention specifies for how long the snapshots are kept.",
 							ValidateFunc: validation.IntAtLeast(1),
 						},
-						keyRetentionUnit: {
+						shared.KeyRetentionUnit: {
 							Type:     schema.TypeString,
 							Optional: true,
 							Default:  string(gqlsla.Days),
@@ -973,36 +974,36 @@ func resourceSLADomain() *schema.Resource {
 				},
 				Optional: true,
 				AtLeastOneOf: []string{
-					keyHourlySchedule,
-					keyMinuteSchedule,
-					keyMonthlySchedule,
-					keyQuarterlySchedule,
-					keyWeeklySchedule,
-					keyYearlySchedule,
-					keyAWSRDSConfig,                  // For AWS RDS, snapshot frequency is optional.
-					keyAzureSQLDatabaseConfig,        // V1 (Azure-managed) Azure SQL DB SLAs may omit the schedule.
-					keyAzureSQLManagedInstanceConfig, // V1 (Azure-managed) Azure SQL MI SLAs may omit the schedule.
+					shared.KeyHourlySchedule,
+					shared.KeyMinuteSchedule,
+					shared.KeyMonthlySchedule,
+					shared.KeyQuarterlySchedule,
+					shared.KeyWeeklySchedule,
+					shared.KeyYearlySchedule,
+					shared.KeyAWSRDSConfig,                  // For AWS RDS, snapshot frequency is optional.
+					shared.KeyAzureSQLDatabaseConfig,        // V1 (Azure-managed) Azure SQL DB SLAs may omit the schedule.
+					shared.KeyAzureSQLManagedInstanceConfig, // V1 (Azure-managed) Azure SQL MI SLAs may omit the schedule.
 				},
 				MaxItems:    1,
 				Description: "Take snapshots with frequency specified in days.",
 			},
-			keyDescription: {
+			shared.KeyDescription: {
 				Type:         schema.TypeString,
 				Optional:     true,
 				Description:  "SLA Domain description.",
 				ValidateFunc: validation.StringIsNotWhiteSpace,
 			},
-			keyFirstFullSnapshot: {
+			shared.KeyFirstFullSnapshot: {
 				Type: schema.TypeList,
 				Elem: &schema.Resource{
 					Schema: map[string]*schema.Schema{
-						keyDuration: {
+						shared.KeyDuration: {
 							Type:         schema.TypeInt,
 							Required:     true,
 							Description:  "Duration of snapshot window in hours.",
 							ValidateFunc: validation.IntAtLeast(1),
 						},
-						keyStartAt: {
+						shared.KeyStartAt: {
 							Type:     schema.TypeString,
 							Required: true,
 							Description: "Start of the snapshot window. Should be given as `DAY, HH:MM`, e.g: " +
@@ -1015,23 +1016,23 @@ func resourceSLADomain() *schema.Resource {
 				Description: "Specifies the snapshot window where the first full snapshot will be taken. If not " +
 					"specified it will be at first opportunity.",
 			},
-			keyHourlySchedule: {
+			shared.KeyHourlySchedule: {
 				Type: schema.TypeList,
 				Elem: &schema.Resource{
 					Schema: map[string]*schema.Schema{
-						keyFrequency: {
+						shared.KeyFrequency: {
 							Type:         schema.TypeInt,
 							Required:     true,
 							Description:  "Frequency in hours.",
 							ValidateFunc: validation.IntAtLeast(1),
 						},
-						keyRetention: {
+						shared.KeyRetention: {
 							Type:         schema.TypeInt,
 							Required:     true,
 							Description:  "Retention specifies for how long the snapshots are kept.",
 							ValidateFunc: validation.IntAtLeast(1),
 						},
-						keyRetentionUnit: {
+						shared.KeyRetentionUnit: {
 							Type:     schema.TypeString,
 							Optional: true,
 							Default:  string(gqlsla.Days),
@@ -1048,36 +1049,36 @@ func resourceSLADomain() *schema.Resource {
 				},
 				Optional: true,
 				AtLeastOneOf: []string{
-					keyDailySchedule,
-					keyMinuteSchedule,
-					keyMonthlySchedule,
-					keyQuarterlySchedule,
-					keyWeeklySchedule,
-					keyYearlySchedule,
-					keyAWSRDSConfig,                  // For AWS RDS, snapshot frequency is optional.
-					keyAzureSQLDatabaseConfig,        // V1 (Azure-managed) Azure SQL DB SLAs may omit the schedule.
-					keyAzureSQLManagedInstanceConfig, // V1 (Azure-managed) Azure SQL MI SLAs may omit the schedule.
+					shared.KeyDailySchedule,
+					shared.KeyMinuteSchedule,
+					shared.KeyMonthlySchedule,
+					shared.KeyQuarterlySchedule,
+					shared.KeyWeeklySchedule,
+					shared.KeyYearlySchedule,
+					shared.KeyAWSRDSConfig,                  // For AWS RDS, snapshot frequency is optional.
+					shared.KeyAzureSQLDatabaseConfig,        // V1 (Azure-managed) Azure SQL DB SLAs may omit the schedule.
+					shared.KeyAzureSQLManagedInstanceConfig, // V1 (Azure-managed) Azure SQL MI SLAs may omit the schedule.
 				},
 				MaxItems:    1,
 				Description: "Take snapshots with frequency specified in hours.",
 			},
-			keyMinuteSchedule: {
+			shared.KeyMinuteSchedule: {
 				Type: schema.TypeList,
 				Elem: &schema.Resource{
 					Schema: map[string]*schema.Schema{
-						keyFrequency: {
+						shared.KeyFrequency: {
 							Type:         schema.TypeInt,
 							Required:     true,
 							Description:  "Frequency in minutes.",
 							ValidateFunc: validation.IntAtLeast(1),
 						},
-						keyRetention: {
+						shared.KeyRetention: {
 							Type:         schema.TypeInt,
 							Required:     true,
 							Description:  "Retention specifies for how long the snapshots are kept.",
 							ValidateFunc: validation.IntAtLeast(1),
 						},
-						keyRetentionUnit: {
+						shared.KeyRetentionUnit: {
 							Type:     schema.TypeString,
 							Optional: true,
 							Default:  string(gqlsla.Days),
@@ -1093,24 +1094,24 @@ func resourceSLADomain() *schema.Resource {
 				},
 				Optional: true,
 				AtLeastOneOf: []string{
-					keyDailySchedule,
-					keyHourlySchedule,
-					keyMonthlySchedule,
-					keyQuarterlySchedule,
-					keyWeeklySchedule,
-					keyYearlySchedule,
-					keyAWSRDSConfig,                  // For AWS RDS, snapshot frequency is optional.
-					keyAzureSQLDatabaseConfig,        // V1 (Azure-managed) Azure SQL DB SLAs may omit the schedule.
-					keyAzureSQLManagedInstanceConfig, // V1 (Azure-managed) Azure SQL MI SLAs may omit the schedule.
+					shared.KeyDailySchedule,
+					shared.KeyHourlySchedule,
+					shared.KeyMonthlySchedule,
+					shared.KeyQuarterlySchedule,
+					shared.KeyWeeklySchedule,
+					shared.KeyYearlySchedule,
+					shared.KeyAWSRDSConfig,                  // For AWS RDS, snapshot frequency is optional.
+					shared.KeyAzureSQLDatabaseConfig,        // V1 (Azure-managed) Azure SQL DB SLAs may omit the schedule.
+					shared.KeyAzureSQLManagedInstanceConfig, // V1 (Azure-managed) Azure SQL MI SLAs may omit the schedule.
 				},
 				MaxItems:    1,
 				Description: "Take snapshots with frequency specified in minutes.",
 			},
-			keyMonthlySchedule: {
+			shared.KeyMonthlySchedule: {
 				Type: schema.TypeList,
 				Elem: &schema.Resource{
 					Schema: map[string]*schema.Schema{
-						keyDayOfMonth: {
+						shared.KeyDayOfMonth: {
 							Type:        schema.TypeString,
 							Required:    true,
 							Description: "Day of month. Possible values are `FIRST_DAY`, `FIFTEENTH` and `LAST_DAY`.",
@@ -1120,19 +1121,19 @@ func resourceSLADomain() *schema.Resource {
 								gqlsla.LastDay,
 							}, false),
 						},
-						keyFrequency: {
+						shared.KeyFrequency: {
 							Type:         schema.TypeInt,
 							Required:     true,
 							Description:  "Frequency in months.",
 							ValidateFunc: validation.IntAtLeast(1),
 						},
-						keyRetention: {
+						shared.KeyRetention: {
 							Type:         schema.TypeInt,
 							Required:     true,
 							Description:  "Retention specifies for how long the snapshots are kept.",
 							ValidateFunc: validation.IntAtLeast(1),
 						},
-						keyRetentionUnit: {
+						shared.KeyRetentionUnit: {
 							Type:     schema.TypeString,
 							Required: true,
 							Description: "Retention unit specifies the unit of `retention`. Possible values are " +
@@ -1151,26 +1152,26 @@ func resourceSLADomain() *schema.Resource {
 				},
 				Optional: true,
 				AtLeastOneOf: []string{
-					keyDailySchedule,
-					keyHourlySchedule,
-					keyMinuteSchedule,
-					keyQuarterlySchedule,
-					keyWeeklySchedule,
-					keyYearlySchedule,
-					keyAWSRDSConfig,                  // For AWS RDS, snapshot frequency is optional.
-					keyAzureSQLDatabaseConfig,        // V1 (Azure-managed) Azure SQL DB SLAs may omit the schedule.
-					keyAzureSQLManagedInstanceConfig, // V1 (Azure-managed) Azure SQL MI SLAs may omit the schedule.
+					shared.KeyDailySchedule,
+					shared.KeyHourlySchedule,
+					shared.KeyMinuteSchedule,
+					shared.KeyQuarterlySchedule,
+					shared.KeyWeeklySchedule,
+					shared.KeyYearlySchedule,
+					shared.KeyAWSRDSConfig,                  // For AWS RDS, snapshot frequency is optional.
+					shared.KeyAzureSQLDatabaseConfig,        // V1 (Azure-managed) Azure SQL DB SLAs may omit the schedule.
+					shared.KeyAzureSQLManagedInstanceConfig, // V1 (Azure-managed) Azure SQL MI SLAs may omit the schedule.
 				},
 				MaxItems:    1,
 				Description: "Take snapshots with frequency specified in months.",
 			},
-			keyName: {
+			shared.KeyName: {
 				Type:         schema.TypeString,
 				Required:     true,
 				Description:  "SLA Domain name.",
 				ValidateFunc: validation.StringIsNotWhiteSpace,
 			},
-			keyObjectTypes: {
+			shared.KeyObjectTypes: {
 				Type: schema.TypeSet,
 				Elem: &schema.Schema{
 					Type:         schema.TypeString,
@@ -1188,11 +1189,11 @@ func resourceSLADomain() *schema.Resource {
 					"`ORACLE_OBJECT_TYPE`, `POSTGRES_DB_CLUSTER_OBJECT_TYPE`, `PROXMOX_OBJECT_TYPE`, `SALESFORCE_OBJECT_TYPE`, `SAP_HANA_OBJECT_TYPE`, " +
 					"`SNAPMIRROR_CLOUD_OBJECT_TYPE`, `VCD_OBJECT_TYPE`, `VOLUME_GROUP_OBJECT_TYPE`, and `VSPHERE_OBJECT_TYPE`.",
 			},
-			keyQuarterlySchedule: {
+			shared.KeyQuarterlySchedule: {
 				Type: schema.TypeList,
 				Elem: &schema.Resource{
 					Schema: map[string]*schema.Schema{
-						keyDayOfQuarter: {
+						shared.KeyDayOfQuarter: {
 							Type:        schema.TypeString,
 							Required:    true,
 							Description: "Day of quarter. Possible values are `FIRST_DAY` and `LAST_DAY`.",
@@ -1201,13 +1202,13 @@ func resourceSLADomain() *schema.Resource {
 								gqlsla.LastDay,
 							}, false),
 						},
-						keyFrequency: {
+						shared.KeyFrequency: {
 							Type:         schema.TypeInt,
 							Required:     true,
 							Description:  "Frequency in quarters.",
 							ValidateFunc: validation.IntAtLeast(1),
 						},
-						keyQuarterStartMonth: {
+						shared.KeyQuarterStartMonth: {
 							Type:     schema.TypeString,
 							Required: true,
 							Description: "Quarter start month. Possible values are `JANUARY`, `FEBRUARY`, " +
@@ -1228,13 +1229,13 @@ func resourceSLADomain() *schema.Resource {
 								string(gqlsla.December),
 							}, false),
 						},
-						keyRetention: {
+						shared.KeyRetention: {
 							Type:         schema.TypeInt,
 							Required:     true,
 							Description:  "Retention specifies for how long the snapshots are kept.",
 							ValidateFunc: validation.IntAtLeast(1),
 						},
-						keyRetentionUnit: {
+						shared.KeyRetentionUnit: {
 							Type:     schema.TypeString,
 							Required: true,
 							Description: "Retention unit specifies the unit of `retention`. Possible values are " +
@@ -1253,53 +1254,53 @@ func resourceSLADomain() *schema.Resource {
 				},
 				Optional: true,
 				AtLeastOneOf: []string{
-					keyDailySchedule,
-					keyHourlySchedule,
-					keyMinuteSchedule,
-					keyMonthlySchedule,
-					keyWeeklySchedule,
-					keyYearlySchedule,
-					keyAWSRDSConfig,                  // For AWS RDS, snapshot frequency is optional.
-					keyAzureSQLDatabaseConfig,        // V1 (Azure-managed) Azure SQL DB SLAs may omit the schedule.
-					keyAzureSQLManagedInstanceConfig, // V1 (Azure-managed) Azure SQL MI SLAs may omit the schedule.
+					shared.KeyDailySchedule,
+					shared.KeyHourlySchedule,
+					shared.KeyMinuteSchedule,
+					shared.KeyMonthlySchedule,
+					shared.KeyWeeklySchedule,
+					shared.KeyYearlySchedule,
+					shared.KeyAWSRDSConfig,                  // For AWS RDS, snapshot frequency is optional.
+					shared.KeyAzureSQLDatabaseConfig,        // V1 (Azure-managed) Azure SQL DB SLAs may omit the schedule.
+					shared.KeyAzureSQLManagedInstanceConfig, // V1 (Azure-managed) Azure SQL MI SLAs may omit the schedule.
 				},
 				MaxItems:    1,
 				Description: "Take snapshots with frequency specified in quarters.",
 			},
-			keyReplicationSpec: {
+			shared.KeyReplicationSpec: {
 				Type: schema.TypeList,
 				Elem: &schema.Resource{
 					Schema: map[string]*schema.Schema{
-						keyAWSRegion: {
+						shared.KeyAWSRegion: {
 							Type:     schema.TypeString,
 							Optional: true,
 							Description: "AWS region to replicate to. Should be specified in the standard AWS " +
 								"style, e.g. `us-west-2`.",
 							ValidateFunc: validation.StringInSlice(gqlaws.AllRegionNames(), false),
 						},
-						keyAWSCrossAccount: {
+						shared.KeyAWSCrossAccount: {
 							Type:        schema.TypeString,
 							Optional:    true,
 							Description: "Replication targetRSC cloud account ID) for cross account replication. Set to empyt string for same account replication.",
 						},
-						keyAzureRegion: {
+						shared.KeyAzureRegion: {
 							Type:     schema.TypeString,
 							Optional: true,
 							Description: "Azure region to replicate to. Should be specified in the standard " +
 								"Azure style, e.g. `eastus`.",
 							ValidateFunc: validation.StringInSlice(gqlazure.AllRegionNames(), false),
 						},
-						keyReplicationPair: {
+						shared.KeyReplicationPair: {
 							Type: schema.TypeList,
 							Elem: &schema.Resource{
 								Schema: map[string]*schema.Schema{
-									keySourceCluster: {
+									shared.KeySourceCluster: {
 										Type:         schema.TypeString,
 										Required:     true,
 										Description:  "Source cluster ID (UUID).",
 										ValidateFunc: validation.IsUUID,
 									},
-									keyTargetCluster: {
+									shared.KeyTargetCluster: {
 										Type:         schema.TypeString,
 										Required:     true,
 										Description:  "Target cluster ID (UUID).",
@@ -1310,13 +1311,13 @@ func resourceSLADomain() *schema.Resource {
 							Optional:    true,
 							Description: "Replication pairs specifying source and target clusters.",
 						},
-						keyRetention: {
+						shared.KeyRetention: {
 							Type:         schema.TypeInt,
 							Required:     true,
 							Description:  "Retention specifies for how long the snapshots are kept.",
 							ValidateFunc: validation.IntAtLeast(1),
 						},
-						keyRetentionUnit: {
+						shared.KeyRetentionUnit: {
 							Type:     schema.TypeString,
 							Required: true,
 							Description: "Retention unit specifies the unit of `retention`. Possible values are " +
@@ -1329,19 +1330,19 @@ func resourceSLADomain() *schema.Resource {
 								string(gqlsla.Years),
 							}, false),
 						},
-						keyLocalRetention: {
+						shared.KeyLocalRetention: {
 							Type:     schema.TypeList,
 							Optional: true,
 							MaxItems: 1,
 							Elem: &schema.Resource{
 								Schema: map[string]*schema.Schema{
-									keyRetention: {
+									shared.KeyRetention: {
 										Type:         schema.TypeInt,
 										Required:     true,
 										Description:  "Local retention on replication target specifies for how long the snapshots are kept on the replication target before being archived.",
 										ValidateFunc: validation.IntAtLeast(1),
 									},
-									keyRetentionUnit: {
+									shared.KeyRetentionUnit: {
 										Type:        schema.TypeString,
 										Required:    true,
 										Description: "Local retention unit. Possible values are `DAYS`, `WEEKS`, `MONTHS`, `QUARTERS` and `YEARS`.",
@@ -1357,23 +1358,23 @@ func resourceSLADomain() *schema.Resource {
 							},
 							Description: "Local retention on replication target.",
 						},
-						keyCascadingArchival: {
+						shared.KeyCascadingArchival: {
 							Type: schema.TypeList,
 							Elem: &schema.Resource{
 								Schema: map[string]*schema.Schema{
-									keyArchivalLocationID: {
+									shared.KeyArchivalLocationID: {
 										Type:         schema.TypeString,
 										Required:     true,
 										Description:  "Archival location ID (UUID) for cascading archival.",
 										ValidateFunc: validation.IsUUID,
 									},
-									keyArchivalThreshold: {
+									shared.KeyArchivalThreshold: {
 										Type:         schema.TypeInt,
 										Optional:     true,
 										Description:  "Archival threshold specifies when to archive replicated snapshots.",
 										ValidateFunc: validation.IntAtLeast(1),
 									},
-									keyArchivalThresholdUnit: {
+									shared.KeyArchivalThresholdUnit: {
 										Type:     schema.TypeString,
 										Optional: true,
 										Description: "Archival threshold unit. Possible values are " +
@@ -1386,22 +1387,22 @@ func resourceSLADomain() *schema.Resource {
 											string(gqlsla.Years),
 										}, false),
 									},
-									keyArchivalTiering: {
+									shared.KeyArchivalTiering: {
 										Type: schema.TypeList,
 										Elem: &schema.Resource{
 											Schema: map[string]*schema.Schema{
-												keyInstantTiering: {
+												shared.KeyInstantTiering: {
 													Type:        schema.TypeBool,
 													Optional:    true,
 													Description: "Enable instant tiering to cold storage.",
 												},
-												keyMinAccessibleDurationInSeconds: {
+												shared.KeyMinAccessibleDurationInSeconds: {
 													Type:         schema.TypeInt,
 													Optional:     true,
 													Description:  "Minimum duration in seconds that data must remain accessible before tiering.",
 													ValidateFunc: validation.IntAtLeast(0),
 												},
-												keyColdStorageClass: {
+												shared.KeyColdStorageClass: {
 													Type:     schema.TypeString,
 													Optional: true,
 													Description: "Cold storage class for tiering. Possible values are " +
@@ -1412,7 +1413,7 @@ func resourceSLADomain() *schema.Resource {
 														string(gqlsla.ColdStorageClassAWSGlacierDeepArchive),
 													}, false),
 												},
-												keyTierExistingSnapshots: {
+												shared.KeyTierExistingSnapshots: {
 													Type:        schema.TypeBool,
 													Optional:    true,
 													Description: "Whether to tier existing snapshots to cold storage.",
@@ -1423,7 +1424,7 @@ func resourceSLADomain() *schema.Resource {
 										Optional:    true,
 										Description: "Archival tiering specification for cold storage.",
 									},
-									keyFrequency: {
+									shared.KeyFrequency: {
 										Type: schema.TypeSet,
 										Elem: &schema.Schema{
 											Type: schema.TypeString,
@@ -1450,11 +1451,11 @@ func resourceSLADomain() *schema.Resource {
 				Optional:    true,
 				Description: "Replication specification for the SLA Domain. ",
 			},
-			keyRetentionLock: {
+			shared.KeyRetentionLock: {
 				Type: schema.TypeList,
 				Elem: &schema.Resource{
 					Schema: map[string]*schema.Schema{
-						keyMode: {
+						shared.KeyMode: {
 							Type:        schema.TypeString,
 							Required:    true,
 							Description: "Retention lock mode. Possible values are `COMPLIANCE` and `GOVERNANCE`.",
@@ -1463,7 +1464,7 @@ func resourceSLADomain() *schema.Resource {
 								string(gqlsla.Protection),
 							}, false),
 						},
-						keyRetentionLockComplianceAcknowledgment: {
+						shared.KeyRetentionLockComplianceAcknowledgment: {
 							Type:     schema.TypeBool,
 							Optional: true,
 							Description: "Acknowledgment that snapshots protected under compliance mode cannot be deleted " +
@@ -1479,17 +1480,17 @@ func resourceSLADomain() *schema.Resource {
 				Description: "Enable retention lock. Retention lock prevents data from being accidentally or " +
 					"maliciously modified or deleted during the retention period",
 			},
-			keySnapshotWindow: {
+			shared.KeySnapshotWindow: {
 				Type: schema.TypeList,
 				Elem: &schema.Resource{
 					Schema: map[string]*schema.Schema{
-						keyDuration: {
+						shared.KeyDuration: {
 							Type:         schema.TypeInt,
 							Required:     true,
 							Description:  "Duration of the snapshot window in hours.",
 							ValidateFunc: validation.IntAtLeast(1),
 						},
-						keyStartAt: {
+						shared.KeyStartAt: {
 							Type:     schema.TypeString,
 							Required: true,
 							Description: "Start of the snapshot window. Should be given as `HH:MM`, e.g: " +
@@ -1503,17 +1504,17 @@ func resourceSLADomain() *schema.Resource {
 				Optional:    true,
 				Description: "Specifies an optional snapshot window.",
 			},
-			keyLocalRetention: {
+			shared.KeyLocalRetention: {
 				Type: schema.TypeList,
 				Elem: &schema.Resource{
 					Schema: map[string]*schema.Schema{
-						keyRetention: {
+						shared.KeyRetention: {
 							Type:         schema.TypeInt,
 							Required:     true,
 							Description:  "Retention specifies for how long the snapshots are kept.",
 							ValidateFunc: validation.IntAtLeast(1),
 						},
-						keyRetentionUnit: {
+						shared.KeyRetentionUnit: {
 							Type:     schema.TypeString,
 							Optional: true,
 							Default:  string(gqlsla.Days),
@@ -1535,11 +1536,11 @@ func resourceSLADomain() *schema.Resource {
 				MaxItems:    1,
 				Description: "",
 			},
-			keyWeeklySchedule: {
+			shared.KeyWeeklySchedule: {
 				Type: schema.TypeList,
 				Elem: &schema.Resource{
 					Schema: map[string]*schema.Schema{
-						keyDayOfWeek: {
+						shared.KeyDayOfWeek: {
 							Type:     schema.TypeString,
 							Optional: true,
 							Description: "Day of week. Possible values are `MONDAY`, `TUESDAY`, `WEDNESDAY`, " +
@@ -1555,19 +1556,19 @@ func resourceSLADomain() *schema.Resource {
 								string(gqlsla.Sunday),
 							}, false),
 						},
-						keyFrequency: {
+						shared.KeyFrequency: {
 							Type:         schema.TypeInt,
 							Required:     true,
 							Description:  "Frequency in weeks.",
 							ValidateFunc: validation.IntAtLeast(1),
 						},
-						keyRetention: {
+						shared.KeyRetention: {
 							Type:         schema.TypeInt,
 							Required:     true,
 							Description:  "Retention specifies for how long the snapshots are kept.",
 							ValidateFunc: validation.IntAtLeast(1),
 						},
-						keyRetentionUnit: {
+						shared.KeyRetentionUnit: {
 							Type:     schema.TypeString,
 							Required: true,
 							Description: "Retention unit specifies the unit of `retention`. Possible values are " +
@@ -1586,42 +1587,42 @@ func resourceSLADomain() *schema.Resource {
 				},
 				Optional: true,
 				AtLeastOneOf: []string{
-					keyDailySchedule,
-					keyHourlySchedule,
-					keyMinuteSchedule,
-					keyMonthlySchedule,
-					keyQuarterlySchedule,
-					keyYearlySchedule,
-					keyAWSRDSConfig,                  // For AWS RDS, snapshot frequency is optional.
-					keyAzureSQLDatabaseConfig,        // V1 (Azure-managed) Azure SQL DB SLAs may omit the schedule.
-					keyAzureSQLManagedInstanceConfig, // V1 (Azure-managed) Azure SQL MI SLAs may omit the schedule.
+					shared.KeyDailySchedule,
+					shared.KeyHourlySchedule,
+					shared.KeyMinuteSchedule,
+					shared.KeyMonthlySchedule,
+					shared.KeyQuarterlySchedule,
+					shared.KeyYearlySchedule,
+					shared.KeyAWSRDSConfig,                  // For AWS RDS, snapshot frequency is optional.
+					shared.KeyAzureSQLDatabaseConfig,        // V1 (Azure-managed) Azure SQL DB SLAs may omit the schedule.
+					shared.KeyAzureSQLManagedInstanceConfig, // V1 (Azure-managed) Azure SQL MI SLAs may omit the schedule.
 				},
 				MaxItems:    1,
 				Description: "Take snapshots with frequency specified in weeks.",
 			},
-			keyYearlySchedule: {
+			shared.KeyYearlySchedule: {
 				Type: schema.TypeList,
 				Elem: &schema.Resource{
 					Schema: map[string]*schema.Schema{
-						keyDayOfYear: {
+						shared.KeyDayOfYear: {
 							Type:         schema.TypeString,
 							Required:     true,
 							Description:  "Day of year. Possible values are `FIRST_DAY` and `LAST_DAY`.",
 							ValidateFunc: validation.StringInSlice([]string{"FIRST_DAY", "LAST_DAY"}, false),
 						},
-						keyFrequency: {
+						shared.KeyFrequency: {
 							Type:         schema.TypeInt,
 							Required:     true,
 							Description:  "Frequency (years).",
 							ValidateFunc: validation.IntAtLeast(1),
 						},
-						keyRetention: {
+						shared.KeyRetention: {
 							Type:         schema.TypeInt,
 							Required:     true,
 							Description:  "Retention specifies for how long the snapshots are kept.",
 							ValidateFunc: validation.IntAtLeast(1),
 						},
-						keyRetentionUnit: {
+						shared.KeyRetentionUnit: {
 							Type:     schema.TypeString,
 							Required: true,
 							Description: "Retention unit specifies the unit of `retention`. Possible values are " +
@@ -1636,7 +1637,7 @@ func resourceSLADomain() *schema.Resource {
 								string(gqlsla.Years),
 							}, false),
 						},
-						keyYearStartMonth: {
+						shared.KeyYearStartMonth: {
 							Type:     schema.TypeString,
 							Required: true,
 							Description: "Year start month. Possible values are `JANUARY`, `FEBRUARY`, " +
@@ -1652,15 +1653,15 @@ func resourceSLADomain() *schema.Resource {
 				Optional: true,
 				ForceNew: true,
 				AtLeastOneOf: []string{
-					keyDailySchedule,
-					keyHourlySchedule,
-					keyMinuteSchedule,
-					keyMonthlySchedule,
-					keyQuarterlySchedule,
-					keyWeeklySchedule,
-					keyAWSRDSConfig,                  // For AWS RDS, snapshot frequency is optional.
-					keyAzureSQLDatabaseConfig,        // V1 (Azure-managed) Azure SQL DB SLAs may omit the schedule.
-					keyAzureSQLManagedInstanceConfig, // V1 (Azure-managed) Azure SQL MI SLAs may omit the schedule.
+					shared.KeyDailySchedule,
+					shared.KeyHourlySchedule,
+					shared.KeyMinuteSchedule,
+					shared.KeyMonthlySchedule,
+					shared.KeyQuarterlySchedule,
+					shared.KeyWeeklySchedule,
+					shared.KeyAWSRDSConfig,                  // For AWS RDS, snapshot frequency is optional.
+					shared.KeyAzureSQLDatabaseConfig,        // V1 (Azure-managed) Azure SQL DB SLAs may omit the schedule.
+					shared.KeyAzureSQLManagedInstanceConfig, // V1 (Azure-managed) Azure SQL MI SLAs may omit the schedule.
 				},
 				MaxItems:    1,
 				Description: "Take snapshots with frequency specified in years.",
@@ -1673,31 +1674,31 @@ func resourceSLADomain() *schema.Resource {
 // configuration.
 func fromArchival(d *schema.ResourceData, schedule gqlsla.SnapshotSchedule) ([]gqlsla.ArchivalSpec, error) {
 	var archivalSpecs []gqlsla.ArchivalSpec
-	for _, archival := range d.Get(keyArchival).([]any) {
+	for _, archival := range d.Get(shared.KeyArchival).([]any) {
 		archival := archival.(map[string]any)
 
 		var groupID uuid.UUID
 		var err error
-		if alID := archival[keyArchivalLocationID].(string); len(alID) > 0 {
-			groupID, err = uuid.Parse(archival[keyArchivalLocationID].(string))
+		if alID := archival[shared.KeyArchivalLocationID].(string); len(alID) > 0 {
+			groupID, err = uuid.Parse(archival[shared.KeyArchivalLocationID].(string))
 			if err != nil {
-				return nil, fmt.Errorf("failed to parse %s: %s", keyArchivalLocationID, err)
+				return nil, fmt.Errorf("failed to parse %s: %s", shared.KeyArchivalLocationID, err)
 			}
 		}
 
 		// Parse archival location to cluster mapping
 		var mappings []gqlsla.ArchivalLocationToClusterMapping
-		if mappingList, ok := archival[keyArchivalLocationToClusterMapping].([]any); ok {
+		if mappingList, ok := archival[shared.KeyArchivalLocationToClusterMapping].([]any); ok {
 			for _, m := range mappingList {
 				mapping := m.(map[string]any)
 
-				locationID, err := uuid.Parse(mapping[keyArchivalLocationID].(string))
+				locationID, err := uuid.Parse(mapping[shared.KeyArchivalLocationID].(string))
 				if err != nil {
 					return nil, fmt.Errorf("failed to parse archival location ID in mapping: %s", err)
 				}
 
 				var clusterID uuid.UUID
-				if clusterIDStr, ok := mapping[keyClusterID].(string); ok && clusterIDStr != "" {
+				if clusterIDStr, ok := mapping[shared.KeyClusterID].(string); ok && clusterIDStr != "" {
 					clusterID, err = uuid.Parse(clusterIDStr)
 					if err != nil {
 						return nil, fmt.Errorf("failed to parse cluster ID in mapping: %s", err)
@@ -1713,20 +1714,20 @@ func fromArchival(d *schema.ResourceData, schedule gqlsla.SnapshotSchedule) ([]g
 
 		// Parse archival tiering
 		var tieringSpec *gqlsla.ArchivalTieringSpec
-		if tieringList, ok := archival[keyArchivalTiering].([]any); ok && len(tieringList) > 0 {
+		if tieringList, ok := archival[shared.KeyArchivalTiering].([]any); ok && len(tieringList) > 0 {
 			tieringMap := tieringList[0].(map[string]any)
 			tieringSpec = &gqlsla.ArchivalTieringSpec{
-				InstantTiering:                 tieringMap[keyInstantTiering].(bool),
-				MinAccessibleDurationInSeconds: int64(tieringMap[keyMinAccessibleDurationInSeconds].(int)),
-				ColdStorageClass:               gqlsla.ColdStorageClass(tieringMap[keyColdStorageClass].(string)),
-				TierExistingSnapshots:          tieringMap[keyTierExistingSnapshots].(bool),
+				InstantTiering:                 tieringMap[shared.KeyInstantTiering].(bool),
+				MinAccessibleDurationInSeconds: int64(tieringMap[shared.KeyMinAccessibleDurationInSeconds].(int)),
+				ColdStorageClass:               gqlsla.ColdStorageClass(tieringMap[shared.KeyColdStorageClass].(string)),
+				TierExistingSnapshots:          tieringMap[shared.KeyTierExistingSnapshots].(bool),
 			}
 		}
 
 		// Parse frequencies — use user-specified values if provided,
 		// otherwise derive from the snapshot schedule.
 		var frequencies []gqlsla.RetentionUnit
-		if freqSet, ok := archival[keyFrequency].(*schema.Set); ok && freqSet.Len() > 0 {
+		if freqSet, ok := archival[shared.KeyFrequency].(*schema.Set); ok && freqSet.Len() > 0 {
 			for _, freq := range freqSet.List() {
 				frequencies = append(frequencies, gqlsla.RetentionUnit(freq.(string)))
 			}
@@ -1737,8 +1738,8 @@ func fromArchival(d *schema.ResourceData, schedule gqlsla.SnapshotSchedule) ([]g
 		archivalSpecs = append(archivalSpecs, gqlsla.ArchivalSpec{
 			GroupID:                          groupID,
 			Frequencies:                      frequencies,
-			Threshold:                        archival[keyThreshold].(int),
-			ThresholdUnit:                    gqlsla.RetentionUnit(archival[keyThresholdUnit].(string)),
+			Threshold:                        archival[shared.KeyThreshold].(int),
+			ThresholdUnit:                    gqlsla.RetentionUnit(archival[shared.KeyThresholdUnit].(string)),
 			ArchivalLocationToClusterMapping: mappings,
 			ArchivalTieringSpec:              tieringSpec,
 		})
@@ -1760,29 +1761,29 @@ func toArchival(domain gqlsla.Domain, existing []any) ([]any, error) {
 		var mappings []any
 		for _, mapping := range spec.ArchivalLocationToClusterMapping {
 			mappings = append(mappings, map[string]any{
-				keyClusterID:          mapping.Cluster.ID,
-				keyClusterName:        mapping.Cluster.Name,
-				keyArchivalLocationID: mapping.Location.ID,
-				keyName:               mapping.Location.Name,
+				shared.KeyClusterID:          mapping.Cluster.ID,
+				shared.KeyClusterName:        mapping.Cluster.Name,
+				shared.KeyArchivalLocationID: mapping.Location.ID,
+				shared.KeyName:               mapping.Location.Name,
 			})
 		}
 
 		block := map[string]any{
-			keyArchivalLocationID:               id,
-			keyThreshold:                        spec.Threshold,
-			keyThresholdUnit:                    string(spec.ThresholdUnit),
-			keyArchivalLocationToClusterMapping: mappings,
+			shared.KeyArchivalLocationID:               id,
+			shared.KeyThreshold:                        spec.Threshold,
+			shared.KeyThresholdUnit:                    string(spec.ThresholdUnit),
+			shared.KeyArchivalLocationToClusterMapping: mappings,
 		}
 
 		// Convert archival tiering spec
 		if spec.ArchivalTieringSpec != nil {
 			tieringMap := map[string]any{
-				keyInstantTiering:                 spec.ArchivalTieringSpec.InstantTiering,
-				keyMinAccessibleDurationInSeconds: spec.ArchivalTieringSpec.MinAccessibleDurationInSeconds,
-				keyColdStorageClass:               spec.ArchivalTieringSpec.ColdStorageClass,
-				keyTierExistingSnapshots:          spec.ArchivalTieringSpec.TierExistingSnapshots,
+				shared.KeyInstantTiering:                 spec.ArchivalTieringSpec.InstantTiering,
+				shared.KeyMinAccessibleDurationInSeconds: spec.ArchivalTieringSpec.MinAccessibleDurationInSeconds,
+				shared.KeyColdStorageClass:               spec.ArchivalTieringSpec.ColdStorageClass,
+				shared.KeyTierExistingSnapshots:          spec.ArchivalTieringSpec.TierExistingSnapshots,
 			}
-			block[keyArchivalTiering] = []any{tieringMap}
+			block[shared.KeyArchivalTiering] = []any{tieringMap}
 		}
 
 		if len(spec.Frequencies) > 0 {
@@ -1790,9 +1791,9 @@ func toArchival(domain gqlsla.Domain, existing []any) ([]any, error) {
 			for _, freq := range spec.Frequencies {
 				frequencies.Add(string(freq))
 			}
-			block[keyFrequency] = frequencies
+			block[shared.KeyFrequency] = frequencies
 		} else {
-			block[keyFrequency] = nil
+			block[shared.KeyFrequency] = nil
 		}
 
 		blocks[id] = block
@@ -1801,7 +1802,7 @@ func toArchival(domain gqlsla.Domain, existing []any) ([]any, error) {
 	// Preserve order from existing, then add new ones to the end.
 	var sorted []any
 	for _, old := range existing {
-		id := old.(map[string]any)[keyArchivalLocationID].(string)
+		id := old.(map[string]any)[shared.KeyArchivalLocationID].(string)
 		if block, ok := blocks[id]; ok {
 			sorted = append(sorted, block)
 			delete(blocks, id)
@@ -1823,21 +1824,21 @@ func toArchival(domain gqlsla.Domain, existing []any) ([]any, error) {
 // replication configuration.
 func fromReplicationSpec(d *schema.ResourceData) ([]gqlsla.ReplicationSpec, error) {
 	var replicationSpecs []gqlsla.ReplicationSpec
-	for _, spec := range d.Get(keyReplicationSpec).([]any) {
+	for _, spec := range d.Get(shared.KeyReplicationSpec).([]any) {
 		spec := spec.(map[string]any)
 
 		retention := &gqlsla.RetentionDuration{
-			Duration: spec[keyRetention].(int),
-			Unit:     gqlsla.RetentionUnit(spec[keyRetentionUnit].(string)),
+			Duration: spec[shared.KeyRetention].(int),
+			Unit:     gqlsla.RetentionUnit(spec[shared.KeyRetentionUnit].(string)),
 		}
 		var awsRegion gqlaws.Region
 		var awsCrossAccount string
-		if name := spec[keyAWSRegion].(string); name != "" {
+		if name := spec[shared.KeyAWSRegion].(string); name != "" {
 			awsRegion = gqlaws.RegionFromName(name)
 			if awsRegion == gqlaws.RegionUnknown {
 				return nil, fmt.Errorf("unknown AWS region: %s", name)
 			}
-			awsCrossAccount = spec[keyAWSCrossAccount].(string)
+			awsCrossAccount = spec[shared.KeyAWSCrossAccount].(string)
 			if awsCrossAccount == "" {
 				awsCrossAccount = "SAME"
 			}
@@ -1845,7 +1846,7 @@ func fromReplicationSpec(d *schema.ResourceData) ([]gqlsla.ReplicationSpec, erro
 		}
 		var azureRegion gqlazure.Region
 		var azureCrossSubscription string
-		if name := spec[keyAzureRegion].(string); name != "" {
+		if name := spec[shared.KeyAzureRegion].(string); name != "" {
 			azureRegion = gqlazure.RegionFromName(name)
 			if azureRegion == gqlazure.RegionUnknown {
 				return nil, fmt.Errorf("unknown Azure region: %s", name)
@@ -1855,33 +1856,33 @@ func fromReplicationSpec(d *schema.ResourceData) ([]gqlsla.ReplicationSpec, erro
 
 		// Parse replication pairs
 		var replicationPairs []gqlsla.ReplicationPair
-		if pairs, ok := spec[keyReplicationPair].([]any); ok {
+		if pairs, ok := spec[shared.KeyReplicationPair].([]any); ok {
 			for _, pair := range pairs {
 				pairMap := pair.(map[string]any)
 				replicationPairs = append(replicationPairs, gqlsla.ReplicationPair{
-					SourceClusterID: pairMap[keySourceCluster].(string),
-					TargetClusterID: pairMap[keyTargetCluster].(string),
+					SourceClusterID: pairMap[shared.KeySourceCluster].(string),
+					TargetClusterID: pairMap[shared.KeyTargetCluster].(string),
 				})
 			}
 		}
 
 		// Parse replication local retention
 		var replicationLocalRetention *gqlsla.RetentionDuration
-		if localRetentionList, ok := spec[keyLocalRetention].([]any); ok && len(localRetentionList) > 0 {
+		if localRetentionList, ok := spec[shared.KeyLocalRetention].([]any); ok && len(localRetentionList) > 0 {
 			localRetentionMap := localRetentionList[0].(map[string]any)
 			replicationLocalRetention = &gqlsla.RetentionDuration{
-				Duration: localRetentionMap[keyRetention].(int),
-				Unit:     gqlsla.RetentionUnit(localRetentionMap[keyRetentionUnit].(string)),
+				Duration: localRetentionMap[shared.KeyRetention].(int),
+				Unit:     gqlsla.RetentionUnit(localRetentionMap[shared.KeyRetentionUnit].(string)),
 			}
 		}
 
 		// Parse cascading archival specs
 		var cascadingArchivalSpecs []gqlsla.CascadingArchivalSpec
-		if cascadingArchival, ok := spec[keyCascadingArchival].([]any); ok {
+		if cascadingArchival, ok := spec[shared.KeyCascadingArchival].([]any); ok {
 			for _, ca := range cascadingArchival {
 				caMap := ca.(map[string]any)
 
-				archivalLocationID, err := uuid.Parse(caMap[keyArchivalLocationID].(string))
+				archivalLocationID, err := uuid.Parse(caMap[shared.KeyArchivalLocationID].(string))
 				if err != nil {
 					return nil, fmt.Errorf("invalid archival location ID: %w", err)
 				}
@@ -1905,26 +1906,26 @@ func fromReplicationSpec(d *schema.ResourceData) ([]gqlsla.ReplicationSpec, erro
 				}
 
 				// Parse archival threshold
-				if threshold, ok := caMap[keyArchivalThreshold].(int); ok && threshold > 0 {
+				if threshold, ok := caMap[shared.KeyArchivalThreshold].(int); ok && threshold > 0 {
 					cascadingSpec.ArchivalThreshold = &gqlsla.RetentionDuration{
 						Duration: threshold,
-						Unit:     gqlsla.RetentionUnit(caMap[keyArchivalThresholdUnit].(string)),
+						Unit:     gqlsla.RetentionUnit(caMap[shared.KeyArchivalThresholdUnit].(string)),
 					}
 				}
 
 				// Parse archival tiering
-				if tieringList, ok := caMap[keyArchivalTiering].([]any); ok && len(tieringList) > 0 {
+				if tieringList, ok := caMap[shared.KeyArchivalTiering].([]any); ok && len(tieringList) > 0 {
 					tieringMap := tieringList[0].(map[string]any)
 					cascadingSpec.ArchivalTieringSpec = &gqlsla.ArchivalTieringSpec{
-						InstantTiering:                 tieringMap[keyInstantTiering].(bool),
-						MinAccessibleDurationInSeconds: int64(tieringMap[keyMinAccessibleDurationInSeconds].(int)),
-						ColdStorageClass:               gqlsla.ColdStorageClass(tieringMap[keyColdStorageClass].(string)),
-						TierExistingSnapshots:          tieringMap[keyTierExistingSnapshots].(bool),
+						InstantTiering:                 tieringMap[shared.KeyInstantTiering].(bool),
+						MinAccessibleDurationInSeconds: int64(tieringMap[shared.KeyMinAccessibleDurationInSeconds].(int)),
+						ColdStorageClass:               gqlsla.ColdStorageClass(tieringMap[shared.KeyColdStorageClass].(string)),
+						TierExistingSnapshots:          tieringMap[shared.KeyTierExistingSnapshots].(bool),
 					}
 				}
 
 				// Parse frequencies
-				if freqSet, ok := caMap[keyFrequency].(*schema.Set); ok {
+				if freqSet, ok := caMap[shared.KeyFrequency].(*schema.Set); ok {
 					for _, freq := range freqSet.List() {
 						cascadingSpec.Frequencies = append(cascadingSpec.Frequencies, gqlsla.RetentionUnit(freq.(string)))
 					}
@@ -1954,29 +1955,29 @@ func toReplicationSpec(replicationSpecs []gqlsla.ReplicationSpec) []any {
 	var replicationSpec []any
 	for _, spec := range replicationSpecs {
 		specMap := map[string]any{
-			keyAWSRegion:       spec.AWSRegion.Name(),
-			keyAWSCrossAccount: spec.AWSAccount,
-			keyAzureRegion:     spec.AzureRegion.Name(),
-			keyRetention:       spec.RetentionDuration.Duration,
-			keyRetentionUnit:   spec.RetentionDuration.Unit,
+			shared.KeyAWSRegion:       spec.AWSRegion.Name(),
+			shared.KeyAWSCrossAccount: spec.AWSAccount,
+			shared.KeyAzureRegion:     spec.AzureRegion.Name(),
+			shared.KeyRetention:       spec.RetentionDuration.Duration,
+			shared.KeyRetentionUnit:   spec.RetentionDuration.Unit,
 		}
 
 		var replicationPairs []any
 		for _, pair := range spec.ReplicationPairs {
 			replicationPairs = append(replicationPairs, map[string]any{
-				keySourceCluster: pair.SourceClusterID,
-				keyTargetCluster: pair.TargetClusterID,
+				shared.KeySourceCluster: pair.SourceClusterID,
+				shared.KeyTargetCluster: pair.TargetClusterID,
 			})
 		}
-		specMap[keyReplicationPair] = replicationPairs
+		specMap[shared.KeyReplicationPair] = replicationPairs
 
 		// Add replication local retention (only if present)
 		if spec.ReplicationLocalRetentionDuration != nil {
 			localRetentionMap := map[string]any{
-				keyRetention:     spec.ReplicationLocalRetentionDuration.Duration,
-				keyRetentionUnit: spec.ReplicationLocalRetentionDuration.Unit,
+				shared.KeyRetention:     spec.ReplicationLocalRetentionDuration.Duration,
+				shared.KeyRetentionUnit: spec.ReplicationLocalRetentionDuration.Unit,
 			}
-			specMap[keyLocalRetention] = []any{localRetentionMap}
+			specMap[shared.KeyLocalRetention] = []any{localRetentionMap}
 		}
 
 		// Add cascading archival specs (only if present)
@@ -1988,26 +1989,26 @@ func toReplicationSpec(replicationSpecs []gqlsla.ReplicationSpec) []any {
 				// Extract archival location ID from the mapping
 				// The mapping should have the same location ID for all clusters
 				if len(ca.ArchivalLocationToClusterMappings) > 0 {
-					caMap[keyArchivalLocationID] = ca.ArchivalLocationToClusterMappings[0].LocationID.String()
+					caMap[shared.KeyArchivalLocationID] = ca.ArchivalLocationToClusterMappings[0].LocationID.String()
 					//lint:ignore SA1019 Fallback to deprecated field when reading in the else branch below.
 				} else if alID := ca.ArchivalLocationID; alID != nil {
 					// Fallback to deprecated field if mapping is not present
-					caMap[keyArchivalLocationID] = alID.String()
+					caMap[shared.KeyArchivalLocationID] = alID.String()
 				}
 
 				if ca.ArchivalThreshold != nil {
-					caMap[keyArchivalThreshold] = ca.ArchivalThreshold.Duration
-					caMap[keyArchivalThresholdUnit] = ca.ArchivalThreshold.Unit
+					caMap[shared.KeyArchivalThreshold] = ca.ArchivalThreshold.Duration
+					caMap[shared.KeyArchivalThresholdUnit] = ca.ArchivalThreshold.Unit
 				}
 
 				if ca.ArchivalTieringSpec != nil {
 					tieringMap := map[string]any{
-						keyInstantTiering:                 ca.ArchivalTieringSpec.InstantTiering,
-						keyMinAccessibleDurationInSeconds: ca.ArchivalTieringSpec.MinAccessibleDurationInSeconds,
-						keyColdStorageClass:               ca.ArchivalTieringSpec.ColdStorageClass,
-						keyTierExistingSnapshots:          ca.ArchivalTieringSpec.TierExistingSnapshots,
+						shared.KeyInstantTiering:                 ca.ArchivalTieringSpec.InstantTiering,
+						shared.KeyMinAccessibleDurationInSeconds: ca.ArchivalTieringSpec.MinAccessibleDurationInSeconds,
+						shared.KeyColdStorageClass:               ca.ArchivalTieringSpec.ColdStorageClass,
+						shared.KeyTierExistingSnapshots:          ca.ArchivalTieringSpec.TierExistingSnapshots,
 					}
-					caMap[keyArchivalTiering] = []any{tieringMap}
+					caMap[shared.KeyArchivalTiering] = []any{tieringMap}
 				}
 
 				if len(ca.Frequencies) > 0 {
@@ -2015,12 +2016,12 @@ func toReplicationSpec(replicationSpecs []gqlsla.ReplicationSpec) []any {
 					for _, freq := range ca.Frequencies {
 						frequencies.Add(string(freq))
 					}
-					caMap[keyFrequency] = frequencies
+					caMap[shared.KeyFrequency] = frequencies
 				}
 
 				cascadingArchival = append(cascadingArchival, caMap)
 			}
-			specMap[keyCascadingArchival] = cascadingArchival
+			specMap[shared.KeyCascadingArchival] = cascadingArchival
 		}
 
 		replicationSpec = append(replicationSpec, specMap)
@@ -2039,7 +2040,7 @@ func fromSnapshotWindow(windows []any) ([]gqlsla.BackupWindow, error) {
 		// Parse start time, e.g. "Mon, 15:30" or "16:45".
 		var day string
 		var timeParts []string
-		parts := strings.Split(snapshotWindow[keyStartAt].(string), ", ")
+		parts := strings.Split(snapshotWindow[shared.KeyStartAt].(string), ", ")
 		switch len(parts) {
 		case 1:
 			// No day of week specified.
@@ -2062,27 +2063,27 @@ func fromSnapshotWindow(windows []any) ([]gqlsla.BackupWindow, error) {
 			case "SUN":
 				day = "SUNDAY"
 			default:
-				return nil, fmt.Errorf("invalid day of week for %s: %s", keyStartAt, snapshotWindow[keyStartAt].(string))
+				return nil, fmt.Errorf("invalid day of week for %s: %s", shared.KeyStartAt, snapshotWindow[shared.KeyStartAt].(string))
 			}
 			timeParts = strings.Split(parts[1], ":")
 		default:
-			return nil, fmt.Errorf("invalid format for %s: %s", keyStartAt, snapshotWindow[keyStartAt].(string))
+			return nil, fmt.Errorf("invalid format for %s: %s", shared.KeyStartAt, snapshotWindow[shared.KeyStartAt].(string))
 		}
 
 		if len(timeParts) != 2 {
-			return nil, fmt.Errorf("invalid time format for %s: %s", keyStartAt, snapshotWindow[keyStartAt].(string))
+			return nil, fmt.Errorf("invalid time format for %s: %s", shared.KeyStartAt, snapshotWindow[shared.KeyStartAt].(string))
 		}
 		h, err := strconv.Atoi(timeParts[0])
 		if err != nil {
-			return nil, fmt.Errorf("failed to parse hour for %s: %s", keyStartAt, err)
+			return nil, fmt.Errorf("failed to parse hour for %s: %s", shared.KeyStartAt, err)
 		}
 		m, err := strconv.Atoi(timeParts[1])
 		if err != nil {
-			return nil, fmt.Errorf("failed to parse minute for %s: %s", keyStartAt, err)
+			return nil, fmt.Errorf("failed to parse minute for %s: %s", shared.KeyStartAt, err)
 		}
 
 		snapshotWindows = append(snapshotWindows, gqlsla.BackupWindow{
-			DurationInHours: snapshotWindow[keyDuration].(int),
+			DurationInHours: snapshotWindow[shared.KeyDuration].(int),
 			StartTime:       gqlsla.StartTime{DayOfWeek: gqlsla.DayOfWeek{Day: gqlsla.Day(day)}, Hour: h, Minute: m},
 		})
 	}
@@ -2103,8 +2104,8 @@ func toSnapshotWindow(backupWindows []gqlsla.BackupWindow) ([]any, error) {
 			startAt = wd.String()[:3] + ", " + startAt
 		}
 		snapshotWindow = append(snapshotWindow, map[string]any{
-			keyDuration: backupWindow.DurationInHours,
-			keyStartAt:  startAt,
+			shared.KeyDuration: backupWindow.DurationInHours,
+			shared.KeyStartAt:  startAt,
 		})
 	}
 
@@ -2114,15 +2115,15 @@ func toSnapshotWindow(backupWindows []gqlsla.BackupWindow) ([]any, error) {
 // fromLocalRetention returns a RetentionDuration struct holding the local
 // retention configuration, or nil if local retention was not configured.
 func fromLocalRetention(d *schema.ResourceData) *gqlsla.RetentionDuration {
-	block, ok := d.GetOk(keyLocalRetention)
+	block, ok := d.GetOk(shared.KeyLocalRetention)
 	if !ok {
 		return nil
 	}
 
 	localRetention := block.([]any)[0].(map[string]any)
 	return &gqlsla.RetentionDuration{
-		Duration: localRetention[keyRetention].(int),
-		Unit:     gqlsla.RetentionUnit(localRetention[keyRetentionUnit].(string)),
+		Duration: localRetention[shared.KeyRetention].(int),
+		Unit:     gqlsla.RetentionUnit(localRetention[shared.KeyRetentionUnit].(string)),
 	}
 }
 
@@ -2133,8 +2134,8 @@ func toLocalRetention(localRetention *gqlsla.RetentionDuration) []any {
 		return nil
 	}
 	return []any{map[string]any{
-		keyRetention:     localRetention.Duration,
-		keyRetentionUnit: string(localRetention.Unit),
+		shared.KeyRetention:     localRetention.Duration,
+		shared.KeyRetentionUnit: string(localRetention.Unit),
 	}}
 }
 
@@ -2173,7 +2174,7 @@ func frequenciesFromSchedule(schedule gqlsla.SnapshotSchedule) []gqlsla.Retentio
 func newSLADomainMutator(op string) func(ctx context.Context, d *schema.ResourceData, m any) diag.Diagnostics {
 	return func(ctx context.Context, d *schema.ResourceData, m any) diag.Diagnostics {
 		tflog.Trace(ctx, "newSLADomainMutator", map[string]any{"op": op})
-		client, err := m.(*client).polaris()
+		client, err := m.(*shared.Client).Polaris()
 		if err != nil {
 			return diag.FromErr(err)
 		}
@@ -2200,11 +2201,11 @@ func newSLADomainMutator(op string) func(ctx context.Context, d *schema.Resource
 		if err != nil {
 			return diag.FromErr(err)
 		}
-		azureSQLConfig, err := fromAzureSQLConfig(d, keyAzureSQLDatabaseConfig)
+		azureSQLConfig, err := fromAzureSQLConfig(d, shared.KeyAzureSQLDatabaseConfig)
 		if err != nil {
 			return diag.FromErr(err)
 		}
-		azureSQLMIConfig, err := fromAzureSQLConfig(d, keyAzureSQLManagedInstanceConfig)
+		azureSQLMIConfig, err := fromAzureSQLConfig(d, shared.KeyAzureSQLManagedInstanceConfig)
 		if err != nil {
 			return diag.FromErr(err)
 		}
@@ -2261,7 +2262,7 @@ func newSLADomainMutator(op string) func(ctx context.Context, d *schema.Resource
 		if err != nil {
 			return diag.FromErr(err)
 		}
-		firstFullSnapshotWindows, err := fromSnapshotWindow(d.Get(keyFirstFullSnapshot).([]any))
+		firstFullSnapshotWindows, err := fromSnapshotWindow(d.Get(shared.KeyFirstFullSnapshot).([]any))
 		if err != nil {
 			return diag.FromErr(err)
 		}
@@ -2270,14 +2271,14 @@ func newSLADomainMutator(op string) func(ctx context.Context, d *schema.Resource
 			return diag.FromErr(err)
 		}
 		var retentionLockMode gqlsla.RetentionLockMode
-		if rl := d.Get(keyRetentionLock).([]any); len(rl) > 0 {
+		if rl := d.Get(shared.KeyRetentionLock).([]any); len(rl) > 0 {
 			rlMap := rl[0].(map[string]any)
-			retentionLockMode = gqlsla.RetentionLockMode(rlMap[keyMode].(string))
+			retentionLockMode = gqlsla.RetentionLockMode(rlMap[shared.KeyMode].(string))
 
 			// Validate that COMPLIANCE mode requires acknowledgment
 			if retentionLockMode == gqlsla.Compliance {
 				// Check if the acknowledgment field is set and is true
-				acknowledged, ok := rlMap[keyRetentionLockComplianceAcknowledgment].(bool)
+				acknowledged, ok := rlMap[shared.KeyRetentionLockComplianceAcknowledgment].(bool)
 				if !ok || !acknowledged {
 					return diag.Errorf("compliance_mode_acknowledgment must be set to true when using COMPLIANCE mode. " +
 						"This acknowledges that snapshots protected under compliance mode cannot be deleted before the " +
@@ -2286,7 +2287,7 @@ func newSLADomainMutator(op string) func(ctx context.Context, d *schema.Resource
 				}
 			}
 		}
-		snapshotWindows, err := fromSnapshotWindow(d.Get(keySnapshotWindow).([]any))
+		snapshotWindows, err := fromSnapshotWindow(d.Get(shared.KeySnapshotWindow).([]any))
 		if err != nil {
 			return diag.FromErr(err)
 		}
@@ -2318,8 +2319,8 @@ func newSLADomainMutator(op string) func(ctx context.Context, d *schema.Resource
 		// all. They are routed to the specs together with V2 so validateAzureSQLSLA
 		// sees the location and rejects it, rather than it silently being sent as
 		// an AWS S3 config.
-		objectTypeSet := d.Get(keyObjectTypes).(*schema.Set)
-		locations := d.Get(keyBackupLocation).([]any)
+		objectTypeSet := d.Get(shared.KeyObjectTypes).(*schema.Set)
+		locations := d.Get(shared.KeyBackupLocation).([]any)
 		hasAWSConfig := objectTypeSet.Contains(string(gqlsla.ObjectAWSConfig))
 		hasAWSS3 := objectTypeSet.Contains(string(gqlsla.ObjectAWSS3))
 		hasAzurePostgres := objectTypeSet.Contains(string(gqlsla.ObjectAzurePostgresFlexibleServer))
@@ -2337,7 +2338,7 @@ func newSLADomainMutator(op string) func(ctx context.Context, d *schema.Resource
 		case hasAWSConfig || hasAWSS3 || hasAzurePostgres || (hasAzureSQL && azureSQLRevamp.Enabled) || hasGCPBigQuery:
 			backupLocations = fromBackupLocation(locations)
 		case len(locations) > 0:
-			return diag.Errorf("%s is not supported by the configured object types", keyBackupLocation)
+			return diag.Errorf("%s is not supported by the configured object types", shared.KeyBackupLocation)
 		}
 
 		var objectTypes []gqlsla.ObjectType
@@ -2410,10 +2411,10 @@ func newSLADomainMutator(op string) func(ctx context.Context, d *schema.Resource
 			ArchivalSpecs:          archivalSpecs,
 			BackupLocationSpecs:    backupLocations,
 			BackupWindows:          snapshotWindows,
-			Description:            d.Get(keyDescription).(string),
+			Description:            d.Get(shared.KeyDescription).(string),
 			FirstFullBackupWindows: firstFullSnapshotWindows,
 			LocalRetentionLimit:    fromLocalRetention(d),
-			Name:                   d.Get(keyName).(string),
+			Name:                   d.Get(shared.KeyName).(string),
 			ObjectSpecificConfigs: &gqlsla.ObjectSpecificConfigs{
 				AWSDynamoDBConfig:                 awsDynamoDBConfig,
 				AWSS3Config:                       awsS3Config,
@@ -2465,8 +2466,8 @@ func newSLADomainMutator(op string) func(ctx context.Context, d *schema.Resource
 				}
 			}
 
-			applyToExisting := d.Get(keyApplyChangesToExistingSnapshots).(bool)
-			applyToNonPolicy := applyToExisting && d.Get(keyApplyChangesToNonPolicySnapshots).(bool)
+			applyToExisting := d.Get(shared.KeyApplyChangesToExistingSnapshots).(bool)
+			applyToNonPolicy := applyToExisting && d.Get(shared.KeyApplyChangesToNonPolicySnapshots).(bool)
 
 			if err := sla.Wrap(client).UpdateDomain(ctx, gqlsla.UpdateDomainParams{
 				ID:                              id,
@@ -2486,7 +2487,7 @@ func newSLADomainMutator(op string) func(ctx context.Context, d *schema.Resource
 func readSLADomain(ctx context.Context, d *schema.ResourceData, m any) diag.Diagnostics {
 	tflog.Trace(ctx, "readSLADomain")
 
-	client, err := m.(*client).polaris()
+	client, err := m.(*shared.Client).Polaris()
 	if err != nil {
 		return diag.FromErr(err)
 	}
@@ -2510,38 +2511,38 @@ func readSLADomain(ctx context.Context, d *schema.ResourceData, m any) diag.Diag
 		objectTypes.Add(string(objectType))
 	}
 
-	if err := d.Set(keyName, slaDomain.Name); err != nil {
+	if err := d.Set(shared.KeyName, slaDomain.Name); err != nil {
 		return diag.FromErr(err)
 	}
-	if err := d.Set(keyDescription, slaDomain.Description); err != nil {
+	if err := d.Set(shared.KeyDescription, slaDomain.Description); err != nil {
 		return diag.FromErr(err)
 	}
-	if err := d.Set(keyObjectTypes, objectTypes); err != nil {
+	if err := d.Set(shared.KeyObjectTypes, objectTypes); err != nil {
 		return diag.FromErr(err)
 	}
-	if err := d.Set(keyDailySchedule, toDailySchedule(slaDomain)); err != nil {
+	if err := d.Set(shared.KeyDailySchedule, toDailySchedule(slaDomain)); err != nil {
 		return diag.FromErr(err)
 	}
-	if err := d.Set(keyHourlySchedule, toHourlySchedule(slaDomain)); err != nil {
+	if err := d.Set(shared.KeyHourlySchedule, toHourlySchedule(slaDomain)); err != nil {
 		return diag.FromErr(err)
 	}
-	if err := d.Set(keyMinuteSchedule, toMinuteSchedule(slaDomain)); err != nil {
+	if err := d.Set(shared.KeyMinuteSchedule, toMinuteSchedule(slaDomain)); err != nil {
 		return diag.FromErr(err)
 	}
-	if err := d.Set(keyMonthlySchedule, toMonthlySchedule(slaDomain)); err != nil {
+	if err := d.Set(shared.KeyMonthlySchedule, toMonthlySchedule(slaDomain)); err != nil {
 		return diag.FromErr(err)
 	}
-	if err := d.Set(keyQuarterlySchedule, toQuarterlySchedule(slaDomain)); err != nil {
+	if err := d.Set(shared.KeyQuarterlySchedule, toQuarterlySchedule(slaDomain)); err != nil {
 		return diag.FromErr(err)
 	}
-	if err := d.Set(keyWeeklySchedule, toWeeklySchedule(slaDomain)); err != nil {
+	if err := d.Set(shared.KeyWeeklySchedule, toWeeklySchedule(slaDomain)); err != nil {
 		return diag.FromErr(err)
 	}
-	if err := d.Set(keyYearlySchedule, toYearlySchedule(slaDomain)); err != nil {
+	if err := d.Set(shared.KeyYearlySchedule, toYearlySchedule(slaDomain)); err != nil {
 		return diag.FromErr(err)
 	}
 
-	existing := d.Get(keyArchival).([]any)
+	existing := d.Get(shared.KeyArchival).([]any)
 	archival, err := toArchival(slaDomain, existing)
 	if err != nil {
 		return diag.FromErr(err)
@@ -2553,93 +2554,93 @@ func readSLADomain(ctx context.Context, d *schema.ResourceData, m any) diag.Diag
 	explicitFreqs := make(map[string]bool)
 	for _, old := range existing {
 		oldBlock := old.(map[string]any)
-		if freqSet, ok := oldBlock[keyFrequency].(*schema.Set); ok && freqSet.Len() > 0 {
-			explicitFreqs[oldBlock[keyArchivalLocationID].(string)] = true
+		if freqSet, ok := oldBlock[shared.KeyFrequency].(*schema.Set); ok && freqSet.Len() > 0 {
+			explicitFreqs[oldBlock[shared.KeyArchivalLocationID].(string)] = true
 		}
 	}
 	for _, a := range archival {
 		block := a.(map[string]any)
-		if !explicitFreqs[block[keyArchivalLocationID].(string)] {
-			block[keyFrequency] = nil
+		if !explicitFreqs[block[shared.KeyArchivalLocationID].(string)] {
+			block[shared.KeyFrequency] = nil
 		}
 	}
 
-	if err := d.Set(keyArchival, archival); err != nil {
+	if err := d.Set(shared.KeyArchival, archival); err != nil {
 		return diag.FromErr(err)
 	}
-	if err := d.Set(keyAWSDynamoDBConfig, toAWSDynamoDBConfig(slaDomain.ObjectSpecificConfigs.AWSDynamoDBConfig)); err != nil {
+	if err := d.Set(shared.KeyAWSDynamoDBConfig, toAWSDynamoDBConfig(slaDomain.ObjectSpecificConfigs.AWSDynamoDBConfig)); err != nil {
 		return diag.FromErr(err)
 	}
-	if err := d.Set(keyAWSRDSConfig, toAWSRDSConfig(slaDomain.ObjectSpecificConfigs.AWSRDSConfig)); err != nil {
+	if err := d.Set(shared.KeyAWSRDSConfig, toAWSRDSConfig(slaDomain.ObjectSpecificConfigs.AWSRDSConfig)); err != nil {
 		return diag.FromErr(err)
 	}
 
 	var azureBlobConfig []any
 	if slaDomain.ObjectSpecificConfigs.AzureBlobConfig != nil {
 		azureBlobConfig = []any{map[string]any{
-			keyArchivalLocationID: slaDomain.ObjectSpecificConfigs.AzureBlobConfig.BackupLocationID.String(),
+			shared.KeyArchivalLocationID: slaDomain.ObjectSpecificConfigs.AzureBlobConfig.BackupLocationID.String(),
 		}}
 	}
-	if err := d.Set(keyAzureBlobConfig, azureBlobConfig); err != nil {
+	if err := d.Set(shared.KeyAzureBlobConfig, azureBlobConfig); err != nil {
 		return diag.FromErr(err)
 	}
-	if err := d.Set(keyAzureSQLDatabaseConfig, toAzureSQLConfig(slaDomain.ObjectSpecificConfigs.AzureSQLDatabaseDBConfig)); err != nil {
+	if err := d.Set(shared.KeyAzureSQLDatabaseConfig, toAzureSQLConfig(slaDomain.ObjectSpecificConfigs.AzureSQLDatabaseDBConfig)); err != nil {
 		return diag.FromErr(err)
 	}
-	if err := d.Set(keyAzureSQLManagedInstanceConfig, toAzureSQLConfig(slaDomain.ObjectSpecificConfigs.AzureSQLManagedInstanceDBConfig)); err != nil {
+	if err := d.Set(shared.KeyAzureSQLManagedInstanceConfig, toAzureSQLConfig(slaDomain.ObjectSpecificConfigs.AzureSQLManagedInstanceDBConfig)); err != nil {
 		return diag.FromErr(err)
 	}
-	if err := d.Set(keyBackupType, string(slaDomain.BackupType)); err != nil {
+	if err := d.Set(shared.KeyBackupType, string(slaDomain.BackupType)); err != nil {
 		return diag.FromErr(err)
 	}
-	if err := d.Set(keyVMwareVMConfig, toVMwareVMConfig(slaDomain.ObjectSpecificConfigs.VMwareVMConfig)); err != nil {
+	if err := d.Set(shared.KeyVMwareVMConfig, toVMwareVMConfig(slaDomain.ObjectSpecificConfigs.VMwareVMConfig)); err != nil {
 		return diag.FromErr(err)
 	}
-	if err := d.Set(keySapHanaConfig, toSapHanaConfig(slaDomain.ObjectSpecificConfigs.SapHanaConfig)); err != nil {
+	if err := d.Set(shared.KeySapHanaConfig, toSapHanaConfig(slaDomain.ObjectSpecificConfigs.SapHanaConfig)); err != nil {
 		return diag.FromErr(err)
 	}
-	if err := d.Set(keyDB2Config, toDB2Config(slaDomain.ObjectSpecificConfigs.DB2Config)); err != nil {
+	if err := d.Set(shared.KeyDB2Config, toDB2Config(slaDomain.ObjectSpecificConfigs.DB2Config)); err != nil {
 		return diag.FromErr(err)
 	}
-	if err := d.Set(keyMSSQLConfig, toMssqlConfig(slaDomain.ObjectSpecificConfigs.MssqlConfig)); err != nil {
+	if err := d.Set(shared.KeyMSSQLConfig, toMssqlConfig(slaDomain.ObjectSpecificConfigs.MssqlConfig)); err != nil {
 		return diag.FromErr(err)
 	}
-	if err := d.Set(keyOracleConfig, toOracleConfig(slaDomain.ObjectSpecificConfigs.OracleConfig)); err != nil {
+	if err := d.Set(shared.KeyOracleConfig, toOracleConfig(slaDomain.ObjectSpecificConfigs.OracleConfig)); err != nil {
 		return diag.FromErr(err)
 	}
-	if err := d.Set(keyMongoConfig, toMongoConfig(slaDomain.ObjectSpecificConfigs.MongoConfig)); err != nil {
+	if err := d.Set(shared.KeyMongoConfig, toMongoConfig(slaDomain.ObjectSpecificConfigs.MongoConfig)); err != nil {
 		return diag.FromErr(err)
 	}
-	if err := d.Set(keyManagedVolumeConfig, toManagedVolumeConfig(slaDomain.ObjectSpecificConfigs.ManagedVolumeSlaConfig)); err != nil {
+	if err := d.Set(shared.KeyManagedVolumeConfig, toManagedVolumeConfig(slaDomain.ObjectSpecificConfigs.ManagedVolumeSlaConfig)); err != nil {
 		return diag.FromErr(err)
 	}
-	if err := d.Set(keyAzurePostgresFlexibleServerConfig,
+	if err := d.Set(shared.KeyAzurePostgresFlexibleServerConfig,
 		toAzurePostgresFlexibleServerConfig(slaDomain.ObjectSpecificConfigs.AzurePostgresFlexibleServerConfig)); err != nil {
 		return diag.FromErr(err)
 	}
-	if err := d.Set(keyPostgresDBClusterConfig, toPostgresDbClusterConfig(slaDomain.ObjectSpecificConfigs.PostgresDbClusterSlaConfig)); err != nil {
+	if err := d.Set(shared.KeyPostgresDBClusterConfig, toPostgresDbClusterConfig(slaDomain.ObjectSpecificConfigs.PostgresDbClusterSlaConfig)); err != nil {
 		return diag.FromErr(err)
 	}
-	if err := d.Set(keyMySQLDBConfig, toMysqldbConfig(slaDomain.ObjectSpecificConfigs.MysqldbSlaConfig)); err != nil {
+	if err := d.Set(shared.KeyMySQLDBConfig, toMysqldbConfig(slaDomain.ObjectSpecificConfigs.MysqldbSlaConfig)); err != nil {
 		return diag.FromErr(err)
 	}
-	if err := d.Set(keyInformixConfig, toInformixConfig(slaDomain.ObjectSpecificConfigs.InformixSlaConfig)); err != nil {
+	if err := d.Set(shared.KeyInformixConfig, toInformixConfig(slaDomain.ObjectSpecificConfigs.InformixSlaConfig)); err != nil {
 		return diag.FromErr(err)
 	}
-	if err := d.Set(keyGCPCloudSQLConfig, toGcpCloudSqlConfig(slaDomain.ObjectSpecificConfigs.GcpCloudSqlConfig)); err != nil {
+	if err := d.Set(shared.KeyGCPCloudSQLConfig, toGcpCloudSqlConfig(slaDomain.ObjectSpecificConfigs.GcpCloudSqlConfig)); err != nil {
 		return diag.FromErr(err)
 	}
-	if err := d.Set(keyNCDConfig, toNcdConfig(slaDomain.ObjectSpecificConfigs.NcdSlaConfig)); err != nil {
+	if err := d.Set(shared.KeyNCDConfig, toNcdConfig(slaDomain.ObjectSpecificConfigs.NcdSlaConfig)); err != nil {
 		return diag.FromErr(err)
 	}
 
 	// AWS S3 object type is supported in two ways, either using backup location specs, or
 	// using object specific configs if multiple backup locations are not enabled.
-	backupLocations, err := toBackupLocations(slaDomain, d.Get(keyBackupLocation).([]any))
+	backupLocations, err := toBackupLocations(slaDomain, d.Get(shared.KeyBackupLocation).([]any))
 	if err != nil {
 		return diag.FromErr(err)
 	}
-	if err := d.Set(keyBackupLocation, backupLocations); err != nil {
+	if err := d.Set(shared.KeyBackupLocation, backupLocations); err != nil {
 		return diag.FromErr(err)
 	}
 
@@ -2647,14 +2648,14 @@ func readSLADomain(ctx context.Context, d *schema.ResourceData, m any) diag.Diag
 	if err != nil {
 		return diag.FromErr(err)
 	}
-	if err := d.Set(keySnapshotWindow, snapshotWindow); err != nil {
+	if err := d.Set(shared.KeySnapshotWindow, snapshotWindow); err != nil {
 		return diag.FromErr(err)
 	}
 	firstFullSnapshot, err := toSnapshotWindow(slaDomain.FirstFullBackupWindows)
 	if err != nil {
 		return diag.FromErr(err)
 	}
-	if err := d.Set(keyFirstFullSnapshot, firstFullSnapshot); err != nil {
+	if err := d.Set(shared.KeyFirstFullSnapshot, firstFullSnapshot); err != nil {
 		return diag.FromErr(err)
 	}
 
@@ -2730,15 +2731,15 @@ func readSLADomain(ctx context.Context, d *schema.ResourceData, m any) diag.Diag
 			ReplicationPairs:                  replicationPairs,
 		})
 	}
-	if err := d.Set(keyReplicationSpec, toReplicationSpec(replicationSpecs)); err != nil {
+	if err := d.Set(shared.KeyReplicationSpec, toReplicationSpec(replicationSpecs)); err != nil {
 		return diag.FromErr(err)
 	}
-	if err := d.Set(keyRetentionLock, toRetentionLock(slaDomain)); err != nil {
+	if err := d.Set(shared.KeyRetentionLock, toRetentionLock(slaDomain)); err != nil {
 		return diag.FromErr(err)
 	}
 
 	if slaDomain.LocalRetentionLimit != nil {
-		if err := d.Set(keyLocalRetention, toLocalRetention(&gqlsla.RetentionDuration{
+		if err := d.Set(shared.KeyLocalRetention, toLocalRetention(&gqlsla.RetentionDuration{
 			Duration: slaDomain.LocalRetentionLimit.Duration,
 			Unit:     slaDomain.LocalRetentionLimit.Unit,
 		})); err != nil {
@@ -2751,7 +2752,7 @@ func readSLADomain(ctx context.Context, d *schema.ResourceData, m any) diag.Diag
 func deleteSLADomain(ctx context.Context, d *schema.ResourceData, m any) diag.Diagnostics {
 	tflog.Trace(ctx, "deleteSLADomain")
 
-	client, err := m.(*client).polaris()
+	client, err := m.(*shared.Client).Polaris()
 	if err != nil {
 		return diag.FromErr(err)
 	}
@@ -2801,7 +2802,7 @@ func deleteSLADomain(ctx context.Context, d *schema.ResourceData, m any) diag.Di
 func importSLADomain(ctx context.Context, d *schema.ResourceData, m any) ([]*schema.ResourceData, error) {
 	tflog.Trace(ctx, "importSLADomain")
 
-	client, err := m.(*client).polaris()
+	client, err := m.(*shared.Client).Polaris()
 	if err != nil {
 		return nil, err
 	}
@@ -2829,7 +2830,7 @@ func importSLADomain(ctx context.Context, d *schema.ResourceData, m any) ([]*sch
 }
 
 func fromAWSDynamoDBConfig(d *schema.ResourceData) (*gqlsla.AWSDynamoDBConfig, error) {
-	block, ok := d.GetOk(keyAWSDynamoDBConfig)
+	block, ok := d.GetOk(shared.KeyAWSDynamoDBConfig)
 	if !ok {
 		return nil, nil
 	}
@@ -2839,7 +2840,7 @@ func fromAWSDynamoDBConfig(d *schema.ResourceData) (*gqlsla.AWSDynamoDBConfig, e
 	}
 
 	dynamoDBConfig := block.([]any)[0].(map[string]any)
-	kmsAlias, ok := dynamoDBConfig[keyKMSAlias].(string)
+	kmsAlias, ok := dynamoDBConfig[shared.KeyKMSAlias].(string)
 	if !ok {
 		return nil, nil
 	}
@@ -2854,12 +2855,12 @@ func toAWSDynamoDBConfig(dynamoDBConfig *gqlsla.AWSDynamoDBConfig) []any {
 	}
 
 	return []any{map[string]any{
-		keyKMSAlias: dynamoDBConfig.KMSAliasForPrimaryBackup,
+		shared.KeyKMSAlias: dynamoDBConfig.KMSAliasForPrimaryBackup,
 	}}
 }
 
 func fromAWSRDSConfig(d *schema.ResourceData) (*gqlsla.AWSRDSConfig, error) {
-	block, ok := d.GetOk(keyAWSRDSConfig)
+	block, ok := d.GetOk(shared.KeyAWSRDSConfig)
 	if !ok {
 		return nil, nil
 	}
@@ -2867,8 +2868,8 @@ func fromAWSRDSConfig(d *schema.ResourceData) (*gqlsla.AWSRDSConfig, error) {
 	rdsConfig := block.([]any)[0].(map[string]any)
 	return &gqlsla.AWSRDSConfig{
 		LogRetention: gqlsla.RetentionDuration{
-			Duration: rdsConfig[keyLogRetention].(int),
-			Unit:     gqlsla.RetentionUnit(rdsConfig[keyLogRetentionUnit].(string)),
+			Duration: rdsConfig[shared.KeyLogRetention].(int),
+			Unit:     gqlsla.RetentionUnit(rdsConfig[shared.KeyLogRetentionUnit].(string)),
 		},
 	}, nil
 }
@@ -2879,8 +2880,8 @@ func toAWSRDSConfig(rdsConfig *gqlsla.AWSRDSConfig) []any {
 	}
 
 	return []any{map[string]any{
-		keyLogRetention:     rdsConfig.LogRetention.Duration,
-		keyLogRetentionUnit: rdsConfig.LogRetention.Unit,
+		shared.KeyLogRetention:     rdsConfig.LogRetention.Duration,
+		shared.KeyLogRetentionUnit: rdsConfig.LogRetention.Unit,
 	}}
 }
 
@@ -2891,7 +2892,7 @@ func fromAWSS3Config(locations []any) (*gqlsla.AWSS3Config, error) {
 	if len(locations) > 1 {
 		return nil, fmt.Errorf("multiple backup locations not supported")
 	}
-	groupID, err := uuid.Parse(locations[0].(map[string]any)[keyArchivalGroupID].(string))
+	groupID, err := uuid.Parse(locations[0].(map[string]any)[shared.KeyArchivalGroupID].(string))
 	if err != nil {
 		return nil, err
 	}
@@ -2901,13 +2902,13 @@ func fromAWSS3Config(locations []any) (*gqlsla.AWSS3Config, error) {
 }
 
 func fromAzureBlobConfig(d *schema.ResourceData) (*gqlsla.AzureBlobConfig, error) {
-	block, ok := d.GetOk(keyAzureBlobConfig)
+	block, ok := d.GetOk(shared.KeyAzureBlobConfig)
 	if !ok {
 		return nil, nil
 	}
 
 	blobConfig := block.([]any)[0].(map[string]any)
-	archivalLocationID, err := uuid.Parse(blobConfig[keyArchivalLocationID].(string))
+	archivalLocationID, err := uuid.Parse(blobConfig[shared.KeyArchivalLocationID].(string))
 	if err != nil {
 		return nil, err
 	}
@@ -2930,18 +2931,18 @@ func ltrConfigSchema() *schema.Schema {
 			"snapshot schedule. When omitted, the SLA is a V2 (Rubrik-managed) SLA.",
 		Elem: &schema.Resource{
 			Schema: map[string]*schema.Schema{
-				keyWeeklyRetention:  ltrRetentionSchema("weekly"),
-				keyMonthlyRetention: ltrRetentionSchema("monthly"),
-				keyYearlyRetention: {
+				shared.KeyWeeklyRetention:  ltrRetentionSchema("weekly"),
+				shared.KeyMonthlyRetention: ltrRetentionSchema("monthly"),
+				shared.KeyYearlyRetention: {
 					Type:        schema.TypeList,
 					Optional:    true,
 					MaxItems:    1,
 					Description: "The yearly Azure SQL long-term retention.",
 					Elem: &schema.Resource{
 						Schema: map[string]*schema.Schema{
-							keyRetention:     ltrRetentionValueSchema(),
-							keyRetentionUnit: ltrRetentionUnitSchema(),
-							keyWeekOfYear: {
+							shared.KeyRetention:     ltrRetentionValueSchema(),
+							shared.KeyRetentionUnit: ltrRetentionUnitSchema(),
+							shared.KeyWeekOfYear: {
 								Type:         schema.TypeInt,
 								Required:     true,
 								ValidateFunc: validation.IntBetween(1, 52),
@@ -2965,8 +2966,8 @@ func ltrRetentionSchema(period string) *schema.Schema {
 		Description: "The " + period + " Azure SQL long-term retention.",
 		Elem: &schema.Resource{
 			Schema: map[string]*schema.Schema{
-				keyRetention:     ltrRetentionValueSchema(),
-				keyRetentionUnit: ltrRetentionUnitSchema(),
+				shared.KeyRetention:     ltrRetentionValueSchema(),
+				shared.KeyRetentionUnit: ltrRetentionUnitSchema(),
 			},
 		},
 	}
@@ -3113,8 +3114,8 @@ func validateAzureSQLSLA(name string, config *gqlsla.AzureDBConfig, schedule gql
 func slaDomainCustomizeDiff(ctx context.Context, d *schema.ResourceDiff, m any) error {
 	// Note, this runs on create as well as update, so it must not be placed
 	// behind a d.Id() check.
-	blocks, _ := d.Get(keyAzurePostgresFlexibleServerConfig).([]any)
-	objectTypes, _ := d.Get(keyObjectTypes).(*schema.Set)
+	blocks, _ := d.Get(shared.KeyAzurePostgresFlexibleServerConfig).([]any)
+	objectTypes, _ := d.Get(shared.KeyObjectTypes).(*schema.Set)
 	if err := validateAzurePostgresFlexibleServerConfig(len(blocks) > 0, objectTypes); err != nil {
 		return err
 	}
@@ -3129,33 +3130,33 @@ func slaDomainCustomizeDiff(ctx context.Context, d *schema.ResourceDiff, m any) 
 	// then left to the CustomizeDiff run made when the plan is finalized
 	// during apply. A schedule frequency that is not yet known reads as 0,
 	// which passes the checks, for the same reason.
-	if objectTypes != nil && objectTypes.Contains(string(gqlsla.ObjectGCPBigQuery)) && d.NewValueKnown(keyBackupLocation) {
+	if objectTypes != nil && objectTypes.Contains(string(gqlsla.ObjectGCPBigQuery)) && d.NewValueKnown(shared.KeyBackupLocation) {
 		var schedule gqlsla.SnapshotSchedule
-		if gcpBigQueryPlannedBlockCount(d, keyMinuteSchedule) > 0 {
+		if gcpBigQueryPlannedBlockCount(d, shared.KeyMinuteSchedule) > 0 {
 			schedule.Minute = &gqlsla.MinuteSnapshotSchedule{}
 		}
-		if frequency, ok := gcpBigQueryPlannedFrequency(d, keyHourlySchedule); ok {
+		if frequency, ok := gcpBigQueryPlannedFrequency(d, shared.KeyHourlySchedule); ok {
 			schedule.Hourly = &gqlsla.HourlySnapshotSchedule{BasicSchedule: gqlsla.BasicSnapshotSchedule{Frequency: frequency}}
 		}
-		if frequency, ok := gcpBigQueryPlannedFrequency(d, keyDailySchedule); ok {
+		if frequency, ok := gcpBigQueryPlannedFrequency(d, shared.KeyDailySchedule); ok {
 			schedule.Daily = &gqlsla.DailySnapshotSchedule{BasicSchedule: gqlsla.BasicSnapshotSchedule{Frequency: frequency}}
 		}
-		if frequency, ok := gcpBigQueryPlannedFrequency(d, keyWeeklySchedule); ok {
+		if frequency, ok := gcpBigQueryPlannedFrequency(d, shared.KeyWeeklySchedule); ok {
 			schedule.Weekly = &gqlsla.WeeklySnapshotSchedule{BasicSchedule: gqlsla.BasicSnapshotSchedule{Frequency: frequency}}
 		}
-		if gcpBigQueryPlannedBlockCount(d, keyMonthlySchedule) > 0 {
+		if gcpBigQueryPlannedBlockCount(d, shared.KeyMonthlySchedule) > 0 {
 			schedule.Monthly = &gqlsla.MonthlySnapshotSchedule{}
 		}
-		if gcpBigQueryPlannedBlockCount(d, keyQuarterlySchedule) > 0 {
+		if gcpBigQueryPlannedBlockCount(d, shared.KeyQuarterlySchedule) > 0 {
 			schedule.Quarterly = &gqlsla.QuarterlySnapshotSchedule{}
 		}
-		if gcpBigQueryPlannedBlockCount(d, keyYearlySchedule) > 0 {
+		if gcpBigQueryPlannedBlockCount(d, shared.KeyYearlySchedule) > 0 {
 			schedule.Yearly = &gqlsla.YearlySnapshotSchedule{}
 		}
 
 		err := validateGCPBigQueryObjectType(objectTypes.List(), schedule,
-			gcpBigQueryPlannedBlockCount(d, keyBackupLocation), gcpBigQueryPlannedBlockCount(d, keyArchival),
-			gcpBigQueryPlannedBlockCount(d, keyReplicationSpec))
+			gcpBigQueryPlannedBlockCount(d, shared.KeyBackupLocation), gcpBigQueryPlannedBlockCount(d, shared.KeyArchival),
+			gcpBigQueryPlannedBlockCount(d, shared.KeyReplicationSpec))
 		if err != nil {
 			return err
 		}
@@ -3165,7 +3166,7 @@ func slaDomainCustomizeDiff(ctx context.Context, d *schema.ResourceDiff, m any) 
 	// Creating a new SLA domain with any backup service is allowed, so the
 	// check is scoped rather than returning early for the whole function.
 	if d.Id() != "" {
-		for _, key := range []string{keyAzureSQLDatabaseConfig, keyAzureSQLManagedInstanceConfig} {
+		for _, key := range []string{shared.KeyAzureSQLDatabaseConfig, shared.KeyAzureSQLManagedInstanceConfig} {
 			o, n := d.GetChange(key)
 			oList, _ := o.([]any)
 			nList, _ := n.([]any)
@@ -3194,7 +3195,7 @@ func configHasLTRConfig(v any) bool {
 	if !ok {
 		return false
 	}
-	ltr, ok := block[keyLTRConfig].([]any)
+	ltr, ok := block[shared.KeyLTRConfig].([]any)
 	return ok && len(ltr) > 0 && ltr[0] != nil
 }
 
@@ -3211,8 +3212,8 @@ func validateAzurePostgresFlexibleServerConfig(configPresent bool, objectTypes *
 		return nil
 	}
 	if objectTypes == nil || !objectTypes.Contains(string(gqlsla.ObjectAzurePostgresFlexibleServer)) {
-		return fmt.Errorf("%s is only valid when %s is %s", keyAzurePostgresFlexibleServerConfig,
-			keyObjectTypes, gqlsla.ObjectAzurePostgresFlexibleServer)
+		return fmt.Errorf("%s is only valid when %s is %s", shared.KeyAzurePostgresFlexibleServerConfig,
+			shared.KeyObjectTypes, gqlsla.ObjectAzurePostgresFlexibleServer)
 	}
 
 	return nil
@@ -3256,12 +3257,12 @@ func validateAWSConfigObjectType(objectTypeList []any, schedule gqlsla.SnapshotS
 // finalized during apply.
 func awsConfigScheduleFromDiff(d *schema.ResourceDiff) gqlsla.SnapshotSchedule {
 	var schedule gqlsla.SnapshotSchedule
-	if blocks, _ := d.Get(keyMinuteSchedule).([]any); len(blocks) > 0 {
+	if blocks, _ := d.Get(shared.KeyMinuteSchedule).([]any); len(blocks) > 0 {
 		schedule.Minute = &gqlsla.MinuteSnapshotSchedule{}
 	}
-	if blocks, _ := d.Get(keyHourlySchedule).([]any); len(blocks) > 0 && d.NewValueKnown(keyHourlySchedule+".0."+keyFrequency) {
+	if blocks, _ := d.Get(shared.KeyHourlySchedule).([]any); len(blocks) > 0 && d.NewValueKnown(shared.KeyHourlySchedule+".0."+shared.KeyFrequency) {
 		if block, ok := blocks[0].(map[string]any); ok {
-			frequency, _ := block[keyFrequency].(int)
+			frequency, _ := block[shared.KeyFrequency].(int)
 			schedule.Hourly = &gqlsla.HourlySnapshotSchedule{
 				BasicSchedule: gqlsla.BasicSnapshotSchedule{Frequency: frequency},
 			}
@@ -3272,7 +3273,7 @@ func awsConfigScheduleFromDiff(d *schema.ResourceDiff) gqlsla.SnapshotSchedule {
 
 // backupLocationCount returns the number of planned backup_location blocks.
 func backupLocationCount(d *schema.ResourceDiff) int {
-	blocks, _ := d.Get(keyBackupLocation).([]any)
+	blocks, _ := d.Get(shared.KeyBackupLocation).([]any)
 	return len(blocks)
 }
 
@@ -3345,7 +3346,7 @@ func gcpBigQueryPlannedFrequency(d *schema.ResourceDiff, key string) (int, bool)
 		return 0, false
 	}
 	block, _ := blocks[0].(map[string]any)
-	frequency, _ := block[keyFrequency].(int)
+	frequency, _ := block[shared.KeyFrequency].(int)
 	return frequency, true
 }
 
@@ -3411,8 +3412,8 @@ func fromAzureSQLConfig(d *schema.ResourceData, key string) (*gqlsla.AzureDBConf
 
 	sqlConfig := block.([]any)[0].(map[string]any)
 	return &gqlsla.AzureDBConfig{
-		LogRetentionInDays: sqlConfig[keyLogRetention].(int),
-		LTRConfig:          fromLTRConfig(sqlConfig[keyLTRConfig].([]any)),
+		LogRetentionInDays: sqlConfig[shared.KeyLogRetention].(int),
+		LTRConfig:          fromLTRConfig(sqlConfig[shared.KeyLTRConfig].([]any)),
 	}, nil
 }
 
@@ -3425,18 +3426,18 @@ func fromLTRConfig(block []any) *gqlsla.AzureSQLLTRConfig {
 
 	ltr := block[0].(map[string]any)
 	config := &gqlsla.AzureSQLLTRConfig{
-		WeeklyBackupRetention:  fromLTRRetention(ltr[keyWeeklyRetention].([]any)),
-		MonthlyBackupRetention: fromLTRRetention(ltr[keyMonthlyRetention].([]any)),
+		WeeklyBackupRetention:  fromLTRRetention(ltr[shared.KeyWeeklyRetention].([]any)),
+		MonthlyBackupRetention: fromLTRRetention(ltr[shared.KeyMonthlyRetention].([]any)),
 	}
 
-	if yearly := ltr[keyYearlyRetention].([]any); len(yearly) > 0 && yearly[0] != nil {
+	if yearly := ltr[shared.KeyYearlyRetention].([]any); len(yearly) > 0 && yearly[0] != nil {
 		y := yearly[0].(map[string]any)
 		config.YearlyBackupRetention = &gqlsla.AzureSQLYearlyLTRRetention{
 			Retention: gqlsla.AzureSQLLTRRetention{
-				Retention:     y[keyRetention].(int),
-				RetentionUnit: gqlsla.RetentionUnit(y[keyRetentionUnit].(string)),
+				Retention:     y[shared.KeyRetention].(int),
+				RetentionUnit: gqlsla.RetentionUnit(y[shared.KeyRetentionUnit].(string)),
 			},
-			WeekOfYear: y[keyWeekOfYear].(int),
+			WeekOfYear: y[shared.KeyWeekOfYear].(int),
 		}
 	}
 
@@ -3451,8 +3452,8 @@ func fromLTRRetention(block []any) *gqlsla.AzureSQLLTRRetention {
 
 	r := block[0].(map[string]any)
 	return &gqlsla.AzureSQLLTRRetention{
-		Retention:     r[keyRetention].(int),
-		RetentionUnit: gqlsla.RetentionUnit(r[keyRetentionUnit].(string)),
+		Retention:     r[shared.KeyRetention].(int),
+		RetentionUnit: gqlsla.RetentionUnit(r[shared.KeyRetentionUnit].(string)),
 	}
 }
 
@@ -3462,8 +3463,8 @@ func toAzureSQLConfig(sqlConfig *gqlsla.AzureDBConfig) []any {
 	}
 
 	return []any{map[string]any{
-		keyLogRetention: sqlConfig.LogRetentionInDays,
-		keyLTRConfig:    toLTRConfig(sqlConfig.LTRConfig),
+		shared.KeyLogRetention: sqlConfig.LogRetentionInDays,
+		shared.KeyLTRConfig:    toLTRConfig(sqlConfig.LTRConfig),
 	}}
 }
 
@@ -3474,14 +3475,14 @@ func toLTRConfig(ltr *gqlsla.AzureSQLLTRConfig) []any {
 	}
 
 	block := map[string]any{
-		keyWeeklyRetention:  toLTRRetention(ltr.WeeklyBackupRetention),
-		keyMonthlyRetention: toLTRRetention(ltr.MonthlyBackupRetention),
+		shared.KeyWeeklyRetention:  toLTRRetention(ltr.WeeklyBackupRetention),
+		shared.KeyMonthlyRetention: toLTRRetention(ltr.MonthlyBackupRetention),
 	}
 	if ltr.YearlyBackupRetention != nil {
-		block[keyYearlyRetention] = []any{map[string]any{
-			keyRetention:     ltr.YearlyBackupRetention.Retention.Retention,
-			keyRetentionUnit: string(ltr.YearlyBackupRetention.Retention.RetentionUnit),
-			keyWeekOfYear:    ltr.YearlyBackupRetention.WeekOfYear,
+		block[shared.KeyYearlyRetention] = []any{map[string]any{
+			shared.KeyRetention:     ltr.YearlyBackupRetention.Retention.Retention,
+			shared.KeyRetentionUnit: string(ltr.YearlyBackupRetention.Retention.RetentionUnit),
+			shared.KeyWeekOfYear:    ltr.YearlyBackupRetention.WeekOfYear,
 		}}
 	}
 
@@ -3495,13 +3496,13 @@ func toLTRRetention(r *gqlsla.AzureSQLLTRRetention) []any {
 	}
 
 	return []any{map[string]any{
-		keyRetention:     r.Retention,
-		keyRetentionUnit: string(r.RetentionUnit),
+		shared.KeyRetention:     r.Retention,
+		shared.KeyRetentionUnit: string(r.RetentionUnit),
 	}}
 }
 
 func fromVMwareVMConfig(d *schema.ResourceData) (*gqlsla.VMwareVMConfig, error) {
-	block, ok := d.GetOk(keyVMwareVMConfig)
+	block, ok := d.GetOk(shared.KeyVMwareVMConfig)
 	if !ok {
 		return nil, nil
 	}
@@ -3512,7 +3513,7 @@ func fromVMwareVMConfig(d *schema.ResourceData) (*gqlsla.VMwareVMConfig, error) 
 
 	vmwareConfig := block.([]any)[0].(map[string]any)
 	return &gqlsla.VMwareVMConfig{
-		LogRetentionSeconds: int64(vmwareConfig[keyLogRetention].(int)),
+		LogRetentionSeconds: int64(vmwareConfig[shared.KeyLogRetention].(int)),
 	}, nil
 }
 
@@ -3522,12 +3523,12 @@ func toVMwareVMConfig(vmwareConfig *gqlsla.VMwareVMConfig) []any {
 	}
 
 	return []any{map[string]any{
-		keyLogRetention: int(vmwareConfig.LogRetentionSeconds),
+		shared.KeyLogRetention: int(vmwareConfig.LogRetentionSeconds),
 	}}
 }
 
 func fromSapHanaConfig(d *schema.ResourceData) (*gqlsla.SapHanaConfig, error) {
-	block, ok := d.GetOk(keySapHanaConfig)
+	block, ok := d.GetOk(shared.KeySapHanaConfig)
 	if !ok {
 		return nil, nil
 	}
@@ -3539,35 +3540,35 @@ func fromSapHanaConfig(d *schema.ResourceData) (*gqlsla.SapHanaConfig, error) {
 	config := block.([]any)[0].(map[string]any)
 	sapHanaConfig := &gqlsla.SapHanaConfig{}
 
-	if freq, ok := config[keyIncrementalFrequency].(int); ok && freq > 0 {
+	if freq, ok := config[shared.KeyIncrementalFrequency].(int); ok && freq > 0 {
 		sapHanaConfig.IncrementalFrequency = gqlsla.RetentionDuration{
 			Duration: freq,
-			Unit:     gqlsla.RetentionUnit(config[keyIncrementalFrequencyUnit].(string)),
+			Unit:     gqlsla.RetentionUnit(config[shared.KeyIncrementalFrequencyUnit].(string)),
 		}
 	}
-	if ret, ok := config[keyLogRetention].(int); ok && ret > 0 {
+	if ret, ok := config[shared.KeyLogRetention].(int); ok && ret > 0 {
 		sapHanaConfig.LogRetention = gqlsla.RetentionDuration{
 			Duration: ret,
-			Unit:     gqlsla.RetentionUnit(config[keyLogRetentionUnit].(string)),
+			Unit:     gqlsla.RetentionUnit(config[shared.KeyLogRetentionUnit].(string)),
 		}
 	}
-	if freq, ok := config[keyDifferentialFrequency].(int); ok && freq > 0 {
+	if freq, ok := config[shared.KeyDifferentialFrequency].(int); ok && freq > 0 {
 		sapHanaConfig.DifferentialFrequency = gqlsla.RetentionDuration{
 			Duration: freq,
-			Unit:     gqlsla.RetentionUnit(config[keyDifferentialFrequencyUnit].(string)),
+			Unit:     gqlsla.RetentionUnit(config[shared.KeyDifferentialFrequencyUnit].(string)),
 		}
 	}
 
-	if snapConfig, ok := config[keyStorageSnapshotConfig].([]any); ok && len(snapConfig) > 0 && snapConfig[0] != nil {
+	if snapConfig, ok := config[shared.KeyStorageSnapshotConfig].([]any); ok && len(snapConfig) > 0 && snapConfig[0] != nil {
 		snap := snapConfig[0].(map[string]any)
 		sapHanaConfig.StorageSnapshotConfig = &gqlsla.SapHanaStorageSnapshotConfig{
 			Frequency: gqlsla.RetentionDuration{
-				Duration: snap[keyFrequency].(int),
-				Unit:     gqlsla.RetentionUnit(snap[keyFrequencyUnit].(string)),
+				Duration: snap[shared.KeyFrequency].(int),
+				Unit:     gqlsla.RetentionUnit(snap[shared.KeyFrequencyUnit].(string)),
 			},
 			Retention: gqlsla.RetentionDuration{
-				Duration: snap[keyRetention].(int),
-				Unit:     gqlsla.RetentionUnit(snap[keyRetentionUnit].(string)),
+				Duration: snap[shared.KeyRetention].(int),
+				Unit:     gqlsla.RetentionUnit(snap[shared.KeyRetentionUnit].(string)),
 			},
 		}
 	}
@@ -3584,28 +3585,28 @@ func toSapHanaConfig(config *gqlsla.SapHanaConfig) []any {
 	// matching duration is unset. The Default is injected during plan, not
 	// during d.Set(), so state must carry the same value after refresh.
 	result := map[string]any{
-		keyIncrementalFrequencyUnit:  string(gqlsla.Days),
-		keyLogRetentionUnit:          string(gqlsla.Days),
-		keyDifferentialFrequencyUnit: string(gqlsla.Days),
+		shared.KeyIncrementalFrequencyUnit:  string(gqlsla.Days),
+		shared.KeyLogRetentionUnit:          string(gqlsla.Days),
+		shared.KeyDifferentialFrequencyUnit: string(gqlsla.Days),
 	}
 	if config.IncrementalFrequency.Duration > 0 {
-		result[keyIncrementalFrequency] = config.IncrementalFrequency.Duration
-		result[keyIncrementalFrequencyUnit] = string(config.IncrementalFrequency.Unit)
+		result[shared.KeyIncrementalFrequency] = config.IncrementalFrequency.Duration
+		result[shared.KeyIncrementalFrequencyUnit] = string(config.IncrementalFrequency.Unit)
 	}
 	if config.LogRetention.Duration > 0 {
-		result[keyLogRetention] = config.LogRetention.Duration
-		result[keyLogRetentionUnit] = string(config.LogRetention.Unit)
+		result[shared.KeyLogRetention] = config.LogRetention.Duration
+		result[shared.KeyLogRetentionUnit] = string(config.LogRetention.Unit)
 	}
 	if config.DifferentialFrequency.Duration > 0 {
-		result[keyDifferentialFrequency] = config.DifferentialFrequency.Duration
-		result[keyDifferentialFrequencyUnit] = string(config.DifferentialFrequency.Unit)
+		result[shared.KeyDifferentialFrequency] = config.DifferentialFrequency.Duration
+		result[shared.KeyDifferentialFrequencyUnit] = string(config.DifferentialFrequency.Unit)
 	}
 	if c := config.StorageSnapshotConfig; c != nil && (c.Frequency.Duration > 0 || c.Retention.Duration > 0) {
-		result[keyStorageSnapshotConfig] = []any{map[string]any{
-			keyFrequency:     c.Frequency.Duration,
-			keyFrequencyUnit: string(c.Frequency.Unit),
-			keyRetention:     c.Retention.Duration,
-			keyRetentionUnit: string(c.Retention.Unit),
+		result[shared.KeyStorageSnapshotConfig] = []any{map[string]any{
+			shared.KeyFrequency:     c.Frequency.Duration,
+			shared.KeyFrequencyUnit: string(c.Frequency.Unit),
+			shared.KeyRetention:     c.Retention.Duration,
+			shared.KeyRetentionUnit: string(c.Retention.Unit),
 		}}
 	}
 
@@ -3613,7 +3614,7 @@ func toSapHanaConfig(config *gqlsla.SapHanaConfig) []any {
 }
 
 func fromDB2Config(d *schema.ResourceData) (*gqlsla.DB2Config, error) {
-	block, ok := d.GetOk(keyDB2Config)
+	block, ok := d.GetOk(shared.KeyDB2Config)
 	if !ok {
 		return nil, nil
 	}
@@ -3625,25 +3626,25 @@ func fromDB2Config(d *schema.ResourceData) (*gqlsla.DB2Config, error) {
 	config := block.([]any)[0].(map[string]any)
 	db2Config := &gqlsla.DB2Config{}
 
-	if freq, ok := config[keyIncrementalFrequency].(int); ok && freq > 0 {
+	if freq, ok := config[shared.KeyIncrementalFrequency].(int); ok && freq > 0 {
 		db2Config.IncrementalFrequency = gqlsla.RetentionDuration{
 			Duration: freq,
-			Unit:     gqlsla.RetentionUnit(config[keyIncrementalFrequencyUnit].(string)),
+			Unit:     gqlsla.RetentionUnit(config[shared.KeyIncrementalFrequencyUnit].(string)),
 		}
 	}
-	if ret, ok := config[keyLogRetention].(int); ok && ret > 0 {
+	if ret, ok := config[shared.KeyLogRetention].(int); ok && ret > 0 {
 		db2Config.LogRetention = gqlsla.RetentionDuration{
 			Duration: ret,
-			Unit:     gqlsla.RetentionUnit(config[keyLogRetentionUnit].(string)),
+			Unit:     gqlsla.RetentionUnit(config[shared.KeyLogRetentionUnit].(string)),
 		}
 	}
-	if freq, ok := config[keyDifferentialFrequency].(int); ok && freq > 0 {
+	if freq, ok := config[shared.KeyDifferentialFrequency].(int); ok && freq > 0 {
 		db2Config.DifferentialFrequency = gqlsla.RetentionDuration{
 			Duration: freq,
-			Unit:     gqlsla.RetentionUnit(config[keyDifferentialFrequencyUnit].(string)),
+			Unit:     gqlsla.RetentionUnit(config[shared.KeyDifferentialFrequencyUnit].(string)),
 		}
 	}
-	if method, ok := config[keyLogArchivalMethod].(string); ok && method != "" {
+	if method, ok := config[shared.KeyLogArchivalMethod].(string); ok && method != "" {
 		db2Config.LogArchivalMethod = gqlsla.Db2LogArchivalMethod(method)
 	}
 
@@ -3656,31 +3657,31 @@ func toDB2Config(config *gqlsla.DB2Config) []any {
 	}
 
 	result := map[string]any{
-		keyIncrementalFrequencyUnit:  string(gqlsla.Days),
-		keyLogRetentionUnit:          string(gqlsla.Days),
-		keyDifferentialFrequencyUnit: string(gqlsla.Days),
+		shared.KeyIncrementalFrequencyUnit:  string(gqlsla.Days),
+		shared.KeyLogRetentionUnit:          string(gqlsla.Days),
+		shared.KeyDifferentialFrequencyUnit: string(gqlsla.Days),
 	}
 	if config.IncrementalFrequency.Duration > 0 {
-		result[keyIncrementalFrequency] = config.IncrementalFrequency.Duration
-		result[keyIncrementalFrequencyUnit] = string(config.IncrementalFrequency.Unit)
+		result[shared.KeyIncrementalFrequency] = config.IncrementalFrequency.Duration
+		result[shared.KeyIncrementalFrequencyUnit] = string(config.IncrementalFrequency.Unit)
 	}
 	if config.LogRetention.Duration > 0 {
-		result[keyLogRetention] = config.LogRetention.Duration
-		result[keyLogRetentionUnit] = string(config.LogRetention.Unit)
+		result[shared.KeyLogRetention] = config.LogRetention.Duration
+		result[shared.KeyLogRetentionUnit] = string(config.LogRetention.Unit)
 	}
 	if config.DifferentialFrequency.Duration > 0 {
-		result[keyDifferentialFrequency] = config.DifferentialFrequency.Duration
-		result[keyDifferentialFrequencyUnit] = string(config.DifferentialFrequency.Unit)
+		result[shared.KeyDifferentialFrequency] = config.DifferentialFrequency.Duration
+		result[shared.KeyDifferentialFrequencyUnit] = string(config.DifferentialFrequency.Unit)
 	}
 	if config.LogArchivalMethod != "" {
-		result[keyLogArchivalMethod] = string(config.LogArchivalMethod)
+		result[shared.KeyLogArchivalMethod] = string(config.LogArchivalMethod)
 	}
 
 	return []any{result}
 }
 
 func fromMssqlConfig(d *schema.ResourceData) (*gqlsla.MssqlConfig, error) {
-	block, ok := d.GetOk(keyMSSQLConfig)
+	block, ok := d.GetOk(shared.KeyMSSQLConfig)
 	if !ok {
 		return nil, nil
 	}
@@ -3692,12 +3693,12 @@ func fromMssqlConfig(d *schema.ResourceData) (*gqlsla.MssqlConfig, error) {
 	config := block.([]any)[0].(map[string]any)
 	return &gqlsla.MssqlConfig{
 		Frequency: gqlsla.RetentionDuration{
-			Duration: config[keyFrequency].(int),
-			Unit:     gqlsla.RetentionUnit(config[keyFrequencyUnit].(string)),
+			Duration: config[shared.KeyFrequency].(int),
+			Unit:     gqlsla.RetentionUnit(config[shared.KeyFrequencyUnit].(string)),
 		},
 		LogRetention: gqlsla.RetentionDuration{
-			Duration: config[keyLogRetention].(int),
-			Unit:     gqlsla.RetentionUnit(config[keyLogRetentionUnit].(string)),
+			Duration: config[shared.KeyLogRetention].(int),
+			Unit:     gqlsla.RetentionUnit(config[shared.KeyLogRetentionUnit].(string)),
 		},
 	}, nil
 }
@@ -3708,15 +3709,15 @@ func toMssqlConfig(config *gqlsla.MssqlConfig) []any {
 	}
 
 	return []any{map[string]any{
-		keyFrequency:        config.Frequency.Duration,
-		keyFrequencyUnit:    config.Frequency.Unit,
-		keyLogRetention:     config.LogRetention.Duration,
-		keyLogRetentionUnit: config.LogRetention.Unit,
+		shared.KeyFrequency:        config.Frequency.Duration,
+		shared.KeyFrequencyUnit:    config.Frequency.Unit,
+		shared.KeyLogRetention:     config.LogRetention.Duration,
+		shared.KeyLogRetentionUnit: config.LogRetention.Unit,
 	}}
 }
 
 func fromOracleConfig(d *schema.ResourceData) (*gqlsla.OracleConfig, error) {
-	block, ok := d.GetOk(keyOracleConfig)
+	block, ok := d.GetOk(shared.KeyOracleConfig)
 	if !ok {
 		return nil, nil
 	}
@@ -3728,23 +3729,23 @@ func fromOracleConfig(d *schema.ResourceData) (*gqlsla.OracleConfig, error) {
 	config := block.([]any)[0].(map[string]any)
 	oracleConfig := &gqlsla.OracleConfig{
 		Frequency: gqlsla.RetentionDuration{
-			Duration: config[keyFrequency].(int),
-			Unit:     gqlsla.RetentionUnit(config[keyFrequencyUnit].(string)),
+			Duration: config[shared.KeyFrequency].(int),
+			Unit:     gqlsla.RetentionUnit(config[shared.KeyFrequencyUnit].(string)),
 		},
 		LogRetention: gqlsla.RetentionDuration{
-			Duration: config[keyLogRetention].(int),
-			Unit:     gqlsla.RetentionUnit(config[keyLogRetentionUnit].(string)),
+			Duration: config[shared.KeyLogRetention].(int),
+			Unit:     gqlsla.RetentionUnit(config[shared.KeyLogRetentionUnit].(string)),
 		},
 	}
 
-	if hostRet, ok := config[keyHostLogRetention].(int); ok && hostRet > 0 {
+	if hostRet, ok := config[shared.KeyHostLogRetention].(int); ok && hostRet > 0 {
 		oracleConfig.HostLogRetention = gqlsla.RetentionDuration{
 			Duration: hostRet,
-			Unit:     gqlsla.RetentionUnit(config[keyHostLogRetentionUnit].(string)),
+			Unit:     gqlsla.RetentionUnit(config[shared.KeyHostLogRetentionUnit].(string)),
 		}
 	}
 
-	if retainIndefinitely, _ := config[keyRetainArchiveLogsIndefinitely].(bool); retainIndefinitely {
+	if retainIndefinitely, _ := config[shared.KeyRetainArchiveLogsIndefinitely].(bool); retainIndefinitely {
 		// -2/Minute is a CDM-specific sentinel meaning "retain all archived redo logs indefinitely".
 		oracleConfig.HostLogRetention = gqlsla.RetentionDuration{
 			Duration: -2,
@@ -3761,30 +3762,30 @@ func toOracleConfig(config *gqlsla.OracleConfig) []any {
 	}
 
 	result := map[string]any{
-		keyFrequency:                     config.Frequency.Duration,
-		keyFrequencyUnit:                 string(config.Frequency.Unit),
-		keyLogRetention:                  config.LogRetention.Duration,
-		keyLogRetentionUnit:              string(config.LogRetention.Unit),
-		keyHostLogRetentionUnit:          string(gqlsla.Days),
-		keyRetainArchiveLogsIndefinitely: false,
+		shared.KeyFrequency:                     config.Frequency.Duration,
+		shared.KeyFrequencyUnit:                 string(config.Frequency.Unit),
+		shared.KeyLogRetention:                  config.LogRetention.Duration,
+		shared.KeyLogRetentionUnit:              string(config.LogRetention.Unit),
+		shared.KeyHostLogRetentionUnit:          string(gqlsla.Days),
+		shared.KeyRetainArchiveLogsIndefinitely: false,
 	}
 
 	switch config.HostLogRetention.Duration {
 	case -2:
 		// -2 is a CDM-specific sentinel meaning "retain all archived redo logs indefinitely".
-		result[keyRetainArchiveLogsIndefinitely] = true
+		result[shared.KeyRetainArchiveLogsIndefinitely] = true
 	case 0:
 		// not set — leave absent
 	default:
-		result[keyHostLogRetention] = config.HostLogRetention.Duration
-		result[keyHostLogRetentionUnit] = string(config.HostLogRetention.Unit)
+		result[shared.KeyHostLogRetention] = config.HostLogRetention.Duration
+		result[shared.KeyHostLogRetentionUnit] = string(config.HostLogRetention.Unit)
 	}
 
 	return []any{result}
 }
 
 func fromMongoConfig(d *schema.ResourceData) (*gqlsla.MongoConfig, error) {
-	block, ok := d.GetOk(keyMongoConfig)
+	block, ok := d.GetOk(shared.KeyMongoConfig)
 	if !ok {
 		return nil, nil
 	}
@@ -3796,12 +3797,12 @@ func fromMongoConfig(d *schema.ResourceData) (*gqlsla.MongoConfig, error) {
 	config := block.([]any)[0].(map[string]any)
 	return &gqlsla.MongoConfig{
 		LogFrequency: gqlsla.RetentionDuration{
-			Duration: config[keyFrequency].(int),
-			Unit:     gqlsla.RetentionUnit(config[keyFrequencyUnit].(string)),
+			Duration: config[shared.KeyFrequency].(int),
+			Unit:     gqlsla.RetentionUnit(config[shared.KeyFrequencyUnit].(string)),
 		},
 		LogRetention: gqlsla.RetentionDuration{
-			Duration: config[keyRetention].(int),
-			Unit:     gqlsla.RetentionUnit(config[keyRetentionUnit].(string)),
+			Duration: config[shared.KeyRetention].(int),
+			Unit:     gqlsla.RetentionUnit(config[shared.KeyRetentionUnit].(string)),
 		},
 	}, nil
 }
@@ -3812,15 +3813,15 @@ func toMongoConfig(config *gqlsla.MongoConfig) []any {
 	}
 
 	return []any{map[string]any{
-		keyFrequency:     config.LogFrequency.Duration,
-		keyFrequencyUnit: config.LogFrequency.Unit,
-		keyRetention:     config.LogRetention.Duration,
-		keyRetentionUnit: config.LogRetention.Unit,
+		shared.KeyFrequency:     config.LogFrequency.Duration,
+		shared.KeyFrequencyUnit: config.LogFrequency.Unit,
+		shared.KeyRetention:     config.LogRetention.Duration,
+		shared.KeyRetentionUnit: config.LogRetention.Unit,
 	}}
 }
 
 func fromManagedVolumeConfig(d *schema.ResourceData) (*gqlsla.ManagedVolumeSlaConfig, error) {
-	block, ok := d.GetOk(keyManagedVolumeConfig)
+	block, ok := d.GetOk(shared.KeyManagedVolumeConfig)
 	if !ok {
 		return nil, nil
 	}
@@ -3832,8 +3833,8 @@ func fromManagedVolumeConfig(d *schema.ResourceData) (*gqlsla.ManagedVolumeSlaCo
 	config := block.([]any)[0].(map[string]any)
 	return &gqlsla.ManagedVolumeSlaConfig{
 		LogRetention: gqlsla.RetentionDuration{
-			Duration: config[keyLogRetention].(int),
-			Unit:     gqlsla.RetentionUnit(config[keyLogRetentionUnit].(string)),
+			Duration: config[shared.KeyLogRetention].(int),
+			Unit:     gqlsla.RetentionUnit(config[shared.KeyLogRetentionUnit].(string)),
 		},
 	}, nil
 }
@@ -3844,15 +3845,15 @@ func toManagedVolumeConfig(config *gqlsla.ManagedVolumeSlaConfig) []any {
 	}
 
 	return []any{map[string]any{
-		keyLogRetention:     config.LogRetention.Duration,
-		keyLogRetentionUnit: config.LogRetention.Unit,
+		shared.KeyLogRetention:     config.LogRetention.Duration,
+		shared.KeyLogRetentionUnit: config.LogRetention.Unit,
 	}}
 }
 
 // fromAzurePostgresFlexibleServerConfig returns the Azure Postgres flexible
 // server configuration from the resource data, or nil when the block is absent.
 func fromAzurePostgresFlexibleServerConfig(d *schema.ResourceData) *gqlsla.AzurePostgresFlexibleServerConfig {
-	block, ok := d.GetOk(keyAzurePostgresFlexibleServerConfig)
+	block, ok := d.GetOk(shared.KeyAzurePostgresFlexibleServerConfig)
 	if !ok {
 		return nil
 	}
@@ -3862,7 +3863,7 @@ func fromAzurePostgresFlexibleServerConfig(d *schema.ResourceData) *gqlsla.Azure
 
 	config := block.([]any)[0].(map[string]any)
 	return &gqlsla.AzurePostgresFlexibleServerConfig{
-		BackupRetentionInDays: config[keyBackupRetentionInDays].(int),
+		BackupRetentionInDays: config[shared.KeyBackupRetentionInDays].(int),
 	}
 }
 
@@ -3874,12 +3875,12 @@ func toAzurePostgresFlexibleServerConfig(config *gqlsla.AzurePostgresFlexibleSer
 	}
 
 	return []any{map[string]any{
-		keyBackupRetentionInDays: config.BackupRetentionInDays,
+		shared.KeyBackupRetentionInDays: config.BackupRetentionInDays,
 	}}
 }
 
 func fromPostgresDbClusterConfig(d *schema.ResourceData) (*gqlsla.PostgresDbClusterSlaConfig, error) {
-	block, ok := d.GetOk(keyPostgresDBClusterConfig)
+	block, ok := d.GetOk(shared.KeyPostgresDBClusterConfig)
 	if !ok {
 		return nil, nil
 	}
@@ -3891,8 +3892,8 @@ func fromPostgresDbClusterConfig(d *schema.ResourceData) (*gqlsla.PostgresDbClus
 	config := block.([]any)[0].(map[string]any)
 	return &gqlsla.PostgresDbClusterSlaConfig{
 		LogRetention: gqlsla.RetentionDuration{
-			Duration: config[keyLogRetention].(int),
-			Unit:     gqlsla.RetentionUnit(config[keyLogRetentionUnit].(string)),
+			Duration: config[shared.KeyLogRetention].(int),
+			Unit:     gqlsla.RetentionUnit(config[shared.KeyLogRetentionUnit].(string)),
 		},
 	}, nil
 }
@@ -3903,13 +3904,13 @@ func toPostgresDbClusterConfig(config *gqlsla.PostgresDbClusterSlaConfig) []any 
 	}
 
 	return []any{map[string]any{
-		keyLogRetention:     config.LogRetention.Duration,
-		keyLogRetentionUnit: config.LogRetention.Unit,
+		shared.KeyLogRetention:     config.LogRetention.Duration,
+		shared.KeyLogRetentionUnit: config.LogRetention.Unit,
 	}}
 }
 
 func fromMysqldbConfig(d *schema.ResourceData) (*gqlsla.MysqldbSlaConfig, error) {
-	block, ok := d.GetOk(keyMySQLDBConfig)
+	block, ok := d.GetOk(shared.KeyMySQLDBConfig)
 	if !ok {
 		return nil, nil
 	}
@@ -3921,12 +3922,12 @@ func fromMysqldbConfig(d *schema.ResourceData) (*gqlsla.MysqldbSlaConfig, error)
 	config := block.([]any)[0].(map[string]any)
 	return &gqlsla.MysqldbSlaConfig{
 		LogFrequency: gqlsla.RetentionDuration{
-			Duration: config[keyFrequency].(int),
-			Unit:     gqlsla.RetentionUnit(config[keyFrequencyUnit].(string)),
+			Duration: config[shared.KeyFrequency].(int),
+			Unit:     gqlsla.RetentionUnit(config[shared.KeyFrequencyUnit].(string)),
 		},
 		LogRetention: gqlsla.RetentionDuration{
-			Duration: config[keyRetention].(int),
-			Unit:     gqlsla.RetentionUnit(config[keyRetentionUnit].(string)),
+			Duration: config[shared.KeyRetention].(int),
+			Unit:     gqlsla.RetentionUnit(config[shared.KeyRetentionUnit].(string)),
 		},
 	}, nil
 }
@@ -3937,15 +3938,15 @@ func toMysqldbConfig(config *gqlsla.MysqldbSlaConfig) []any {
 	}
 
 	return []any{map[string]any{
-		keyFrequency:     config.LogFrequency.Duration,
-		keyFrequencyUnit: config.LogFrequency.Unit,
-		keyRetention:     config.LogRetention.Duration,
-		keyRetentionUnit: config.LogRetention.Unit,
+		shared.KeyFrequency:     config.LogFrequency.Duration,
+		shared.KeyFrequencyUnit: config.LogFrequency.Unit,
+		shared.KeyRetention:     config.LogRetention.Duration,
+		shared.KeyRetentionUnit: config.LogRetention.Unit,
 	}}
 }
 
 func fromInformixConfig(d *schema.ResourceData) (*gqlsla.InformixSlaConfig, error) {
-	block, ok := d.GetOk(keyInformixConfig)
+	block, ok := d.GetOk(shared.KeyInformixConfig)
 	if !ok {
 		return nil, nil
 	}
@@ -3957,28 +3958,28 @@ func fromInformixConfig(d *schema.ResourceData) (*gqlsla.InformixSlaConfig, erro
 	config := block.([]any)[0].(map[string]any)
 	informixConfig := &gqlsla.InformixSlaConfig{}
 
-	if freq, ok := config[keyIncrementalFrequency].(int); ok && freq > 0 {
+	if freq, ok := config[shared.KeyIncrementalFrequency].(int); ok && freq > 0 {
 		informixConfig.IncrementalFrequency = gqlsla.RetentionDuration{
 			Duration: freq,
-			Unit:     gqlsla.RetentionUnit(config[keyIncrementalFrequencyUnit].(string)),
+			Unit:     gqlsla.RetentionUnit(config[shared.KeyIncrementalFrequencyUnit].(string)),
 		}
 	}
-	if ret, ok := config[keyIncrementalRetention].(int); ok && ret > 0 {
+	if ret, ok := config[shared.KeyIncrementalRetention].(int); ok && ret > 0 {
 		informixConfig.IncrementalRetention = gqlsla.RetentionDuration{
 			Duration: ret,
-			Unit:     gqlsla.RetentionUnit(config[keyIncrementalRetentionUnit].(string)),
+			Unit:     gqlsla.RetentionUnit(config[shared.KeyIncrementalRetentionUnit].(string)),
 		}
 	}
-	if freq, ok := config[keyFrequency].(int); ok && freq > 0 {
+	if freq, ok := config[shared.KeyFrequency].(int); ok && freq > 0 {
 		informixConfig.LogFrequency = gqlsla.RetentionDuration{
 			Duration: freq,
-			Unit:     gqlsla.RetentionUnit(config[keyFrequencyUnit].(string)),
+			Unit:     gqlsla.RetentionUnit(config[shared.KeyFrequencyUnit].(string)),
 		}
 	}
-	if ret, ok := config[keyRetention].(int); ok && ret > 0 {
+	if ret, ok := config[shared.KeyRetention].(int); ok && ret > 0 {
 		informixConfig.LogRetention = gqlsla.RetentionDuration{
 			Duration: ret,
-			Unit:     gqlsla.RetentionUnit(config[keyRetentionUnit].(string)),
+			Unit:     gqlsla.RetentionUnit(config[shared.KeyRetentionUnit].(string)),
 		}
 	}
 
@@ -3991,33 +3992,33 @@ func toInformixConfig(config *gqlsla.InformixSlaConfig) []any {
 	}
 
 	result := map[string]any{
-		keyIncrementalFrequencyUnit: string(gqlsla.Days),
-		keyIncrementalRetentionUnit: string(gqlsla.Days),
-		keyFrequencyUnit:            string(gqlsla.Days),
-		keyRetentionUnit:            string(gqlsla.Days),
+		shared.KeyIncrementalFrequencyUnit: string(gqlsla.Days),
+		shared.KeyIncrementalRetentionUnit: string(gqlsla.Days),
+		shared.KeyFrequencyUnit:            string(gqlsla.Days),
+		shared.KeyRetentionUnit:            string(gqlsla.Days),
 	}
 	if config.IncrementalFrequency.Duration > 0 {
-		result[keyIncrementalFrequency] = config.IncrementalFrequency.Duration
-		result[keyIncrementalFrequencyUnit] = string(config.IncrementalFrequency.Unit)
+		result[shared.KeyIncrementalFrequency] = config.IncrementalFrequency.Duration
+		result[shared.KeyIncrementalFrequencyUnit] = string(config.IncrementalFrequency.Unit)
 	}
 	if config.IncrementalRetention.Duration > 0 {
-		result[keyIncrementalRetention] = config.IncrementalRetention.Duration
-		result[keyIncrementalRetentionUnit] = string(config.IncrementalRetention.Unit)
+		result[shared.KeyIncrementalRetention] = config.IncrementalRetention.Duration
+		result[shared.KeyIncrementalRetentionUnit] = string(config.IncrementalRetention.Unit)
 	}
 	if config.LogFrequency.Duration > 0 {
-		result[keyFrequency] = config.LogFrequency.Duration
-		result[keyFrequencyUnit] = string(config.LogFrequency.Unit)
+		result[shared.KeyFrequency] = config.LogFrequency.Duration
+		result[shared.KeyFrequencyUnit] = string(config.LogFrequency.Unit)
 	}
 	if config.LogRetention.Duration > 0 {
-		result[keyRetention] = config.LogRetention.Duration
-		result[keyRetentionUnit] = string(config.LogRetention.Unit)
+		result[shared.KeyRetention] = config.LogRetention.Duration
+		result[shared.KeyRetentionUnit] = string(config.LogRetention.Unit)
 	}
 
 	return []any{result}
 }
 
 func fromGcpCloudSqlConfig(d *schema.ResourceData) (*gqlsla.GcpCloudSqlConfig, error) {
-	block, ok := d.GetOk(keyGCPCloudSQLConfig)
+	block, ok := d.GetOk(shared.KeyGCPCloudSQLConfig)
 	if !ok {
 		return nil, nil
 	}
@@ -4029,8 +4030,8 @@ func fromGcpCloudSqlConfig(d *schema.ResourceData) (*gqlsla.GcpCloudSqlConfig, e
 	config := block.([]any)[0].(map[string]any)
 	return &gqlsla.GcpCloudSqlConfig{
 		LogRetention: gqlsla.RetentionDuration{
-			Duration: config[keyLogRetention].(int),
-			Unit:     gqlsla.RetentionUnit(config[keyLogRetentionUnit].(string)),
+			Duration: config[shared.KeyLogRetention].(int),
+			Unit:     gqlsla.RetentionUnit(config[shared.KeyLogRetentionUnit].(string)),
 		},
 	}, nil
 }
@@ -4041,13 +4042,13 @@ func toGcpCloudSqlConfig(config *gqlsla.GcpCloudSqlConfig) []any {
 	}
 
 	return []any{map[string]any{
-		keyLogRetention:     config.LogRetention.Duration,
-		keyLogRetentionUnit: config.LogRetention.Unit,
+		shared.KeyLogRetention:     config.LogRetention.Duration,
+		shared.KeyLogRetentionUnit: config.LogRetention.Unit,
 	}}
 }
 
 func fromNcdConfig(d *schema.ResourceData) (*gqlsla.NcdSlaConfig, error) {
-	block, ok := d.GetOk(keyNCDConfig)
+	block, ok := d.GetOk(shared.KeyNCDConfig)
 	if !ok {
 		return nil, nil
 	}
@@ -4072,13 +4073,13 @@ func fromNcdConfig(d *schema.ResourceData) (*gqlsla.NcdSlaConfig, error) {
 		return nil
 	}
 
-	ncdConfig.MinutelyBackupLocations = parseUUIDs(keyMinutelyBackupLocations)
-	ncdConfig.HourlyBackupLocations = parseUUIDs(keyHourlyBackupLocations)
-	ncdConfig.DailyBackupLocations = parseUUIDs(keyDailyBackupLocations)
-	ncdConfig.WeeklyBackupLocations = parseUUIDs(keyWeeklyBackupLocations)
-	ncdConfig.MonthlyBackupLocations = parseUUIDs(keyMonthlyBackupLocations)
-	ncdConfig.QuarterlyBackupLocations = parseUUIDs(keyQuarterlyBackupLocations)
-	ncdConfig.YearlyBackupLocations = parseUUIDs(keyYearlyBackupLocations)
+	ncdConfig.MinutelyBackupLocations = parseUUIDs(shared.KeyMinutelyBackupLocations)
+	ncdConfig.HourlyBackupLocations = parseUUIDs(shared.KeyHourlyBackupLocations)
+	ncdConfig.DailyBackupLocations = parseUUIDs(shared.KeyDailyBackupLocations)
+	ncdConfig.WeeklyBackupLocations = parseUUIDs(shared.KeyWeeklyBackupLocations)
+	ncdConfig.MonthlyBackupLocations = parseUUIDs(shared.KeyMonthlyBackupLocations)
+	ncdConfig.QuarterlyBackupLocations = parseUUIDs(shared.KeyQuarterlyBackupLocations)
+	ncdConfig.YearlyBackupLocations = parseUUIDs(shared.KeyYearlyBackupLocations)
 
 	return ncdConfig, nil
 }
@@ -4101,25 +4102,25 @@ func toNcdConfig(config *gqlsla.NcdSlaConfig) []any {
 
 	result := map[string]any{}
 	if locs := uuidsToStrings(config.MinutelyBackupLocations); locs != nil {
-		result[keyMinutelyBackupLocations] = locs
+		result[shared.KeyMinutelyBackupLocations] = locs
 	}
 	if locs := uuidsToStrings(config.HourlyBackupLocations); locs != nil {
-		result[keyHourlyBackupLocations] = locs
+		result[shared.KeyHourlyBackupLocations] = locs
 	}
 	if locs := uuidsToStrings(config.DailyBackupLocations); locs != nil {
-		result[keyDailyBackupLocations] = locs
+		result[shared.KeyDailyBackupLocations] = locs
 	}
 	if locs := uuidsToStrings(config.WeeklyBackupLocations); locs != nil {
-		result[keyWeeklyBackupLocations] = locs
+		result[shared.KeyWeeklyBackupLocations] = locs
 	}
 	if locs := uuidsToStrings(config.MonthlyBackupLocations); locs != nil {
-		result[keyMonthlyBackupLocations] = locs
+		result[shared.KeyMonthlyBackupLocations] = locs
 	}
 	if locs := uuidsToStrings(config.QuarterlyBackupLocations); locs != nil {
-		result[keyQuarterlyBackupLocations] = locs
+		result[shared.KeyQuarterlyBackupLocations] = locs
 	}
 	if locs := uuidsToStrings(config.YearlyBackupLocations); locs != nil {
-		result[keyYearlyBackupLocations] = locs
+		result[shared.KeyYearlyBackupLocations] = locs
 	}
 
 	return []any{result}
@@ -4129,7 +4130,7 @@ func fromBackupLocation(locations []any) []gqlsla.BackupLocationSpec {
 	var specs []gqlsla.BackupLocationSpec
 	for _, l := range locations {
 		l := l.(map[string]any)
-		groupID, err := uuid.Parse(l[keyArchivalGroupID].(string))
+		groupID, err := uuid.Parse(l[shared.KeyArchivalGroupID].(string))
 		if err != nil {
 			return nil
 		}
@@ -4148,14 +4149,14 @@ func toBackupLocations(slaDomain gqlsla.Domain, existing []any) ([]any, error) {
 			return nil, fmt.Errorf("archival location %q used multiple times", id)
 		}
 		blocks[id] = map[string]any{
-			keyArchivalGroupID: id,
+			shared.KeyArchivalGroupID: id,
 		}
 	}
 
 	// Preserve order from existing, then add new ones to the end.
 	var sorted []any
 	for _, old := range existing {
-		id := old.(map[string]any)[keyArchivalGroupID].(string)
+		id := old.(map[string]any)[shared.KeyArchivalGroupID].(string)
 		if block, ok := blocks[id]; ok {
 			sorted = append(sorted, block)
 			delete(blocks, id)
@@ -4174,14 +4175,14 @@ func toBackupLocations(slaDomain gqlsla.Domain, existing []any) ([]any, error) {
 	// AWS S3 fallback when multiple backup locations are not enabled.
 	if len(sorted) == 0 && slaDomain.ObjectSpecificConfigs.AWSS3Config != nil {
 		sorted = append(sorted, map[string]any{
-			keyArchivalGroupID: slaDomain.ObjectSpecificConfigs.AWSS3Config.ArchivalLocationID.String(),
+			shared.KeyArchivalGroupID: slaDomain.ObjectSpecificConfigs.AWSS3Config.ArchivalLocationID.String(),
 		})
 	}
 	return sorted, nil
 }
 
 func fromDailySchedule(d *schema.ResourceData) *gqlsla.DailySnapshotSchedule {
-	data, ok := d.GetOk(keyDailySchedule)
+	data, ok := d.GetOk(shared.KeyDailySchedule)
 	if !ok {
 		return nil
 	}
@@ -4189,9 +4190,9 @@ func fromDailySchedule(d *schema.ResourceData) *gqlsla.DailySnapshotSchedule {
 	schedule := data.([]any)[0].(map[string]any)
 	return &gqlsla.DailySnapshotSchedule{
 		BasicSchedule: gqlsla.BasicSnapshotSchedule{
-			Frequency:     schedule[keyFrequency].(int),
-			Retention:     schedule[keyRetention].(int),
-			RetentionUnit: gqlsla.RetentionUnit(schedule[keyRetentionUnit].(string)),
+			Frequency:     schedule[shared.KeyFrequency].(int),
+			Retention:     schedule[shared.KeyRetention].(int),
+			RetentionUnit: gqlsla.RetentionUnit(schedule[shared.KeyRetentionUnit].(string)),
 		},
 	}
 }
@@ -4202,14 +4203,14 @@ func toDailySchedule(slaDomain gqlsla.Domain) []any {
 	}
 
 	return []any{map[string]any{
-		keyFrequency:     slaDomain.SnapshotSchedule.Daily.BasicSchedule.Frequency,
-		keyRetention:     slaDomain.SnapshotSchedule.Daily.BasicSchedule.Retention,
-		keyRetentionUnit: slaDomain.SnapshotSchedule.Daily.BasicSchedule.RetentionUnit,
+		shared.KeyFrequency:     slaDomain.SnapshotSchedule.Daily.BasicSchedule.Frequency,
+		shared.KeyRetention:     slaDomain.SnapshotSchedule.Daily.BasicSchedule.Retention,
+		shared.KeyRetentionUnit: slaDomain.SnapshotSchedule.Daily.BasicSchedule.RetentionUnit,
 	}}
 }
 
 func fromHourlySchedule(d *schema.ResourceData) *gqlsla.HourlySnapshotSchedule {
-	data, ok := d.GetOk(keyHourlySchedule)
+	data, ok := d.GetOk(shared.KeyHourlySchedule)
 	if !ok {
 		return nil
 	}
@@ -4217,9 +4218,9 @@ func fromHourlySchedule(d *schema.ResourceData) *gqlsla.HourlySnapshotSchedule {
 	schedule := data.([]any)[0].(map[string]any)
 	return &gqlsla.HourlySnapshotSchedule{
 		BasicSchedule: gqlsla.BasicSnapshotSchedule{
-			Frequency:     schedule[keyFrequency].(int),
-			Retention:     schedule[keyRetention].(int),
-			RetentionUnit: gqlsla.RetentionUnit(schedule[keyRetentionUnit].(string)),
+			Frequency:     schedule[shared.KeyFrequency].(int),
+			Retention:     schedule[shared.KeyRetention].(int),
+			RetentionUnit: gqlsla.RetentionUnit(schedule[shared.KeyRetentionUnit].(string)),
 		},
 	}
 }
@@ -4230,14 +4231,14 @@ func toHourlySchedule(slaDomain gqlsla.Domain) []any {
 	}
 
 	return []any{map[string]any{
-		keyFrequency:     slaDomain.SnapshotSchedule.Hourly.BasicSchedule.Frequency,
-		keyRetention:     slaDomain.SnapshotSchedule.Hourly.BasicSchedule.Retention,
-		keyRetentionUnit: slaDomain.SnapshotSchedule.Hourly.BasicSchedule.RetentionUnit,
+		shared.KeyFrequency:     slaDomain.SnapshotSchedule.Hourly.BasicSchedule.Frequency,
+		shared.KeyRetention:     slaDomain.SnapshotSchedule.Hourly.BasicSchedule.Retention,
+		shared.KeyRetentionUnit: slaDomain.SnapshotSchedule.Hourly.BasicSchedule.RetentionUnit,
 	}}
 }
 
 func fromMinuteSchedule(d *schema.ResourceData) *gqlsla.MinuteSnapshotSchedule {
-	data, ok := d.GetOk(keyMinuteSchedule)
+	data, ok := d.GetOk(shared.KeyMinuteSchedule)
 	if !ok {
 		return nil
 	}
@@ -4245,9 +4246,9 @@ func fromMinuteSchedule(d *schema.ResourceData) *gqlsla.MinuteSnapshotSchedule {
 	schedule := data.([]any)[0].(map[string]any)
 	return &gqlsla.MinuteSnapshotSchedule{
 		BasicSchedule: gqlsla.BasicSnapshotSchedule{
-			Frequency:     schedule[keyFrequency].(int),
-			Retention:     schedule[keyRetention].(int),
-			RetentionUnit: gqlsla.RetentionUnit(schedule[keyRetentionUnit].(string)),
+			Frequency:     schedule[shared.KeyFrequency].(int),
+			Retention:     schedule[shared.KeyRetention].(int),
+			RetentionUnit: gqlsla.RetentionUnit(schedule[shared.KeyRetentionUnit].(string)),
 		},
 	}
 }
@@ -4258,14 +4259,14 @@ func toMinuteSchedule(slaDomain gqlsla.Domain) []any {
 	}
 
 	return []any{map[string]any{
-		keyFrequency:     slaDomain.SnapshotSchedule.Minute.BasicSchedule.Frequency,
-		keyRetention:     slaDomain.SnapshotSchedule.Minute.BasicSchedule.Retention,
-		keyRetentionUnit: slaDomain.SnapshotSchedule.Minute.BasicSchedule.RetentionUnit,
+		shared.KeyFrequency:     slaDomain.SnapshotSchedule.Minute.BasicSchedule.Frequency,
+		shared.KeyRetention:     slaDomain.SnapshotSchedule.Minute.BasicSchedule.Retention,
+		shared.KeyRetentionUnit: slaDomain.SnapshotSchedule.Minute.BasicSchedule.RetentionUnit,
 	}}
 }
 
 func fromMonthlySchedule(d *schema.ResourceData) *gqlsla.MonthlySnapshotSchedule {
-	data, ok := d.GetOk(keyMonthlySchedule)
+	data, ok := d.GetOk(shared.KeyMonthlySchedule)
 	if !ok {
 		return nil
 	}
@@ -4273,11 +4274,11 @@ func fromMonthlySchedule(d *schema.ResourceData) *gqlsla.MonthlySnapshotSchedule
 	schedule := data.([]any)[0].(map[string]any)
 	return &gqlsla.MonthlySnapshotSchedule{
 		BasicSchedule: gqlsla.BasicSnapshotSchedule{
-			Frequency:     schedule[keyFrequency].(int),
-			Retention:     schedule[keyRetention].(int),
-			RetentionUnit: gqlsla.RetentionUnit(schedule[keyRetentionUnit].(string)),
+			Frequency:     schedule[shared.KeyFrequency].(int),
+			Retention:     schedule[shared.KeyRetention].(int),
+			RetentionUnit: gqlsla.RetentionUnit(schedule[shared.KeyRetentionUnit].(string)),
 		},
-		DayOfMonth: gqlsla.DayOfMonth(schedule[keyDayOfMonth].(string)),
+		DayOfMonth: gqlsla.DayOfMonth(schedule[shared.KeyDayOfMonth].(string)),
 	}
 }
 
@@ -4287,15 +4288,15 @@ func toMonthlySchedule(slaDomain gqlsla.Domain) []any {
 	}
 
 	return []any{map[string]any{
-		keyFrequency:     slaDomain.SnapshotSchedule.Monthly.BasicSchedule.Frequency,
-		keyRetention:     slaDomain.SnapshotSchedule.Monthly.BasicSchedule.Retention,
-		keyRetentionUnit: slaDomain.SnapshotSchedule.Monthly.BasicSchedule.RetentionUnit,
-		keyDayOfMonth:    slaDomain.SnapshotSchedule.Monthly.DayOfMonth,
+		shared.KeyFrequency:     slaDomain.SnapshotSchedule.Monthly.BasicSchedule.Frequency,
+		shared.KeyRetention:     slaDomain.SnapshotSchedule.Monthly.BasicSchedule.Retention,
+		shared.KeyRetentionUnit: slaDomain.SnapshotSchedule.Monthly.BasicSchedule.RetentionUnit,
+		shared.KeyDayOfMonth:    slaDomain.SnapshotSchedule.Monthly.DayOfMonth,
 	}}
 }
 
 func fromQuarterlySchedule(d *schema.ResourceData) *gqlsla.QuarterlySnapshotSchedule {
-	data, ok := d.GetOk(keyQuarterlySchedule)
+	data, ok := d.GetOk(shared.KeyQuarterlySchedule)
 	if !ok {
 		return nil
 	}
@@ -4303,12 +4304,12 @@ func fromQuarterlySchedule(d *schema.ResourceData) *gqlsla.QuarterlySnapshotSche
 	schedule := data.([]any)[0].(map[string]any)
 	return &gqlsla.QuarterlySnapshotSchedule{
 		BasicSchedule: gqlsla.BasicSnapshotSchedule{
-			Frequency:     schedule[keyFrequency].(int),
-			Retention:     schedule[keyRetention].(int),
-			RetentionUnit: gqlsla.RetentionUnit(schedule[keyRetentionUnit].(string)),
+			Frequency:     schedule[shared.KeyFrequency].(int),
+			Retention:     schedule[shared.KeyRetention].(int),
+			RetentionUnit: gqlsla.RetentionUnit(schedule[shared.KeyRetentionUnit].(string)),
 		},
-		DayOfQuarter:      gqlsla.DayOfQuarter(schedule[keyDayOfQuarter].(string)),
-		QuarterStartMonth: gqlsla.Month(schedule[keyQuarterStartMonth].(string)),
+		DayOfQuarter:      gqlsla.DayOfQuarter(schedule[shared.KeyDayOfQuarter].(string)),
+		QuarterStartMonth: gqlsla.Month(schedule[shared.KeyQuarterStartMonth].(string)),
 	}
 }
 
@@ -4318,16 +4319,16 @@ func toQuarterlySchedule(slaDomain gqlsla.Domain) []any {
 	}
 
 	return []any{map[string]any{
-		keyFrequency:         slaDomain.SnapshotSchedule.Quarterly.BasicSchedule.Frequency,
-		keyRetention:         slaDomain.SnapshotSchedule.Quarterly.BasicSchedule.Retention,
-		keyRetentionUnit:     slaDomain.SnapshotSchedule.Quarterly.BasicSchedule.RetentionUnit,
-		keyDayOfQuarter:      slaDomain.SnapshotSchedule.Quarterly.DayOfQuarter,
-		keyQuarterStartMonth: slaDomain.SnapshotSchedule.Quarterly.QuarterStartMonth,
+		shared.KeyFrequency:         slaDomain.SnapshotSchedule.Quarterly.BasicSchedule.Frequency,
+		shared.KeyRetention:         slaDomain.SnapshotSchedule.Quarterly.BasicSchedule.Retention,
+		shared.KeyRetentionUnit:     slaDomain.SnapshotSchedule.Quarterly.BasicSchedule.RetentionUnit,
+		shared.KeyDayOfQuarter:      slaDomain.SnapshotSchedule.Quarterly.DayOfQuarter,
+		shared.KeyQuarterStartMonth: slaDomain.SnapshotSchedule.Quarterly.QuarterStartMonth,
 	}}
 }
 
 func fromWeeklySchedule(d *schema.ResourceData) *gqlsla.WeeklySnapshotSchedule {
-	data, ok := d.GetOk(keyWeeklySchedule)
+	data, ok := d.GetOk(shared.KeyWeeklySchedule)
 	if !ok {
 		return nil
 	}
@@ -4335,15 +4336,15 @@ func fromWeeklySchedule(d *schema.ResourceData) *gqlsla.WeeklySnapshotSchedule {
 	schedule := data.([]any)[0].(map[string]any)
 	weeklySchedule := &gqlsla.WeeklySnapshotSchedule{
 		BasicSchedule: gqlsla.BasicSnapshotSchedule{
-			Frequency:     schedule[keyFrequency].(int),
-			Retention:     schedule[keyRetention].(int),
-			RetentionUnit: gqlsla.RetentionUnit(schedule[keyRetentionUnit].(string)),
+			Frequency:     schedule[shared.KeyFrequency].(int),
+			Retention:     schedule[shared.KeyRetention].(int),
+			RetentionUnit: gqlsla.RetentionUnit(schedule[shared.KeyRetentionUnit].(string)),
 		},
 	}
 
 	// Only set DayOfWeek if it's provided. For M365 Backup Storage SLAs,
 	// the day_of_week field should be omitted.
-	if dayOfWeek, ok := schedule[keyDayOfWeek].(string); ok && dayOfWeek != "" {
+	if dayOfWeek, ok := schedule[shared.KeyDayOfWeek].(string); ok && dayOfWeek != "" {
 		weeklySchedule.DayOfWeek = gqlsla.Day(dayOfWeek)
 	}
 
@@ -4356,15 +4357,15 @@ func toWeeklySchedule(slaDomain gqlsla.Domain) []any {
 	}
 
 	return []any{map[string]any{
-		keyFrequency:     slaDomain.SnapshotSchedule.Weekly.BasicSchedule.Frequency,
-		keyRetention:     slaDomain.SnapshotSchedule.Weekly.BasicSchedule.Retention,
-		keyRetentionUnit: slaDomain.SnapshotSchedule.Weekly.BasicSchedule.RetentionUnit,
-		keyDayOfWeek:     slaDomain.SnapshotSchedule.Weekly.DayOfWeek,
+		shared.KeyFrequency:     slaDomain.SnapshotSchedule.Weekly.BasicSchedule.Frequency,
+		shared.KeyRetention:     slaDomain.SnapshotSchedule.Weekly.BasicSchedule.Retention,
+		shared.KeyRetentionUnit: slaDomain.SnapshotSchedule.Weekly.BasicSchedule.RetentionUnit,
+		shared.KeyDayOfWeek:     slaDomain.SnapshotSchedule.Weekly.DayOfWeek,
 	}}
 }
 
 func fromYearlySchedule(d *schema.ResourceData) *gqlsla.YearlySnapshotSchedule {
-	data, ok := d.GetOk(keyYearlySchedule)
+	data, ok := d.GetOk(shared.KeyYearlySchedule)
 	if !ok {
 		return nil
 	}
@@ -4372,12 +4373,12 @@ func fromYearlySchedule(d *schema.ResourceData) *gqlsla.YearlySnapshotSchedule {
 	schedule := data.([]any)[0].(map[string]any)
 	return &gqlsla.YearlySnapshotSchedule{
 		BasicSchedule: gqlsla.BasicSnapshotSchedule{
-			Frequency:     schedule[keyFrequency].(int),
-			Retention:     schedule[keyRetention].(int),
-			RetentionUnit: gqlsla.RetentionUnit(schedule[keyRetentionUnit].(string)),
+			Frequency:     schedule[shared.KeyFrequency].(int),
+			Retention:     schedule[shared.KeyRetention].(int),
+			RetentionUnit: gqlsla.RetentionUnit(schedule[shared.KeyRetentionUnit].(string)),
 		},
-		DayOfYear:      gqlsla.DayOfYear(schedule[keyDayOfYear].(string)),
-		YearStartMonth: gqlsla.Month(schedule[keyYearStartMonth].(string)),
+		DayOfYear:      gqlsla.DayOfYear(schedule[shared.KeyDayOfYear].(string)),
+		YearStartMonth: gqlsla.Month(schedule[shared.KeyYearStartMonth].(string)),
 	}
 }
 
@@ -4387,11 +4388,11 @@ func toYearlySchedule(slaDomain gqlsla.Domain) []any {
 	}
 
 	return []any{map[string]any{
-		keyFrequency:      slaDomain.SnapshotSchedule.Yearly.BasicSchedule.Frequency,
-		keyRetention:      slaDomain.SnapshotSchedule.Yearly.BasicSchedule.Retention,
-		keyRetentionUnit:  slaDomain.SnapshotSchedule.Yearly.BasicSchedule.RetentionUnit,
-		keyDayOfYear:      slaDomain.SnapshotSchedule.Yearly.DayOfYear,
-		keyYearStartMonth: slaDomain.SnapshotSchedule.Yearly.YearStartMonth,
+		shared.KeyFrequency:      slaDomain.SnapshotSchedule.Yearly.BasicSchedule.Frequency,
+		shared.KeyRetention:      slaDomain.SnapshotSchedule.Yearly.BasicSchedule.Retention,
+		shared.KeyRetentionUnit:  slaDomain.SnapshotSchedule.Yearly.BasicSchedule.RetentionUnit,
+		shared.KeyDayOfYear:      slaDomain.SnapshotSchedule.Yearly.DayOfYear,
+		shared.KeyYearStartMonth: slaDomain.SnapshotSchedule.Yearly.YearStartMonth,
 	}}
 }
 
@@ -4410,7 +4411,7 @@ func toRetentionLock(slaDomain gqlsla.Domain) []any {
 	acknowledged := mode == gqlsla.Compliance
 
 	return []any{map[string]any{
-		keyMode:                                  mode,
-		keyRetentionLockComplianceAcknowledgment: acknowledged,
+		shared.KeyMode: mode,
+		shared.KeyRetentionLockComplianceAcknowledgment: acknowledged,
 	}}
 }

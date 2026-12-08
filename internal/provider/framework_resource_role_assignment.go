@@ -40,6 +40,7 @@ import (
 	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/access"
 	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/graphql"
 	gqlaccess "github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/graphql/access"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/shared"
 )
 
 const resourceRoleAssignmentDescription = `
@@ -69,7 +70,7 @@ var (
 )
 
 type roleAssignmentResource struct {
-	client *client
+	client *shared.Client
 	prefix string
 }
 
@@ -83,41 +84,41 @@ type roleAssignmentModel struct {
 }
 
 func newRoleAssignmentResource() resource.Resource {
-	return &roleAssignmentResource{prefix: keyRubrik}
+	return &roleAssignmentResource{prefix: shared.KeyRubrik}
 }
 
 func newPolarisRoleAssignmentResource() resource.Resource {
-	return &roleAssignmentResource{prefix: keyPolaris}
+	return &roleAssignmentResource{prefix: shared.KeyPolaris}
 }
 
 func (r *roleAssignmentResource) Metadata(ctx context.Context, req resource.MetadataRequest, res *resource.MetadataResponse) {
 	tflog.Trace(ctx, "roleAssignmentResource.Metadata")
 
-	res.TypeName = r.prefix + "_" + keyRoleAssignment
+	res.TypeName = r.prefix + "_" + shared.KeyRoleAssignment
 }
 
 func (r *roleAssignmentResource) Schema(ctx context.Context, _ resource.SchemaRequest, res *resource.SchemaResponse) {
 	tflog.Trace(ctx, "roleAssignmentResource.Schema")
 
 	res.Schema = schema.Schema{
-		Description: description(resourceRoleAssignmentDescription),
+		Description: shared.Description(resourceRoleAssignmentDescription),
 		Attributes: map[string]schema.Attribute{
-			keyID: schema.StringAttribute{
+			shared.KeyID: schema.StringAttribute{
 				Computed:    true,
 				Description: "User or SSO group ID.",
 				PlanModifiers: []planmodifier.String{
 					stringplanmodifier.UseStateForUnknown(),
 				},
 			},
-			keyRoleID: schema.StringAttribute{
+			shared.KeyRoleID: schema.StringAttribute{
 				Optional:           true,
 				Description:        "Role ID (UUID). **Deprecated:** use `role_ids` instead.",
 				DeprecationMessage: "use `role_ids` instead.",
 				Validators: []validator.String{
-					stringvalidator.ExactlyOneOf(path.MatchRoot(keyRoleIDs)),
+					stringvalidator.ExactlyOneOf(path.MatchRoot(shared.KeyRoleIDs)),
 				},
 			},
-			keyRoleIDs: schema.SetAttribute{
+			shared.KeyRoleIDs: schema.SetAttribute{
 				ElementType: types.StringType,
 				Optional:    true,
 				Description: "Role IDs (UUID).",
@@ -125,7 +126,7 @@ func (r *roleAssignmentResource) Schema(ctx context.Context, _ resource.SchemaRe
 					setvalidator.SizeAtLeast(1),
 				},
 			},
-			keySSOGroupID: schema.StringAttribute{
+			shared.KeySSOGroupID: schema.StringAttribute{
 				Optional:    true,
 				Description: "SSO group ID. Changing this forces a new resource to be created.",
 				PlanModifiers: []planmodifier.String{
@@ -133,13 +134,13 @@ func (r *roleAssignmentResource) Schema(ctx context.Context, _ resource.SchemaRe
 				},
 				Validators: []validator.String{
 					stringvalidator.ExactlyOneOf(
-						path.MatchRoot(keyUserEmail),
-						path.MatchRoot(keyUserID),
+						path.MatchRoot(shared.KeyUserEmail),
+						path.MatchRoot(shared.KeyUserID),
 					),
-					isNotWhiteSpace(),
+					shared.IsNotWhiteSpace(),
 				},
 			},
-			keyUserEmail: schema.StringAttribute{
+			shared.KeyUserEmail: schema.StringAttribute{
 				Optional: true,
 				Description: "User email address. Changing this forces a new resource to be created. " +
 					"**Deprecated:** use `user_id` with the `rubrik_user` data source instead.",
@@ -148,24 +149,24 @@ func (r *roleAssignmentResource) Schema(ctx context.Context, _ resource.SchemaRe
 					stringplanmodifier.RequiresReplace(),
 				},
 				Validators: []validator.String{
-					isNotWhiteSpace(),
+					shared.IsNotWhiteSpace(),
 				},
 			},
-			keyUserID: schema.StringAttribute{
+			shared.KeyUserID: schema.StringAttribute{
 				Optional:    true,
 				Description: "User ID. Changing this forces a new resource to be created.",
 				PlanModifiers: []planmodifier.String{
 					stringplanmodifier.RequiresReplace(),
 				},
 				Validators: []validator.String{
-					isNotWhiteSpace(),
+					shared.IsNotWhiteSpace(),
 				},
 			},
 		},
 		Version: 1,
 	}
 
-	if r.prefix == keyPolaris {
+	if r.prefix == shared.KeyPolaris {
 		res.Schema.DeprecationMessage = "use `rubrik_role_assignment` instead."
 	}
 }
@@ -176,7 +177,7 @@ func (r *roleAssignmentResource) Configure(ctx context.Context, req resource.Con
 	if req.ProviderData == nil {
 		return
 	}
-	r.client = req.ProviderData.(*client)
+	r.client = req.ProviderData.(*shared.Client)
 }
 
 func (r *roleAssignmentResource) Create(ctx context.Context, req resource.CreateRequest, res *resource.CreateResponse) {
@@ -188,7 +189,7 @@ func (r *roleAssignmentResource) Create(ctx context.Context, req resource.Create
 		return
 	}
 
-	polarisClient, err := r.client.polaris()
+	polarisClient, err := r.client.Polaris()
 	if err != nil {
 		res.Diagnostics.AddError("RSC client error", err.Error())
 		return
@@ -250,7 +251,7 @@ func (r *roleAssignmentResource) Read(ctx context.Context, req resource.ReadRequ
 		return
 	}
 
-	polarisClient, err := r.client.polaris()
+	polarisClient, err := r.client.Polaris()
 	if err != nil {
 		res.Diagnostics.AddError("RSC client error", err.Error())
 		return
@@ -335,7 +336,7 @@ func (r *roleAssignmentResource) Update(ctx context.Context, req resource.Update
 		return
 	}
 
-	polarisClient, err := r.client.polaris()
+	polarisClient, err := r.client.Polaris()
 	if err != nil {
 		res.Diagnostics.AddError("RSC client error", err.Error())
 		return
@@ -429,7 +430,7 @@ func (r *roleAssignmentResource) Delete(ctx context.Context, req resource.Delete
 		return
 	}
 
-	polarisClient, err := r.client.polaris()
+	polarisClient, err := r.client.Polaris()
 	if err != nil {
 		res.Diagnostics.AddError("RSC client error", err.Error())
 		return
@@ -491,7 +492,7 @@ func (r *roleAssignmentResource) Delete(ctx context.Context, req resource.Delete
 func (r *roleAssignmentResource) ImportState(ctx context.Context, req resource.ImportStateRequest, res *resource.ImportStateResponse) {
 	tflog.Trace(ctx, "roleAssignmentResource.ImportState")
 
-	polarisClient, err := r.client.polaris()
+	polarisClient, err := r.client.Polaris()
 	if err != nil {
 		res.Diagnostics.AddError("RSC client error", err.Error())
 		return
@@ -500,14 +501,14 @@ func (r *roleAssignmentResource) ImportState(ctx context.Context, req resource.I
 	// Using user ID.
 	user, err := access.Wrap(polarisClient).UserByID(ctx, req.ID)
 	if err == nil {
-		res.Diagnostics.Append(res.State.SetAttribute(ctx, path.Root(keyID), user.ID)...)
-		res.Diagnostics.Append(res.State.SetAttribute(ctx, path.Root(keyUserID), user.ID)...)
+		res.Diagnostics.Append(res.State.SetAttribute(ctx, path.Root(shared.KeyID), user.ID)...)
+		res.Diagnostics.Append(res.State.SetAttribute(ctx, path.Root(shared.KeyUserID), user.ID)...)
 
 		roleIDs := make([]string, 0, len(user.Roles))
 		for _, role := range user.Roles {
 			roleIDs = append(roleIDs, role.ID.String())
 		}
-		res.Diagnostics.Append(res.State.SetAttribute(ctx, path.Root(keyRoleIDs), roleIDs)...)
+		res.Diagnostics.Append(res.State.SetAttribute(ctx, path.Root(shared.KeyRoleIDs), roleIDs)...)
 		return
 	}
 	if !errors.Is(err, graphql.ErrNotFound) {
@@ -518,14 +519,14 @@ func (r *roleAssignmentResource) ImportState(ctx context.Context, req resource.I
 	// Using group ID.
 	group, err := access.Wrap(polarisClient).SSOGroupByID(ctx, req.ID)
 	if err == nil {
-		res.Diagnostics.Append(res.State.SetAttribute(ctx, path.Root(keyID), group.ID)...)
-		res.Diagnostics.Append(res.State.SetAttribute(ctx, path.Root(keySSOGroupID), group.ID)...)
+		res.Diagnostics.Append(res.State.SetAttribute(ctx, path.Root(shared.KeyID), group.ID)...)
+		res.Diagnostics.Append(res.State.SetAttribute(ctx, path.Root(shared.KeySSOGroupID), group.ID)...)
 
 		roleIDs := make([]string, 0, len(group.Roles))
 		for _, role := range group.Roles {
 			roleIDs = append(roleIDs, role.ID.String())
 		}
-		res.Diagnostics.Append(res.State.SetAttribute(ctx, path.Root(keyRoleIDs), roleIDs)...)
+		res.Diagnostics.Append(res.State.SetAttribute(ctx, path.Root(shared.KeyRoleIDs), roleIDs)...)
 		return
 	}
 	if !errors.Is(err, graphql.ErrNotFound) {

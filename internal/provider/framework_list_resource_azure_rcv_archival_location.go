@@ -31,6 +31,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-log/tflog"
 	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/archival"
 	gqlarchival "github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/graphql/archival"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/shared"
 )
 
 const listResourceAzureRCVArchivalLocationDescription = `
@@ -44,7 +45,7 @@ var (
 )
 
 type azureRCVArchivalLocationListResource struct {
-	client *client
+	client *shared.Client
 	prefix string
 }
 
@@ -53,33 +54,33 @@ type azureRCVArchivalLocationListConfigModel struct {
 }
 
 func newAzureRCVArchivalLocationListResource() list.ListResource {
-	return &azureRCVArchivalLocationListResource{prefix: keyRubrik}
+	return &azureRCVArchivalLocationListResource{prefix: shared.KeyRubrik}
 }
 
 func newPolarisAzureRCVArchivalLocationListResource() list.ListResource {
-	return &azureRCVArchivalLocationListResource{prefix: keyPolaris}
+	return &azureRCVArchivalLocationListResource{prefix: shared.KeyPolaris}
 }
 
 func (r *azureRCVArchivalLocationListResource) Metadata(ctx context.Context, req resource.MetadataRequest, res *resource.MetadataResponse) {
 	tflog.Trace(ctx, "azureRCVArchivalLocationListResource.Metadata")
 
-	res.TypeName = r.prefix + "_" + keyAzureRCVArchivalLocation
+	res.TypeName = r.prefix + "_" + shared.KeyAzureRCVArchivalLocation
 }
 
 func (r *azureRCVArchivalLocationListResource) ListResourceConfigSchema(ctx context.Context, _ list.ListResourceSchemaRequest, res *list.ListResourceSchemaResponse) {
 	tflog.Trace(ctx, "azureRCVArchivalLocationListResource.ListResourceConfigSchema")
 
 	res.Schema = listschema.Schema{
-		Description: description(listResourceAzureRCVArchivalLocationDescription),
+		Description: shared.Description(listResourceAzureRCVArchivalLocationDescription),
 		Attributes: map[string]listschema.Attribute{
-			keyName: listschema.StringAttribute{
+			shared.KeyName: listschema.StringAttribute{
 				Optional:    true,
 				Description: "Filter archival locations by name. Matches names starting with the given value.",
 			},
 		},
 	}
 
-	if r.prefix == keyPolaris {
+	if r.prefix == shared.KeyPolaris {
 		res.Schema.DeprecationMessage = "use the `rubrik_azure_rcv_archival_location` list resource instead."
 	}
 }
@@ -90,7 +91,7 @@ func (r *azureRCVArchivalLocationListResource) Configure(ctx context.Context, re
 	if req.ProviderData == nil {
 		return
 	}
-	r.client = req.ProviderData.(*client)
+	r.client = req.ProviderData.(*shared.Client)
 }
 
 func (r *azureRCVArchivalLocationListResource) List(ctx context.Context, req list.ListRequest, stream *list.ListResultsStream) {
@@ -103,7 +104,7 @@ func (r *azureRCVArchivalLocationListResource) List(ctx context.Context, req lis
 		return
 	}
 
-	polarisClient, err := r.client.polaris()
+	polarisClient, err := r.client.Polaris()
 	if err != nil {
 		diags.AddError("RSC client error", err.Error())
 		stream.Results = list.ListResultsStreamDiagnostics(diags)
@@ -136,7 +137,7 @@ func (r *azureRCVArchivalLocationListResource) List(ctx context.Context, req lis
 	// schema's timeouts attribute.
 	nullTimeouts := timeouts.Value{Object: types.ObjectNull(nil)}
 	if obj, ok := req.ResourceSchema.Type().(types.ObjectType); ok {
-		if t, ok := obj.AttrTypes[keyTimeouts].(timeouts.Type); ok {
+		if t, ok := obj.AttrTypes[shared.KeyTimeouts].(timeouts.Type); ok {
 			nullTimeouts = timeouts.Value{Object: types.ObjectNull(t.AttrTypes)}
 		}
 	}

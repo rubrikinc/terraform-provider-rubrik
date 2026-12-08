@@ -36,6 +36,7 @@ import (
 	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/devops"
 	gqldevops "github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/graphql/devops"
 	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/graphql/hierarchy"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/shared"
 )
 
 const dataSourceGitHubRepositoryDescription = `
@@ -53,7 +54,7 @@ var (
 )
 
 type gitHubRepositoryDataSource struct {
-	client *client
+	client *shared.Client
 	prefix string
 }
 
@@ -66,56 +67,56 @@ type gitHubRepositoryDataSourceModel struct {
 }
 
 func newGitHubRepositoryDataSource() datasource.DataSource {
-	return &gitHubRepositoryDataSource{prefix: keyRubrik}
+	return &gitHubRepositoryDataSource{prefix: shared.KeyRubrik}
 }
 
 func newPolarisGitHubRepositoryDataSource() datasource.DataSource {
-	return &gitHubRepositoryDataSource{prefix: keyPolaris}
+	return &gitHubRepositoryDataSource{prefix: shared.KeyPolaris}
 }
 
 func (d *gitHubRepositoryDataSource) Metadata(ctx context.Context, req datasource.MetadataRequest, res *datasource.MetadataResponse) {
 	tflog.Trace(ctx, "gitHubRepositoryDataSource.Metadata")
 
-	res.TypeName = d.prefix + "_" + keyGitHubRepository
+	res.TypeName = d.prefix + "_" + shared.KeyGitHubRepository
 }
 
 func (d *gitHubRepositoryDataSource) Schema(ctx context.Context, _ datasource.SchemaRequest, res *datasource.SchemaResponse) {
 	tflog.Trace(ctx, "gitHubRepositoryDataSource.Schema")
 
 	res.Schema = schema.Schema{
-		Description: description(dataSourceGitHubRepositoryDescription),
+		Description: shared.Description(dataSourceGitHubRepositoryDescription),
 		Attributes: map[string]schema.Attribute{
-			keyID: schema.StringAttribute{
+			shared.KeyID: schema.StringAttribute{
 				Optional:    true,
 				Computed:    true,
 				Description: "RSC repository ID (UUID). Exactly one of `id` or `name` must be set.",
 			},
-			keyName: schema.StringAttribute{
+			shared.KeyName: schema.StringAttribute{
 				Optional: true,
 				Computed: true,
 				Validators: []validator.String{
-					stringvalidator.ExactlyOneOf(path.MatchRoot(keyID)),
+					stringvalidator.ExactlyOneOf(path.MatchRoot(shared.KeyID)),
 				},
 				Description: "Repository name. Exactly one of `id` or `name` must be set.",
 			},
-			keyOrgID: schema.StringAttribute{
+			shared.KeyOrgID: schema.StringAttribute{
 				Optional: true,
 				Computed: true,
 				Description: "RSC ID of the organization the repository belongs to. May be set when looking up by " +
 					"`name` to disambiguate a repository name shared across organizations.",
 			},
-			keyOrgName: schema.StringAttribute{
+			shared.KeyOrgName: schema.StringAttribute{
 				Computed:    true,
 				Description: "Name of the organization the repository belongs to.",
 			},
-			keySize: schema.Int64Attribute{
+			shared.KeySize: schema.Int64Attribute{
 				Computed:    true,
 				Description: "Repository size in bytes.",
 			},
 		},
 	}
 
-	if d.prefix == keyPolaris {
+	if d.prefix == shared.KeyPolaris {
 		res.Schema.DeprecationMessage = "use the `rubrik_github_repository` data source instead."
 	}
 }
@@ -126,7 +127,7 @@ func (d *gitHubRepositoryDataSource) Configure(ctx context.Context, req datasour
 	if req.ProviderData == nil {
 		return
 	}
-	d.client = req.ProviderData.(*client)
+	d.client = req.ProviderData.(*shared.Client)
 }
 
 func (d *gitHubRepositoryDataSource) Read(ctx context.Context, req datasource.ReadRequest, res *datasource.ReadResponse) {
@@ -138,7 +139,7 @@ func (d *gitHubRepositoryDataSource) Read(ctx context.Context, req datasource.Re
 		return
 	}
 
-	polarisClient, err := d.client.polaris()
+	polarisClient, err := d.client.Polaris()
 	if err != nil {
 		res.Diagnostics.AddError("RSC client error", err.Error())
 		return

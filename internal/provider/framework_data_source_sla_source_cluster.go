@@ -29,6 +29,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-log/tflog"
 	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/cluster"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/shared"
 )
 
 const dataSourceSLASourceClusterDescription = `
@@ -39,7 +40,7 @@ an SLA source cluster in RSC. A source cluster is looked up using the cluster na
 var _ datasource.DataSource = &slaSourceClusterDataSource{}
 
 type slaSourceClusterDataSource struct {
-	client *client
+	client *shared.Client
 	prefix string
 }
 
@@ -52,44 +53,44 @@ type slaSourceClusterModel struct {
 }
 
 func newSLASourceClusterDataSource() datasource.DataSource {
-	return &slaSourceClusterDataSource{prefix: keyRubrik}
+	return &slaSourceClusterDataSource{prefix: shared.KeyRubrik}
 }
 
 func newPolarisSLASourceClusterDataSource() datasource.DataSource {
-	return &slaSourceClusterDataSource{prefix: keyPolaris}
+	return &slaSourceClusterDataSource{prefix: shared.KeyPolaris}
 }
 
 func (d *slaSourceClusterDataSource) Metadata(ctx context.Context, req datasource.MetadataRequest, res *datasource.MetadataResponse) {
 	tflog.Trace(ctx, "slaSourceClusterDataSource.Metadata")
 
-	res.TypeName = d.prefix + "_" + keySLASourceCluster
+	res.TypeName = d.prefix + "_" + shared.KeySLASourceCluster
 }
 
 func (d *slaSourceClusterDataSource) Schema(ctx context.Context, _ datasource.SchemaRequest, res *datasource.SchemaResponse) {
 	tflog.Trace(ctx, "slaSourceClusterDataSource.Schema")
 
 	res.Schema = schema.Schema{
-		Description: description(dataSourceSLASourceClusterDescription),
+		Description: shared.Description(dataSourceSLASourceClusterDescription),
 		Attributes: map[string]schema.Attribute{
-			keyID: schema.StringAttribute{
+			shared.KeyID: schema.StringAttribute{
 				Computed:    true,
 				Description: "Cluster ID (UUID).",
 			},
-			keyName: schema.StringAttribute{
+			shared.KeyName: schema.StringAttribute{
 				Required:    true,
 				Description: "Cluster name.",
 				Validators: []validator.String{
-					isNotWhiteSpace(),
+					shared.IsNotWhiteSpace(),
 				},
 			},
-			keyVersion: schema.StringAttribute{
+			shared.KeyVersion: schema.StringAttribute{
 				Computed:    true,
 				Description: "Cluster version.",
 			},
 		},
 	}
 
-	if d.prefix == keyPolaris {
+	if d.prefix == shared.KeyPolaris {
 		res.Schema.DeprecationMessage = "use the `rubrik_sla_source_cluster` data source instead."
 	}
 }
@@ -100,7 +101,7 @@ func (d *slaSourceClusterDataSource) Configure(ctx context.Context, req datasour
 	if req.ProviderData == nil {
 		return
 	}
-	d.client = req.ProviderData.(*client)
+	d.client = req.ProviderData.(*shared.Client)
 }
 
 func (d *slaSourceClusterDataSource) Read(ctx context.Context, req datasource.ReadRequest, res *datasource.ReadResponse) {
@@ -112,7 +113,7 @@ func (d *slaSourceClusterDataSource) Read(ctx context.Context, req datasource.Re
 		return
 	}
 
-	polarisClient, err := d.client.polaris()
+	polarisClient, err := d.client.Polaris()
 	if err != nil {
 		res.Diagnostics.AddError("RSC client error", err.Error())
 		return

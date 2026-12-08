@@ -36,6 +36,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-log/tflog"
 	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/graphql/core"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/shared"
 )
 
 var resourceGCPCustomLabelsDescription = `
@@ -68,8 +69,6 @@ neither can be empty when specified.
    field will result in a perpetual diff.
 `
 
-const gcpCustomLabelsID = "31e3cbd5c7bd25c4de00fdd6635f2d0bf237930e0d6a4e6b1bbf8a4fcccc6c4c"
-
 var (
 	_ resource.Resource                     = &gcpCustomLabelsResource{}
 	_ resource.ResourceWithConfigValidators = &gcpCustomLabelsResource{}
@@ -79,31 +78,31 @@ var (
 )
 
 type gcpCustomLabelsResource struct {
-	client *client
+	client *shared.Client
 	prefix string
 }
 
 func newGcpCustomLabelsResource() resource.Resource {
-	return &gcpCustomLabelsResource{prefix: keyRubrik}
+	return &gcpCustomLabelsResource{prefix: shared.KeyRubrik}
 }
 
 func newPolarisGcpCustomLabelsResource() resource.Resource {
-	return &gcpCustomLabelsResource{prefix: keyPolaris}
+	return &gcpCustomLabelsResource{prefix: shared.KeyPolaris}
 }
 
 func (r *gcpCustomLabelsResource) Metadata(ctx context.Context, _ resource.MetadataRequest, res *resource.MetadataResponse) {
 	tflog.Trace(ctx, "gcpCustomLabelsResource.Metadata")
 
-	res.TypeName = r.prefix + "_" + keyGCPCustomLabels
+	res.TypeName = r.prefix + "_" + shared.KeyGCPCustomLabels
 }
 
 func (r *gcpCustomLabelsResource) Schema(ctx context.Context, _ resource.SchemaRequest, res *resource.SchemaResponse) {
 	tflog.Trace(ctx, "gcpCustomLabelsResource.Schema")
 
 	res.Schema = schema.Schema{
-		Description: description(resourceGCPCustomLabelsDescription),
+		Description: shared.Description(resourceGCPCustomLabelsDescription),
 		Attributes: map[string]schema.Attribute{
-			keyID: schema.StringAttribute{
+			shared.KeyID: schema.StringAttribute{
 				Computed: true,
 				Description: "RSC cloud account ID (UUID) when `cloud_account_id` is specified, otherwise the " +
 					"SHA-256 hash of the string \"GCP\".",
@@ -111,19 +110,19 @@ func (r *gcpCustomLabelsResource) Schema(ctx context.Context, _ resource.SchemaR
 					stringplanmodifier.UseStateForUnknown(),
 				},
 			},
-			keyCloudAccountID: schema.StringAttribute{
+			shared.KeyCloudAccountID: schema.StringAttribute{
 				Optional: true,
 				Description: "RSC cloud account ID (UUID) to scope the custom labels to. When omitted, the " +
 					"custom labels are scoped to all cloud accounts of the cloud vendor. Changing this forces " +
 					"a new resource to be created.",
 				Validators: []validator.String{
-					isUUID(),
+					shared.IsUUID(),
 				},
 				PlanModifiers: []planmodifier.String{
 					stringplanmodifier.RequiresReplace(),
 				},
 			},
-			keyCustomLabels: schema.MapAttribute{
+			shared.KeyCustomLabels: schema.MapAttribute{
 				ElementType: types.StringType,
 				Optional:    true,
 				Description: "Custom labels to add to cloud resources. Must contain at least one label when specified.",
@@ -131,13 +130,13 @@ func (r *gcpCustomLabelsResource) Schema(ctx context.Context, _ resource.SchemaR
 					mapvalidator.SizeAtLeast(1),
 				},
 			},
-			keyOverrideResourceLabels: schema.BoolAttribute{
+			shared.KeyOverrideResourceLabels: schema.BoolAttribute{
 				Optional:    true,
 				Computed:    true,
 				Default:     booldefault.StaticBool(true),
 				Description: "Should custom labels overwrite existing labels with the same keys. Default value is `true`.",
 			},
-			keyExcludedLabels: schema.SetAttribute{
+			shared.KeyExcludedLabels: schema.SetAttribute{
 				ElementType: types.StringType,
 				Optional:    true,
 				Description: "Label key patterns to exclude from snapshots. Supports exact matches and prefix wildcards (e.g. `temp-*`). Must contain at least one pattern when specified.",
@@ -148,7 +147,7 @@ func (r *gcpCustomLabelsResource) Schema(ctx context.Context, _ resource.SchemaR
 		},
 	}
 
-	if r.prefix == keyPolaris {
+	if r.prefix == shared.KeyPolaris {
 		res.Schema.DeprecationMessage = "use `rubrik_gcp_custom_labels` instead."
 	}
 }
@@ -158,8 +157,8 @@ func (r *gcpCustomLabelsResource) ConfigValidators(ctx context.Context) []resour
 
 	return []resource.ConfigValidator{
 		resourcevalidator.AtLeastOneOf(
-			path.MatchRoot(keyCustomLabels),
-			path.MatchRoot(keyExcludedLabels),
+			path.MatchRoot(shared.KeyCustomLabels),
+			path.MatchRoot(shared.KeyExcludedLabels),
 		),
 	}
 }
@@ -170,73 +169,73 @@ func (r *gcpCustomLabelsResource) Configure(ctx context.Context, req resource.Co
 	if req.ProviderData == nil {
 		return
 	}
-	r.client = req.ProviderData.(*client)
+	r.client = req.ProviderData.(*shared.Client)
 }
 
 func (r *gcpCustomLabelsResource) Create(ctx context.Context, req resource.CreateRequest, res *resource.CreateResponse) {
 	tflog.Trace(ctx, "gcpCustomLabelsResource.Create")
 
-	polarisClient, err := r.client.polaris()
+	polarisClient, err := r.client.Polaris()
 	if err != nil {
 		res.Diagnostics.AddError("RSC client error", err.Error())
 		return
 	}
 
-	createCustomTagsResource(ctx, polarisClient, core.CloudVendorGCP, req, res)
+	shared.CreateCustomTagsResource(ctx, polarisClient, core.CloudVendorGCP, req, res)
 }
 
 func (r *gcpCustomLabelsResource) Read(ctx context.Context, req resource.ReadRequest, res *resource.ReadResponse) {
 	tflog.Trace(ctx, "gcpCustomLabelsResource.Read")
 
-	polarisClient, err := r.client.polaris()
+	polarisClient, err := r.client.Polaris()
 	if err != nil {
 		res.Diagnostics.AddError("RSC client error", err.Error())
 		return
 	}
 
-	readCustomTagsResource(ctx, polarisClient, core.CloudVendorGCP, req, res)
+	shared.ReadCustomTagsResource(ctx, polarisClient, core.CloudVendorGCP, req, res)
 }
 
 func (r *gcpCustomLabelsResource) Update(ctx context.Context, req resource.UpdateRequest, res *resource.UpdateResponse) {
 	tflog.Trace(ctx, "gcpCustomLabelsResource.Update")
 
-	polarisClient, err := r.client.polaris()
+	polarisClient, err := r.client.Polaris()
 	if err != nil {
 		res.Diagnostics.AddError("RSC client error", err.Error())
 		return
 	}
 
-	updateCustomTagsResource(ctx, polarisClient, core.CloudVendorGCP, req, res)
+	shared.UpdateCustomTagsResource(ctx, polarisClient, core.CloudVendorGCP, req, res)
 }
 
 func (r *gcpCustomLabelsResource) Delete(ctx context.Context, req resource.DeleteRequest, res *resource.DeleteResponse) {
 	tflog.Trace(ctx, "gcpCustomLabelsResource.Delete")
 
-	polarisClient, err := r.client.polaris()
+	polarisClient, err := r.client.Polaris()
 	if err != nil {
 		res.Diagnostics.AddError("RSC client error", err.Error())
 		return
 	}
 
-	deleteCustomTagsResource(ctx, polarisClient, core.CloudVendorGCP, req, res)
+	shared.DeleteCustomTagsResource(ctx, polarisClient, core.CloudVendorGCP, req, res)
 }
 
 func (r *gcpCustomLabelsResource) ImportState(ctx context.Context, req resource.ImportStateRequest, res *resource.ImportStateResponse) {
 	tflog.Trace(ctx, "gcpCustomLabelsResource.ImportState")
 
-	polarisClient, err := r.client.polaris()
+	polarisClient, err := r.client.Polaris()
 	if err != nil {
 		res.Diagnostics.AddError("RSC client error", err.Error())
 		return
 	}
 
-	importCustomTagsResource(ctx, polarisClient, core.CloudVendorGCP, req, res)
+	shared.ImportCustomTagsResource(ctx, polarisClient, core.CloudVendorGCP, req, res)
 }
 
 func (r *gcpCustomLabelsResource) MoveState(ctx context.Context) []resource.StateMover {
 	tflog.Trace(ctx, "gcpCustomLabelsResource.MoveState")
 
 	return []resource.StateMover{
-		moveCustomTagsResourceV0(core.CloudVendorGCP),
+		shared.MoveCustomTagsResourceV0(core.CloudVendorGCP),
 	}
 }

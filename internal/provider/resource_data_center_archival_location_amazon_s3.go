@@ -34,6 +34,7 @@ import (
 	gqlarchival "github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/graphql/archival"
 	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/graphql/core/secret"
 	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/graphql/regions/aws"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/shared"
 )
 
 const resourceDataCenterArchivalLocationAmazonS3Description = `
@@ -55,72 +56,72 @@ func resourceDataCenterArchivalLocationAmazonS3() *schema.Resource {
 		UpdateContext: dataCenterUpdateArchivalLocationAmazonS3,
 		DeleteContext: dataCenterDeleteArchivalLocationAmazonS3,
 
-		Description: description(resourceDataCenterArchivalLocationAmazonS3Description),
+		Description: shared.Description(resourceDataCenterArchivalLocationAmazonS3Description),
 		Schema: map[string]*schema.Schema{
-			keyID: {
+			shared.KeyID: {
 				Type:        schema.TypeString,
 				Computed:    true,
 				Description: "Data center archival location ID (UUID).",
 			},
-			keyArchivalProxySettings: {
+			shared.KeyArchivalProxySettings: {
 				Type: schema.TypeList,
 				Elem: &schema.Resource{
 					Schema: map[string]*schema.Schema{
-						keyBypassProxy: {
+						shared.KeyBypassProxy: {
 							Type:         schema.TypeBool,
 							Optional:     true,
-							ExactlyOneOf: []string{keyArchivalProxySettings + ".0." + keyProxyServer},
+							ExactlyOneOf: []string{shared.KeyArchivalProxySettings + ".0." + shared.KeyProxyServer},
 							Description: "When true, the system proxy will not be used to route the archival " +
 								"requests and data.",
 						},
-						keyPassword: {
+						shared.KeyPassword: {
 							Type:          schema.TypeString,
 							Optional:      true,
 							Sensitive:     true,
-							ConflictsWith: []string{keyArchivalProxySettings + ".0." + keyBypassProxy},
-							RequiredWith:  []string{keyArchivalProxySettings + ".0." + keyUsername},
+							ConflictsWith: []string{shared.KeyArchivalProxySettings + ".0." + shared.KeyBypassProxy},
+							RequiredWith:  []string{shared.KeyArchivalProxySettings + ".0." + shared.KeyUsername},
 							Description:   "Proxy password.",
 							ValidateFunc:  validation.StringIsNotWhiteSpace,
 						},
-						keyPortNumber: {
+						shared.KeyPortNumber: {
 							Type:     schema.TypeInt,
 							Optional: true,
 							RequiredWith: []string{
-								keyArchivalProxySettings + ".0." + keyProtocol,
-								keyArchivalProxySettings + ".0." + keyProxyServer,
+								shared.KeyArchivalProxySettings + ".0." + shared.KeyProtocol,
+								shared.KeyArchivalProxySettings + ".0." + shared.KeyProxyServer,
 							},
 							Description:  "Proxy port number.",
 							ValidateFunc: validation.IsPortNumber,
 						},
-						keyProtocol: {
+						shared.KeyProtocol: {
 							Type:     schema.TypeString,
 							Optional: true,
 							RequiredWith: []string{
-								keyArchivalProxySettings + ".0." + keyPortNumber,
-								keyArchivalProxySettings + ".0." + keyProxyServer,
+								shared.KeyArchivalProxySettings + ".0." + shared.KeyPortNumber,
+								shared.KeyArchivalProxySettings + ".0." + shared.KeyProxyServer,
 							},
 							Description:  "Proxy protocol. Possible values are `HTTP`, `HTTPS` and `SOCKS5`.",
 							ValidateFunc: validation.StringInSlice([]string{"HTTP", "HTTPS", "SOCKS5"}, false),
 						},
-						keyProxyServer: {
+						shared.KeyProxyServer: {
 							Type:     schema.TypeString,
 							Optional: true,
 							ExactlyOneOf: []string{
-								keyArchivalProxySettings + ".0." + keyBypassProxy,
+								shared.KeyArchivalProxySettings + ".0." + shared.KeyBypassProxy,
 							},
 							RequiredWith: []string{
-								keyArchivalProxySettings + ".0." + keyPortNumber,
-								keyArchivalProxySettings + ".0." + keyProtocol,
+								shared.KeyArchivalProxySettings + ".0." + shared.KeyPortNumber,
+								shared.KeyArchivalProxySettings + ".0." + shared.KeyProtocol,
 							},
 							Description:  "Proxy server IP address or FQDN.",
 							ValidateFunc: validation.StringIsNotWhiteSpace,
 						},
-						keyUsername: {
+						shared.KeyUsername: {
 							Type:          schema.TypeString,
 							Optional:      true,
 							Description:   "Proxy username.",
-							ConflictsWith: []string{keyArchivalProxySettings + ".0." + keyBypassProxy},
-							RequiredWith:  []string{keyArchivalProxySettings + ".0." + keyPassword},
+							ConflictsWith: []string{shared.KeyArchivalProxySettings + ".0." + shared.KeyBypassProxy},
+							RequiredWith:  []string{shared.KeyArchivalProxySettings + ".0." + shared.KeyPassword},
 							ValidateFunc:  validation.StringIsNotWhiteSpace,
 						},
 					},
@@ -129,40 +130,40 @@ func resourceDataCenterArchivalLocationAmazonS3() *schema.Resource {
 				Optional:    true,
 				Description: "Archival proxy settings will be used to route the archival data and requests.",
 			},
-			keyBucketName: {
+			shared.KeyBucketName: {
 				Type:         schema.TypeString,
 				Required:     true,
 				Description:  "AWS bucket name.",
 				ValidateFunc: validation.StringLenBetween(3, 63),
 			},
-			keyCloudAccountID: {
+			shared.KeyCloudAccountID: {
 				Type:         schema.TypeString,
 				Required:     true,
 				Description:  "RSC data center cloud account ID (UUID).",
 				ValidateFunc: validation.IsUUID,
 			},
-			keyCloudComputeSettings: {
+			shared.KeyCloudComputeSettings: {
 				Type: schema.TypeList,
 				Elem: &schema.Resource{
 					Schema: map[string]*schema.Schema{
-						keyArchivalConsolidation: {
+						shared.KeyArchivalConsolidation: {
 							Type:     schema.TypeBool,
 							Optional: true,
 							Default:  false,
 							Description: "When true, archival consolidation is enabled. Archival consolidation " +
 								"frees up storage. Default value is `false`.",
 						},
-						keySecurityGroupID: {
+						shared.KeySecurityGroupID: {
 							Type:        schema.TypeString,
 							Required:    true,
 							Description: "AWS security group ID.",
 						},
-						keySubnetID: {
+						shared.KeySubnetID: {
 							Type:        schema.TypeString,
 							Required:    true,
 							Description: "AWS subnet ID.",
 						},
-						keyVPCID: {
+						shared.KeyVPCID: {
 							Type:        schema.TypeString,
 							Required:    true,
 							Description: "AWS VPC ID.",
@@ -173,48 +174,48 @@ func resourceDataCenterArchivalLocationAmazonS3() *schema.Resource {
 				Optional:    true,
 				Description: "Cloud compute settings will be used to launch a temporary instance in the AWS account.",
 			},
-			keyClusterID: {
+			shared.KeyClusterID: {
 				Type:         schema.TypeString,
 				Required:     true,
 				ForceNew:     true,
 				Description:  "Rubrik cluster ID (UUID).",
 				ValidateFunc: validation.IsUUID,
 			},
-			keyComputeProxySettings: {
+			shared.KeyComputeProxySettings: {
 				Type: schema.TypeList,
 				Elem: &schema.Resource{
 					Schema: map[string]*schema.Schema{
-						keyPassword: {
+						shared.KeyPassword: {
 							Type:         schema.TypeString,
 							Optional:     true,
 							Sensitive:    true,
-							RequiredWith: []string{keyComputeProxySettings + ".0." + keyUsername},
+							RequiredWith: []string{shared.KeyComputeProxySettings + ".0." + shared.KeyUsername},
 							Description:  "Proxy password.",
 							ValidateFunc: validation.StringIsNotWhiteSpace,
 						},
-						keyPortNumber: {
+						shared.KeyPortNumber: {
 							Type:         schema.TypeInt,
 							Required:     true,
 							Description:  "Proxy port number.",
 							ValidateFunc: validation.IsPortNumber,
 						},
-						keyProtocol: {
+						shared.KeyProtocol: {
 							Type:         schema.TypeString,
 							Required:     true,
 							Description:  "Proxy protocol. Possible values are `HTTP`, `HTTPS` and `SOCKS5`.",
 							ValidateFunc: validation.StringInSlice([]string{"HTTP", "HTTPS", "SOCKS5"}, false),
 						},
-						keyProxyServer: {
+						shared.KeyProxyServer: {
 							Type:         schema.TypeString,
 							Required:     true,
 							Description:  "Proxy server IP address or FQDN.",
 							ValidateFunc: validation.StringIsNotWhiteSpace,
 						},
-						keyUsername: {
+						shared.KeyUsername: {
 							Type:         schema.TypeString,
 							Optional:     true,
 							Description:  "Proxy username.",
-							RequiredWith: []string{keyComputeProxySettings + ".0." + keyPassword},
+							RequiredWith: []string{shared.KeyComputeProxySettings + ".0." + shared.KeyPassword},
 							ValidateFunc: validation.StringIsNotWhiteSpace,
 						},
 					},
@@ -224,29 +225,29 @@ func resourceDataCenterArchivalLocationAmazonS3() *schema.Resource {
 				Description: "Compute proxy settings will be used to make API calls for instantiating virtual " +
 					"machines.",
 			},
-			keyEncryptionPassword: {
+			shared.KeyEncryptionPassword: {
 				Type:         schema.TypeString,
 				Optional:     true,
 				Sensitive:    true,
-				ExactlyOneOf: []string{keyKMSMasterKey, keyRSAKey},
+				ExactlyOneOf: []string{shared.KeyKMSMasterKey, shared.KeyRSAKey},
 				Description: "Encryption password. Password encryption is available only for immutable archival " +
 					"locations.",
 				ValidateFunc: validation.StringIsNotWhiteSpace,
 			},
-			keyEndpointSettings: {
+			shared.KeyEndpointSettings: {
 				Type: schema.TypeList,
 				Elem: &schema.Resource{
 					Schema: map[string]*schema.Schema{
-						keyS3Endpoint: {
+						shared.KeyS3Endpoint: {
 							Type:         schema.TypeString,
 							Optional:     true,
 							Description:  "AWS S3 endpoint.",
 							ValidateFunc: validation.StringIsNotWhiteSpace,
 						},
-						keyKMSEndpoint: {
+						shared.KeyKMSEndpoint: {
 							Type:          schema.TypeString,
 							Optional:      true,
-							ConflictsWith: []string{keyEncryptionPassword, keyRSAKey},
+							ConflictsWith: []string{shared.KeyEncryptionPassword, shared.KeyRSAKey},
 							Description: "AWS KMS endpoint. A KMS endpoint can only be specified when a KMS key is " +
 								"used for encryption.",
 							ValidateFunc: validation.StringIsNotWhiteSpace,
@@ -259,11 +260,11 @@ func resourceDataCenterArchivalLocationAmazonS3() *schema.Resource {
 					"AWS S3 to leverage the AWS PrivateLink feature. The default region-based endpoint will be used " +
 					"if no endpoint is specified.",
 			},
-			keyImmutabilitySettings: {
+			shared.KeyImmutabilitySettings: {
 				Type: schema.TypeList,
 				Elem: &schema.Resource{
 					Schema: map[string]*schema.Schema{
-						keyLockPeriod: {
+						shared.KeyLockPeriod: {
 							Type:        schema.TypeInt,
 							Required:    true,
 							Description: "Immutability lock period (days).",
@@ -272,32 +273,32 @@ func resourceDataCenterArchivalLocationAmazonS3() *schema.Resource {
 				},
 				MaxItems:      1,
 				Optional:      true,
-				ConflictsWith: []string{keyKMSMasterKey, keyRSAKey},
+				ConflictsWith: []string{shared.KeyKMSMasterKey, shared.KeyRSAKey},
 				Description: "Enables immutable storage with a time-based retention lock using the AWS immutability " +
 					"feature for your archival location. Once enabled, you cannot delete the snapshots in this " +
 					"archival location before the specified immutability lock period expires. Requires an encryption " +
 					"password policy.",
 			},
-			keyKMSMasterKey: {
+			shared.KeyKMSMasterKey: {
 				Type:         schema.TypeString,
 				Optional:     true,
-				ExactlyOneOf: []string{keyEncryptionPassword, keyRSAKey},
+				ExactlyOneOf: []string{shared.KeyEncryptionPassword, shared.KeyRSAKey},
 				Description:  "AWS KMS master key ID. Cannot be used with immutable archival locations.",
 				ValidateFunc: validation.StringIsNotWhiteSpace,
 			},
-			keyName: {
+			shared.KeyName: {
 				Type:         schema.TypeString,
 				Required:     true,
 				Description:  "Data center archival location name.",
 				ValidateFunc: validation.StringLenBetween(1, 255),
 			},
-			keyRegion: {
+			shared.KeyRegion: {
 				Type:         schema.TypeString,
 				Required:     true,
 				Description:  "AWS region.",
 				ValidateFunc: validation.StringInSlice(aws.AllRegionNames(), false),
 			},
-			keyRetrievalTier: {
+			shared.KeyRetrievalTier: {
 				Type:     schema.TypeString,
 				Optional: true,
 				Default:  "STANDARD_TIER",
@@ -306,27 +307,27 @@ func resourceDataCenterArchivalLocationAmazonS3() *schema.Resource {
 					"`EXPEDITED_TIER` and `STANDARD_TIER`. Default value is `STANDARD_TIER`.",
 				ValidateFunc: validation.StringInSlice([]string{"BULK_TIER", "EXPEDITED_TIER", "STANDARD_TIER"}, false),
 			},
-			keyRSAKey: {
+			shared.KeyRSAKey: {
 				Type:         schema.TypeString,
 				Optional:     true,
 				Sensitive:    true,
-				ExactlyOneOf: []string{keyEncryptionPassword, keyKMSMasterKey},
+				ExactlyOneOf: []string{shared.KeyEncryptionPassword, shared.KeyKMSMasterKey},
 				Description:  "PEM encoded private RSA key. Cannot be used with immutable archival locations.",
 				ValidateFunc: validation.StringIsNotWhiteSpace,
 			},
-			keyStorageClass: {
+			shared.KeyStorageClass: {
 				Type:         schema.TypeString,
 				Optional:     true,
 				Default:      "STANDARD",
 				Description:  "AWS bucket storage class. Possible values are `STANDARD`, `STANDARD_IA` and `ONEZONE_IA`. Default value is `STANDARD`.",
 				ValidateFunc: validation.StringInSlice([]string{"STANDARD", "STANDARD_IA", "ONEZONE_IA"}, false),
 			},
-			keyStatus: {
+			shared.KeyStatus: {
 				Type:        schema.TypeString,
 				Computed:    true,
 				Description: "Status of data center archival location.",
 			},
-			keySyncStatus: {
+			shared.KeySyncStatus: {
 				Type:        schema.TypeString,
 				Computed:    true,
 				Description: "Synchronization status of AWS target.",
@@ -338,17 +339,17 @@ func resourceDataCenterArchivalLocationAmazonS3() *schema.Resource {
 func dataCenterCreateArchivalLocationAmazonS3(ctx context.Context, d *schema.ResourceData, m interface{}) diag.Diagnostics {
 	tflog.Trace(ctx, "dataCenterCreateArchivalLocationAmazonS3")
 
-	client, err := m.(*client).polaris()
+	client, err := m.(*shared.Client).Polaris()
 	if err != nil {
 		return diag.FromErr(err)
 	}
 
-	clusterID, err := uuid.Parse(d.Get(keyClusterID).(string))
+	clusterID, err := uuid.Parse(d.Get(shared.KeyClusterID).(string))
 	if err != nil {
 		return diag.FromErr(err)
 	}
 
-	cloudAccountID, err := uuid.Parse(d.Get(keyCloudAccountID).(string))
+	cloudAccountID, err := uuid.Parse(d.Get(shared.KeyCloudAccountID).(string))
 	if err != nil {
 		return diag.FromErr(err)
 	}
@@ -357,16 +358,16 @@ func dataCenterCreateArchivalLocationAmazonS3(ctx context.Context, d *schema.Res
 	archivalProxySettings, bypassProxy := fromArchivalProxySettings(d)
 	s3Endpoint, kmsEndpoint := fromEndpointSettings(d)
 	id, err := archival.Wrap(client).CreateAWSTarget(ctx, gqlarchival.CreateAWSTargetParams{
-		Name:                   d.Get(keyName).(string),
+		Name:                   d.Get(shared.KeyName).(string),
 		ClusterID:              clusterID,
 		CloudAccountID:         cloudAccountID,
-		BucketName:             d.Get(keyBucketName).(string),
-		Region:                 aws.RegionFromName(d.Get(keyRegion).(string)).ToRegionEnum(),
-		StorageClass:           d.Get(keyStorageClass).(string),
-		RetrievalTier:          d.Get(keyRetrievalTier).(string),
-		KMSMasterKeyID:         d.Get(keyKMSMasterKey).(string),
-		RSAKey:                 secret.String(d.Get(keyRSAKey).(string)),
-		EncryptionPassword:     secret.String(d.Get(keyEncryptionPassword).(string)),
+		BucketName:             d.Get(shared.KeyBucketName).(string),
+		Region:                 aws.RegionFromName(d.Get(shared.KeyRegion).(string)).ToRegionEnum(),
+		StorageClass:           d.Get(shared.KeyStorageClass).(string),
+		RetrievalTier:          d.Get(shared.KeyRetrievalTier).(string),
+		KMSMasterKeyID:         d.Get(shared.KeyKMSMasterKey).(string),
+		RSAKey:                 secret.String(d.Get(shared.KeyRSAKey).(string)),
+		EncryptionPassword:     secret.String(d.Get(shared.KeyEncryptionPassword).(string)),
 		CloudComputeSettings:   cloudComputeSettings,
 		IsConsolidationEnabled: archiveConsolidation,
 		ProxySettings:          archivalProxySettings,
@@ -388,7 +389,7 @@ func dataCenterCreateArchivalLocationAmazonS3(ctx context.Context, d *schema.Res
 func dataCenterReadArchivalLocationAmazonS3(ctx context.Context, d *schema.ResourceData, m interface{}) diag.Diagnostics {
 	tflog.Trace(ctx, "dataCenterReadArchivalLocationAmazonS3")
 
-	client, err := m.(*client).polaris()
+	client, err := m.(*shared.Client).Polaris()
 	if err != nil {
 		return diag.FromErr(err)
 	}
@@ -405,49 +406,49 @@ func dataCenterReadArchivalLocationAmazonS3(ctx context.Context, d *schema.Resou
 	if err != nil {
 		return diag.FromErr(err)
 	}
-	if err := d.Set(keyName, target.Name); err != nil {
+	if err := d.Set(shared.KeyName, target.Name); err != nil {
 		return diag.FromErr(err)
 	}
-	if err := d.Set(keyClusterID, target.Cluster.ID.String()); err != nil {
+	if err := d.Set(shared.KeyClusterID, target.Cluster.ID.String()); err != nil {
 		return diag.FromErr(err)
 	}
-	if err := d.Set(keyStatus, target.Status); err != nil {
+	if err := d.Set(shared.KeyStatus, target.Status); err != nil {
 		return diag.FromErr(err)
 	}
-	if err := d.Set(keySyncStatus, target.SyncStatus); err != nil {
+	if err := d.Set(shared.KeySyncStatus, target.SyncStatus); err != nil {
 		return diag.FromErr(err)
 	}
-	if err := d.Set(keyCloudAccountID, target.CloudAccount.ID.String()); err != nil {
+	if err := d.Set(shared.KeyCloudAccountID, target.CloudAccount.ID.String()); err != nil {
 		return diag.FromErr(err)
 	}
-	if err := d.Set(keyBucketName, target.Bucket); err != nil {
+	if err := d.Set(shared.KeyBucketName, target.Bucket); err != nil {
 		return diag.FromErr(err)
 	}
-	if err := d.Set(keyRegion, target.Region.Name()); err != nil {
+	if err := d.Set(shared.KeyRegion, target.Region.Name()); err != nil {
 		return diag.FromErr(err)
 	}
-	if err := d.Set(keyStorageClass, target.StorageClass); err != nil {
+	if err := d.Set(shared.KeyStorageClass, target.StorageClass); err != nil {
 		return diag.FromErr(err)
 	}
-	if err := d.Set(keyRetrievalTier, target.RetrivalTier); err != nil {
+	if err := d.Set(shared.KeyRetrievalTier, target.RetrivalTier); err != nil {
 		return diag.FromErr(err)
 	}
-	if err := d.Set(keyKMSMasterKey, target.KMSMasterKeyID); err != nil {
+	if err := d.Set(shared.KeyKMSMasterKey, target.KMSMasterKeyID); err != nil {
 		return diag.FromErr(err)
 	}
-	if err := d.Set(keyArchivalProxySettings, toArchivalProxySettings(target)); err != nil {
+	if err := d.Set(shared.KeyArchivalProxySettings, toArchivalProxySettings(target)); err != nil {
 		return diag.FromErr(err)
 	}
-	if err := d.Set(keyCloudComputeSettings, toCloudComputeSettings(target)); err != nil {
+	if err := d.Set(shared.KeyCloudComputeSettings, toCloudComputeSettings(target)); err != nil {
 		return diag.FromErr(err)
 	}
-	if err := d.Set(keyComputeProxySettings, toComputeProxySettings(target)); err != nil {
+	if err := d.Set(shared.KeyComputeProxySettings, toComputeProxySettings(target)); err != nil {
 		return diag.FromErr(err)
 	}
-	if err := d.Set(keyEndpointSettings, toEndpointSettings(target)); err != nil {
+	if err := d.Set(shared.KeyEndpointSettings, toEndpointSettings(target)); err != nil {
 		return diag.FromErr(err)
 	}
-	if err := d.Set(keyImmutabilitySettings, toImmutabilitySettings(target)); err != nil {
+	if err := d.Set(shared.KeyImmutabilitySettings, toImmutabilitySettings(target)); err != nil {
 		return diag.FromErr(err)
 	}
 
@@ -457,7 +458,7 @@ func dataCenterReadArchivalLocationAmazonS3(ctx context.Context, d *schema.Resou
 func dataCenterUpdateArchivalLocationAmazonS3(ctx context.Context, d *schema.ResourceData, m interface{}) diag.Diagnostics {
 	tflog.Trace(ctx, "dataCenterUpdateArchivalLocationAmazonS3")
 
-	client, err := m.(*client).polaris()
+	client, err := m.(*shared.Client).Polaris()
 	if err != nil {
 		return diag.FromErr(err)
 	}
@@ -467,7 +468,7 @@ func dataCenterUpdateArchivalLocationAmazonS3(ctx context.Context, d *schema.Res
 		return diag.FromErr(err)
 	}
 
-	cloudAccountID, err := uuid.Parse(d.Get(keyCloudAccountID).(string))
+	cloudAccountID, err := uuid.Parse(d.Get(shared.KeyCloudAccountID).(string))
 	if err != nil {
 		return diag.FromErr(err)
 	}
@@ -476,10 +477,10 @@ func dataCenterUpdateArchivalLocationAmazonS3(ctx context.Context, d *schema.Res
 	archivalProxySettings, bypassProxy := fromArchivalProxySettings(d)
 	s3Endpoint, kmsEndpoint := fromEndpointSettings(d)
 	err = archival.Wrap(client).UpdateAWSTarget(ctx, id, gqlarchival.UpdateAWSTargetParams{
-		Name:                   d.Get(keyName).(string),
+		Name:                   d.Get(shared.KeyName).(string),
 		CloudAccountID:         cloudAccountID,
-		StorageClass:           d.Get(keyStorageClass).(string),
-		RetrievalTier:          d.Get(keyRetrievalTier).(string),
+		StorageClass:           d.Get(shared.KeyStorageClass).(string),
+		RetrievalTier:          d.Get(shared.KeyRetrievalTier).(string),
 		CloudComputeSettings:   cloudComputeSettings,
 		IsConsolidationEnabled: archiveConsolidation,
 		ProxySettings:          archivalProxySettings,
@@ -499,7 +500,7 @@ func dataCenterUpdateArchivalLocationAmazonS3(ctx context.Context, d *schema.Res
 func dataCenterDeleteArchivalLocationAmazonS3(ctx context.Context, d *schema.ResourceData, m interface{}) diag.Diagnostics {
 	tflog.Trace(ctx, "dataCenterDeleteArchivalLocationAmazonS3")
 
-	client, err := m.(*client).polaris()
+	client, err := m.(*shared.Client).Polaris()
 	if err != nil {
 		return diag.FromErr(err)
 	}
@@ -520,19 +521,19 @@ func dataCenterDeleteArchivalLocationAmazonS3(ctx context.Context, d *schema.Res
 // fromArchivalProxySettings extracts the archival proxy settings data from
 // the resource configuration.
 func fromArchivalProxySettings(d *schema.ResourceData) (*gqlarchival.AWSTargetProxySettings, bool) {
-	data, ok := d.GetOk(keyArchivalProxySettings)
+	data, ok := d.GetOk(shared.KeyArchivalProxySettings)
 	if !ok {
 		return nil, false
 	}
 
 	settings := data.([]any)[0].(map[string]any)
 	return &gqlarchival.AWSTargetProxySettings{
-		Username:    settings[keyUsername].(string),
-		Password:    secret.String(settings[keyPassword].(string)),
-		ProxyServer: settings[keyProxyServer].(string),
-		Protocol:    settings[keyProtocol].(string),
-		PortNumber:  settings[keyPortNumber].(int),
-	}, settings[keyBypassProxy].(bool)
+		Username:    settings[shared.KeyUsername].(string),
+		Password:    secret.String(settings[shared.KeyPassword].(string)),
+		ProxyServer: settings[shared.KeyProxyServer].(string),
+		Protocol:    settings[shared.KeyProtocol].(string),
+		PortNumber:  settings[shared.KeyPortNumber].(int),
+	}, settings[shared.KeyBypassProxy].(bool)
 }
 
 // toArchivalProxySettings extracts the archival proxy settings data from the
@@ -544,11 +545,11 @@ func toArchivalProxySettings(target gqlarchival.AWSTarget) []any {
 
 	return []any{
 		map[string]any{
-			keyPortNumber:  target.ProxySettings.PortNumber,
-			keyProtocol:    target.ProxySettings.Protocol,
-			keyProxyServer: target.ProxySettings.ProxyServer,
-			keyUsername:    target.ProxySettings.Username,
-			keyBypassProxy: target.BypassProxy,
+			shared.KeyPortNumber:  target.ProxySettings.PortNumber,
+			shared.KeyProtocol:    target.ProxySettings.Protocol,
+			shared.KeyProxyServer: target.ProxySettings.ProxyServer,
+			shared.KeyUsername:    target.ProxySettings.Username,
+			shared.KeyBypassProxy: target.BypassProxy,
 		},
 	}
 }
@@ -556,17 +557,17 @@ func toArchivalProxySettings(target gqlarchival.AWSTarget) []any {
 // fromCloudComputeSettings extracts the cloud compute settings data from the
 // resource configuration.
 func fromCloudComputeSettings(d *schema.ResourceData) (*gqlarchival.AWSTargetCloudComputeSettings, bool) {
-	data, ok := d.GetOk(keyCloudComputeSettings)
+	data, ok := d.GetOk(shared.KeyCloudComputeSettings)
 	if !ok {
 		return nil, false
 	}
 
 	settings := data.([]any)[0].(map[string]any)
 	return &gqlarchival.AWSTargetCloudComputeSettings{
-		VPCID:           settings[keyVPCID].(string),
-		SubnetID:        settings[keySubnetID].(string),
-		SecurityGroupID: settings[keySecurityGroupID].(string),
-	}, settings[keyArchivalConsolidation].(bool)
+		VPCID:           settings[shared.KeyVPCID].(string),
+		SubnetID:        settings[shared.KeySubnetID].(string),
+		SecurityGroupID: settings[shared.KeySecurityGroupID].(string),
+	}, settings[shared.KeyArchivalConsolidation].(bool)
 }
 
 // toCloudComputeSettings extracts the cloud compute settings data from the
@@ -578,10 +579,10 @@ func toCloudComputeSettings(target gqlarchival.AWSTarget) []any {
 
 	return []any{
 		map[string]any{
-			keySecurityGroupID:       target.ComputeSettings.SecurityGroupID,
-			keySubnetID:              target.ComputeSettings.SubnetID,
-			keyVPCID:                 target.ComputeSettings.VPCID,
-			keyArchivalConsolidation: target.IsConsolidationEnabled,
+			shared.KeySecurityGroupID:       target.ComputeSettings.SecurityGroupID,
+			shared.KeySubnetID:              target.ComputeSettings.SubnetID,
+			shared.KeyVPCID:                 target.ComputeSettings.VPCID,
+			shared.KeyArchivalConsolidation: target.IsConsolidationEnabled,
 		},
 	}
 }
@@ -589,18 +590,18 @@ func toCloudComputeSettings(target gqlarchival.AWSTarget) []any {
 // fromComputeProxySettings extracts the compute proxy settings data from the
 // resource configuration.
 func fromComputeProxySettings(d *schema.ResourceData) *gqlarchival.AWSTargetProxySettings {
-	data, ok := d.GetOk(keyArchivalProxySettings)
+	data, ok := d.GetOk(shared.KeyArchivalProxySettings)
 	if !ok {
 		return nil
 	}
 
 	settings := data.([]any)[0].(map[string]any)
 	return &gqlarchival.AWSTargetProxySettings{
-		Username:    settings[keyUsername].(string),
-		Password:    secret.String(settings[keyPassword].(string)),
-		ProxyServer: settings[keyProxyServer].(string),
-		Protocol:    settings[keyProtocol].(string),
-		PortNumber:  settings[keyPortNumber].(int),
+		Username:    settings[shared.KeyUsername].(string),
+		Password:    secret.String(settings[shared.KeyPassword].(string)),
+		ProxyServer: settings[shared.KeyProxyServer].(string),
+		Protocol:    settings[shared.KeyProtocol].(string),
+		PortNumber:  settings[shared.KeyPortNumber].(int),
 	}
 }
 
@@ -613,10 +614,10 @@ func toComputeProxySettings(target gqlarchival.AWSTarget) []any {
 
 	return []any{
 		map[string]any{
-			keyPortNumber:  target.ComputeSettings.ProxySettings.PortNumber,
-			keyProtocol:    target.ComputeSettings.ProxySettings.Protocol,
-			keyProxyServer: target.ComputeSettings.ProxySettings.ProxyServer,
-			keyUsername:    target.ComputeSettings.ProxySettings.Username,
+			shared.KeyPortNumber:  target.ComputeSettings.ProxySettings.PortNumber,
+			shared.KeyProtocol:    target.ComputeSettings.ProxySettings.Protocol,
+			shared.KeyProxyServer: target.ComputeSettings.ProxySettings.ProxyServer,
+			shared.KeyUsername:    target.ComputeSettings.ProxySettings.Username,
 		},
 	}
 }
@@ -624,13 +625,13 @@ func toComputeProxySettings(target gqlarchival.AWSTarget) []any {
 // fromEndpointSettings extracts the endpoint settings data from the resource
 // configuration.
 func fromEndpointSettings(d *schema.ResourceData) (string, string) {
-	data, ok := d.GetOk(keyImmutabilitySettings)
+	data, ok := d.GetOk(shared.KeyImmutabilitySettings)
 	if !ok {
 		return "", ""
 	}
 
 	settings := data.([]any)[0].(map[string]any)
-	return settings[keyS3Endpoint].(string), settings[keyKMSEndpoint].(string)
+	return settings[shared.KeyS3Endpoint].(string), settings[shared.KeyKMSEndpoint].(string)
 }
 
 // toEndpointSettings extracts the endpoint settings data from the target.
@@ -641,8 +642,8 @@ func toEndpointSettings(target gqlarchival.AWSTarget) []any {
 
 	return []any{
 		map[string]any{
-			keyS3Endpoint:  target.S3Endpoint,
-			keyKMSEndpoint: target.KMSEndpoint,
+			shared.KeyS3Endpoint:  target.S3Endpoint,
+			shared.KeyKMSEndpoint: target.KMSEndpoint,
 		},
 	}
 }
@@ -650,14 +651,14 @@ func toEndpointSettings(target gqlarchival.AWSTarget) []any {
 // fromImmutabilitySettings extracts the immutability settings data from the
 // resource configuration.
 func fromImmutabilitySettings(d *schema.ResourceData) *gqlarchival.AWSTargetImmutabilitySettings {
-	data, ok := d.GetOk(keyImmutabilitySettings)
+	data, ok := d.GetOk(shared.KeyImmutabilitySettings)
 	if !ok {
 		return nil
 	}
 
 	settings := data.([]any)[0].(map[string]any)
 	return &gqlarchival.AWSTargetImmutabilitySettings{
-		LockDurationDays: settings[keyLockPeriod].(int),
+		LockDurationDays: settings[shared.KeyLockPeriod].(int),
 	}
 }
 
@@ -670,7 +671,7 @@ func toImmutabilitySettings(target gqlarchival.AWSTarget) []any {
 
 	return []any{
 		map[string]any{
-			keyLockPeriod: target.ImmutabilitySettings.LockDurationDays,
+			shared.KeyLockPeriod: target.ImmutabilitySettings.LockDurationDays,
 		},
 	}
 }

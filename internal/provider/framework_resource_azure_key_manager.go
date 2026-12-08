@@ -40,6 +40,7 @@ import (
 	gqlkms "github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/graphql/kms"
 	gqlazure "github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/graphql/regions/azure"
 	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/kms"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/shared"
 )
 
 const resourceAzureKeyManagerDescription = `
@@ -67,7 +68,7 @@ var (
 )
 
 type azureKeyManagerResource struct {
-	client *client
+	client *shared.Client
 	prefix string
 }
 
@@ -85,40 +86,40 @@ type azureKeyManagerIdentityModel struct {
 }
 
 func newAzureKeyManagerResource() resource.Resource {
-	return &azureKeyManagerResource{prefix: keyRubrik}
+	return &azureKeyManagerResource{prefix: shared.KeyRubrik}
 }
 
 func newPolarisAzureKeyManagerResource() resource.Resource {
-	return &azureKeyManagerResource{prefix: keyPolaris}
+	return &azureKeyManagerResource{prefix: shared.KeyPolaris}
 }
 
 func (r *azureKeyManagerResource) Metadata(ctx context.Context, req resource.MetadataRequest, res *resource.MetadataResponse) {
 	tflog.Trace(ctx, "azureKeyManagerResource.Metadata")
 
-	res.TypeName = r.prefix + "_" + keyAzureKeyManager
+	res.TypeName = r.prefix + "_" + shared.KeyAzureKeyManager
 }
 
 func (r *azureKeyManagerResource) Schema(ctx context.Context, _ resource.SchemaRequest, res *resource.SchemaResponse) {
 	tflog.Trace(ctx, "azureKeyManagerResource.Schema")
 
 	res.Schema = schema.Schema{
-		Description: description(resourceAzureKeyManagerDescription),
+		Description: shared.Description(resourceAzureKeyManagerDescription),
 		Attributes: map[string]schema.Attribute{
-			keyID: schema.StringAttribute{
+			shared.KeyID: schema.StringAttribute{
 				Computed:    true,
 				Description: "RSC key manager ID (UUID).",
 				PlanModifiers: []planmodifier.String{
 					stringplanmodifier.UseStateForUnknown(),
 				},
 			},
-			keyName: schema.StringAttribute{
+			shared.KeyName: schema.StringAttribute{
 				Required:    true,
 				Description: "Key manager name. Key manager names are unique across all key managers.",
 				Validators: []validator.String{
-					isNotWhiteSpace(),
+					shared.IsNotWhiteSpace(),
 				},
 			},
-			keyDescription: schema.StringAttribute{
+			shared.KeyDescription: schema.StringAttribute{
 				Optional:    true,
 				Computed:    true,
 				Description: "Key manager description.",
@@ -126,7 +127,7 @@ func (r *azureKeyManagerResource) Schema(ctx context.Context, _ resource.SchemaR
 					stringplanmodifier.UseStateForUnknown(),
 				},
 			},
-			keyCloudAccountID: schema.StringAttribute{
+			shared.KeyCloudAccountID: schema.StringAttribute{
 				Required: true,
 				Description: "RSC cloud account ID of the Azure subscription holding the key vault. Changing " +
 					"this forces a new resource to be created.",
@@ -134,10 +135,10 @@ func (r *azureKeyManagerResource) Schema(ctx context.Context, _ resource.SchemaR
 					stringplanmodifier.RequiresReplace(),
 				},
 				Validators: []validator.String{
-					isUUID(),
+					shared.IsUUID(),
 				},
 			},
-			keyRegion: schema.StringAttribute{
+			shared.KeyRegion: schema.StringAttribute{
 				Required: true,
 				Description: "Azure region of the key vault, e.g. `eastus2`. Changing this forces a new " +
 					"resource to be created.",
@@ -145,10 +146,10 @@ func (r *azureKeyManagerResource) Schema(ctx context.Context, _ resource.SchemaR
 					stringplanmodifier.RequiresReplace(),
 				},
 				Validators: []validator.String{
-					isNotWhiteSpace(),
+					shared.IsNotWhiteSpace(),
 				},
 			},
-			keyVaultName: schema.StringAttribute{
+			shared.KeyVaultName: schema.StringAttribute{
 				Required: true,
 				Description: "Name of the key vault, not its URL. Changing this forces a new resource to be " +
 					"created.",
@@ -156,13 +157,13 @@ func (r *azureKeyManagerResource) Schema(ctx context.Context, _ resource.SchemaR
 					stringplanmodifier.RequiresReplace(),
 				},
 				Validators: []validator.String{
-					isNotWhiteSpace(),
+					shared.IsNotWhiteSpace(),
 				},
 			},
 		},
 	}
 
-	if r.prefix == keyPolaris {
+	if r.prefix == shared.KeyPolaris {
 		res.Schema.DeprecationMessage = "use the `rubrik_azure_key_manager` resource instead."
 	}
 }
@@ -172,7 +173,7 @@ func (r *azureKeyManagerResource) IdentitySchema(ctx context.Context, _ resource
 
 	res.IdentitySchema = identityschema.Schema{
 		Attributes: map[string]identityschema.Attribute{
-			keyID: identityschema.StringAttribute{
+			shared.KeyID: identityschema.StringAttribute{
 				RequiredForImport: true,
 				Description:       "Key manager ID (UUID).",
 			},
@@ -186,7 +187,7 @@ func (r *azureKeyManagerResource) Configure(ctx context.Context, req resource.Co
 	if req.ProviderData == nil {
 		return
 	}
-	r.client = req.ProviderData.(*client)
+	r.client = req.ProviderData.(*shared.Client)
 }
 
 func (r *azureKeyManagerResource) Create(ctx context.Context, req resource.CreateRequest, res *resource.CreateResponse) {
@@ -198,7 +199,7 @@ func (r *azureKeyManagerResource) Create(ctx context.Context, req resource.Creat
 		return
 	}
 
-	polarisClient, err := r.client.polaris()
+	polarisClient, err := r.client.Polaris()
 	if err != nil {
 		res.Diagnostics.AddError("RSC client error", err.Error())
 		return
@@ -206,7 +207,7 @@ func (r *azureKeyManagerResource) Create(ctx context.Context, req resource.Creat
 
 	region := gqlazure.RegionFromName(plan.Region.ValueString())
 	if region == gqlazure.RegionUnknown {
-		res.Diagnostics.AddAttributeError(path.Root(keyRegion), "Invalid region",
+		res.Diagnostics.AddAttributeError(path.Root(shared.KeyRegion), "Invalid region",
 			"The region is not a known Azure region name: "+plan.Region.ValueString())
 		return
 	}
@@ -225,8 +226,8 @@ func (r *azureKeyManagerResource) Create(ctx context.Context, req resource.Creat
 
 	// The key manager exists in RSC from here on. Saving its ID before reading
 	// it back makes Terraform keep track of it if the read fails.
-	res.Diagnostics.Append(res.State.SetAttribute(ctx, path.Root(keyID), keyManagerID.String())...)
-	res.Diagnostics.Append(res.Identity.SetAttribute(ctx, path.Root(keyID), keyManagerID.String())...)
+	res.Diagnostics.Append(res.State.SetAttribute(ctx, path.Root(shared.KeyID), keyManagerID.String())...)
+	res.Diagnostics.Append(res.Identity.SetAttribute(ctx, path.Root(shared.KeyID), keyManagerID.String())...)
 	if res.Diagnostics.HasError() {
 		return
 	}
@@ -257,7 +258,7 @@ func (r *azureKeyManagerResource) Read(ctx context.Context, req resource.ReadReq
 		return
 	}
 
-	polarisClient, err := r.client.polaris()
+	polarisClient, err := r.client.Polaris()
 	if err != nil {
 		res.Diagnostics.AddError("RSC client error", err.Error())
 		return
@@ -299,7 +300,7 @@ func (r *azureKeyManagerResource) Update(ctx context.Context, req resource.Updat
 		return
 	}
 
-	polarisClient, err := r.client.polaris()
+	polarisClient, err := r.client.Polaris()
 	if err != nil {
 		res.Diagnostics.AddError("RSC client error", err.Error())
 		return
@@ -340,7 +341,7 @@ func (r *azureKeyManagerResource) Delete(ctx context.Context, req resource.Delet
 		return
 	}
 
-	polarisClient, err := r.client.polaris()
+	polarisClient, err := r.client.Polaris()
 	if err != nil {
 		res.Diagnostics.AddError("RSC client error", err.Error())
 		return
@@ -365,7 +366,7 @@ func (r *azureKeyManagerResource) Delete(ctx context.Context, req resource.Delet
 func (r *azureKeyManagerResource) ImportState(ctx context.Context, req resource.ImportStateRequest, res *resource.ImportStateResponse) {
 	tflog.Trace(ctx, "azureKeyManagerResource.ImportState")
 
-	resource.ImportStatePassthroughWithIdentity(ctx, path.Root(keyID), path.Root(keyID), req, res)
+	resource.ImportStatePassthroughWithIdentity(ctx, path.Root(shared.KeyID), path.Root(shared.KeyID), req, res)
 }
 
 // updateAzureKeyManagerModel updates the model with the values read from

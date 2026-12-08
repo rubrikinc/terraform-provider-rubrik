@@ -28,6 +28,8 @@ import (
 	"github.com/hashicorp/terraform-plugin-testing/knownvalue"
 	"github.com/hashicorp/terraform-plugin-testing/statecheck"
 	"github.com/hashicorp/terraform-plugin-testing/tfjsonpath"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/acctest"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/shared"
 )
 
 // TestAccAzurePermissionsDataSource reads the permissions for the Cloud Native
@@ -52,42 +54,42 @@ func TestAccAzurePermissionsDataSource(t *testing.T) {
 			`,
 			ConfigStateChecks: []statecheck.StateCheck{
 				// By feature.
-				statecheck.ExpectKnownValue("data.rubrik_azure_permissions.by_feature", tfjsonpath.New(keyID),
-					knownvalue.StringRegexp(sha256Hex)),
+				statecheck.ExpectKnownValue("data.rubrik_azure_permissions.by_feature", tfjsonpath.New(shared.KeyID),
+					knownvalue.StringRegexp(acctest.SHA256Hex)),
 				statecheck.CompareValuePairs(
-					"data.rubrik_azure_permissions.by_feature", tfjsonpath.New(keyID),
-					"data.rubrik_azure_permissions.by_feature", tfjsonpath.New(keyHash),
+					"data.rubrik_azure_permissions.by_feature", tfjsonpath.New(shared.KeyID),
+					"data.rubrik_azure_permissions.by_feature", tfjsonpath.New(shared.KeyHash),
 					compare.ValuesSame()),
-				statecheck.ExpectKnownValue("data.rubrik_azure_permissions.by_feature", tfjsonpath.New(keyFeature),
+				statecheck.ExpectKnownValue("data.rubrik_azure_permissions.by_feature", tfjsonpath.New(shared.KeyFeature),
 					knownvalue.StringExact("CLOUD_NATIVE_PROTECTION")),
-				statecheck.ExpectKnownValue("data.rubrik_azure_permissions.by_feature", tfjsonpath.New(keyPermissionGroups),
+				statecheck.ExpectKnownValue("data.rubrik_azure_permissions.by_feature", tfjsonpath.New(shared.KeyPermissionGroups),
 					knownvalue.SetExact([]knownvalue.Check{
 						knownvalue.StringExact("BASIC"),
 					})),
-				statecheck.ExpectKnownValue("data.rubrik_azure_permissions.by_feature", tfjsonpath.New(keySubscriptionActions),
+				statecheck.ExpectKnownValue("data.rubrik_azure_permissions.by_feature", tfjsonpath.New(shared.KeySubscriptionActions),
 					knownvalue.ListPartial(map[int]knownvalue.Check{
 						0: knownvalue.NotNull(),
 					})),
-				statecheck.ExpectKnownValue("data.rubrik_azure_permissions.by_feature", tfjsonpath.New(keyActions),
+				statecheck.ExpectKnownValue("data.rubrik_azure_permissions.by_feature", tfjsonpath.New(shared.KeyActions),
 					knownvalue.ListPartial(map[int]knownvalue.Check{
 						0: knownvalue.NotNull(),
 					})),
 				// By features.
-				statecheck.ExpectKnownValue("data.rubrik_azure_permissions.by_features", tfjsonpath.New(keyID),
-					knownvalue.StringRegexp(sha256Hex)),
+				statecheck.ExpectKnownValue("data.rubrik_azure_permissions.by_features", tfjsonpath.New(shared.KeyID),
+					knownvalue.StringRegexp(acctest.SHA256Hex)),
 				statecheck.CompareValuePairs(
-					"data.rubrik_azure_permissions.by_features", tfjsonpath.New(keyID),
-					"data.rubrik_azure_permissions.by_features", tfjsonpath.New(keyHash),
+					"data.rubrik_azure_permissions.by_features", tfjsonpath.New(shared.KeyID),
+					"data.rubrik_azure_permissions.by_features", tfjsonpath.New(shared.KeyHash),
 					compare.ValuesSame()),
-				statecheck.ExpectKnownValue("data.rubrik_azure_permissions.by_features", tfjsonpath.New(keyFeatures),
+				statecheck.ExpectKnownValue("data.rubrik_azure_permissions.by_features", tfjsonpath.New(shared.KeyFeatures),
 					knownvalue.SetExact([]knownvalue.Check{
 						knownvalue.StringExact("CLOUD_NATIVE_PROTECTION"),
 					})),
-				statecheck.ExpectKnownValue("data.rubrik_azure_permissions.by_features", tfjsonpath.New(keySubscriptionActions),
+				statecheck.ExpectKnownValue("data.rubrik_azure_permissions.by_features", tfjsonpath.New(shared.KeySubscriptionActions),
 					knownvalue.ListPartial(map[int]knownvalue.Check{
 						0: knownvalue.NotNull(),
 					})),
-				statecheck.ExpectKnownValue("data.rubrik_azure_permissions.by_features", tfjsonpath.New(keyActions),
+				statecheck.ExpectKnownValue("data.rubrik_azure_permissions.by_features", tfjsonpath.New(shared.KeyActions),
 					knownvalue.ListPartial(map[int]knownvalue.Check{
 						0: knownvalue.NotNull(),
 					})),
@@ -139,141 +141,141 @@ func TestAccAzurePermissionsDataSource_FrameworkMigration(t *testing.T) {
 			ConfigStateChecks: []statecheck.StateCheck{
 				// By feature.
 				statecheck.CompareValuePairs(
-					"data.rubrik_azure_permissions.old_by_feature", tfjsonpath.New(keyID),
-					"data.rubrik_azure_permissions.new_by_feature", tfjsonpath.New(keyID),
+					"data.rubrik_azure_permissions.old_by_feature", tfjsonpath.New(shared.KeyID),
+					"data.rubrik_azure_permissions.new_by_feature", tfjsonpath.New(shared.KeyID),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.rubrik_azure_permissions.old_by_feature", tfjsonpath.New(keyActions),
-					"data.rubrik_azure_permissions.new_by_feature", tfjsonpath.New(keyActions),
+					"data.rubrik_azure_permissions.old_by_feature", tfjsonpath.New(shared.KeyActions),
+					"data.rubrik_azure_permissions.new_by_feature", tfjsonpath.New(shared.KeyActions),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.rubrik_azure_permissions.old_by_feature", tfjsonpath.New(keyDataActions),
-					"data.rubrik_azure_permissions.new_by_feature", tfjsonpath.New(keyDataActions),
+					"data.rubrik_azure_permissions.old_by_feature", tfjsonpath.New(shared.KeyDataActions),
+					"data.rubrik_azure_permissions.new_by_feature", tfjsonpath.New(shared.KeyDataActions),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.rubrik_azure_permissions.old_by_feature", tfjsonpath.New(keyFeature),
-					"data.rubrik_azure_permissions.new_by_feature", tfjsonpath.New(keyFeature),
+					"data.rubrik_azure_permissions.old_by_feature", tfjsonpath.New(shared.KeyFeature),
+					"data.rubrik_azure_permissions.new_by_feature", tfjsonpath.New(shared.KeyFeature),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.rubrik_azure_permissions.old_by_feature", tfjsonpath.New(keyFeatures),
-					"data.rubrik_azure_permissions.new_by_feature", tfjsonpath.New(keyFeatures),
+					"data.rubrik_azure_permissions.old_by_feature", tfjsonpath.New(shared.KeyFeatures),
+					"data.rubrik_azure_permissions.new_by_feature", tfjsonpath.New(shared.KeyFeatures),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.rubrik_azure_permissions.old_by_feature", tfjsonpath.New(keyHash),
-					"data.rubrik_azure_permissions.new_by_feature", tfjsonpath.New(keyHash),
+					"data.rubrik_azure_permissions.old_by_feature", tfjsonpath.New(shared.KeyHash),
+					"data.rubrik_azure_permissions.new_by_feature", tfjsonpath.New(shared.KeyHash),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.rubrik_azure_permissions.old_by_feature", tfjsonpath.New(keyNotActions),
-					"data.rubrik_azure_permissions.new_by_feature", tfjsonpath.New(keyNotActions),
+					"data.rubrik_azure_permissions.old_by_feature", tfjsonpath.New(shared.KeyNotActions),
+					"data.rubrik_azure_permissions.new_by_feature", tfjsonpath.New(shared.KeyNotActions),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.rubrik_azure_permissions.old_by_feature", tfjsonpath.New(keyNotDataActions),
-					"data.rubrik_azure_permissions.new_by_feature", tfjsonpath.New(keyNotDataActions),
+					"data.rubrik_azure_permissions.old_by_feature", tfjsonpath.New(shared.KeyNotDataActions),
+					"data.rubrik_azure_permissions.new_by_feature", tfjsonpath.New(shared.KeyNotDataActions),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.rubrik_azure_permissions.old_by_feature", tfjsonpath.New(keyPermissionGroups),
-					"data.rubrik_azure_permissions.new_by_feature", tfjsonpath.New(keyPermissionGroups),
+					"data.rubrik_azure_permissions.old_by_feature", tfjsonpath.New(shared.KeyPermissionGroups),
+					"data.rubrik_azure_permissions.new_by_feature", tfjsonpath.New(shared.KeyPermissionGroups),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.rubrik_azure_permissions.old_by_feature", tfjsonpath.New(keyResourceGroupActions),
-					"data.rubrik_azure_permissions.new_by_feature", tfjsonpath.New(keyResourceGroupActions),
+					"data.rubrik_azure_permissions.old_by_feature", tfjsonpath.New(shared.KeyResourceGroupActions),
+					"data.rubrik_azure_permissions.new_by_feature", tfjsonpath.New(shared.KeyResourceGroupActions),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.rubrik_azure_permissions.old_by_feature", tfjsonpath.New(keyResourceGroupDataActions),
-					"data.rubrik_azure_permissions.new_by_feature", tfjsonpath.New(keyResourceGroupDataActions),
+					"data.rubrik_azure_permissions.old_by_feature", tfjsonpath.New(shared.KeyResourceGroupDataActions),
+					"data.rubrik_azure_permissions.new_by_feature", tfjsonpath.New(shared.KeyResourceGroupDataActions),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.rubrik_azure_permissions.old_by_feature", tfjsonpath.New(keyResourceGroupNotActions),
-					"data.rubrik_azure_permissions.new_by_feature", tfjsonpath.New(keyResourceGroupNotActions),
+					"data.rubrik_azure_permissions.old_by_feature", tfjsonpath.New(shared.KeyResourceGroupNotActions),
+					"data.rubrik_azure_permissions.new_by_feature", tfjsonpath.New(shared.KeyResourceGroupNotActions),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.rubrik_azure_permissions.old_by_feature", tfjsonpath.New(keyResourceGroupNotDataActions),
-					"data.rubrik_azure_permissions.new_by_feature", tfjsonpath.New(keyResourceGroupNotDataActions),
+					"data.rubrik_azure_permissions.old_by_feature", tfjsonpath.New(shared.KeyResourceGroupNotDataActions),
+					"data.rubrik_azure_permissions.new_by_feature", tfjsonpath.New(shared.KeyResourceGroupNotDataActions),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.rubrik_azure_permissions.old_by_feature", tfjsonpath.New(keySubscriptionActions),
-					"data.rubrik_azure_permissions.new_by_feature", tfjsonpath.New(keySubscriptionActions),
+					"data.rubrik_azure_permissions.old_by_feature", tfjsonpath.New(shared.KeySubscriptionActions),
+					"data.rubrik_azure_permissions.new_by_feature", tfjsonpath.New(shared.KeySubscriptionActions),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.rubrik_azure_permissions.old_by_feature", tfjsonpath.New(keySubscriptionDataActions),
-					"data.rubrik_azure_permissions.new_by_feature", tfjsonpath.New(keySubscriptionDataActions),
+					"data.rubrik_azure_permissions.old_by_feature", tfjsonpath.New(shared.KeySubscriptionDataActions),
+					"data.rubrik_azure_permissions.new_by_feature", tfjsonpath.New(shared.KeySubscriptionDataActions),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.rubrik_azure_permissions.old_by_feature", tfjsonpath.New(keySubscriptionNotActions),
-					"data.rubrik_azure_permissions.new_by_feature", tfjsonpath.New(keySubscriptionNotActions),
+					"data.rubrik_azure_permissions.old_by_feature", tfjsonpath.New(shared.KeySubscriptionNotActions),
+					"data.rubrik_azure_permissions.new_by_feature", tfjsonpath.New(shared.KeySubscriptionNotActions),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.rubrik_azure_permissions.old_by_feature", tfjsonpath.New(keySubscriptionNotDataActions),
-					"data.rubrik_azure_permissions.new_by_feature", tfjsonpath.New(keySubscriptionNotDataActions),
+					"data.rubrik_azure_permissions.old_by_feature", tfjsonpath.New(shared.KeySubscriptionNotDataActions),
+					"data.rubrik_azure_permissions.new_by_feature", tfjsonpath.New(shared.KeySubscriptionNotDataActions),
 					compare.ValuesSame()),
 				// By features.
 				statecheck.CompareValuePairs(
-					"data.rubrik_azure_permissions.old_by_features", tfjsonpath.New(keyID),
-					"data.rubrik_azure_permissions.new_by_features", tfjsonpath.New(keyID),
+					"data.rubrik_azure_permissions.old_by_features", tfjsonpath.New(shared.KeyID),
+					"data.rubrik_azure_permissions.new_by_features", tfjsonpath.New(shared.KeyID),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.rubrik_azure_permissions.old_by_features", tfjsonpath.New(keyActions),
-					"data.rubrik_azure_permissions.new_by_features", tfjsonpath.New(keyActions),
+					"data.rubrik_azure_permissions.old_by_features", tfjsonpath.New(shared.KeyActions),
+					"data.rubrik_azure_permissions.new_by_features", tfjsonpath.New(shared.KeyActions),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.rubrik_azure_permissions.old_by_features", tfjsonpath.New(keyDataActions),
-					"data.rubrik_azure_permissions.new_by_features", tfjsonpath.New(keyDataActions),
+					"data.rubrik_azure_permissions.old_by_features", tfjsonpath.New(shared.KeyDataActions),
+					"data.rubrik_azure_permissions.new_by_features", tfjsonpath.New(shared.KeyDataActions),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.rubrik_azure_permissions.old_by_features", tfjsonpath.New(keyFeature),
-					"data.rubrik_azure_permissions.new_by_features", tfjsonpath.New(keyFeature),
+					"data.rubrik_azure_permissions.old_by_features", tfjsonpath.New(shared.KeyFeature),
+					"data.rubrik_azure_permissions.new_by_features", tfjsonpath.New(shared.KeyFeature),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.rubrik_azure_permissions.old_by_features", tfjsonpath.New(keyFeatures),
-					"data.rubrik_azure_permissions.new_by_features", tfjsonpath.New(keyFeatures),
+					"data.rubrik_azure_permissions.old_by_features", tfjsonpath.New(shared.KeyFeatures),
+					"data.rubrik_azure_permissions.new_by_features", tfjsonpath.New(shared.KeyFeatures),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.rubrik_azure_permissions.old_by_features", tfjsonpath.New(keyHash),
-					"data.rubrik_azure_permissions.new_by_features", tfjsonpath.New(keyHash),
+					"data.rubrik_azure_permissions.old_by_features", tfjsonpath.New(shared.KeyHash),
+					"data.rubrik_azure_permissions.new_by_features", tfjsonpath.New(shared.KeyHash),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.rubrik_azure_permissions.old_by_features", tfjsonpath.New(keyNotActions),
-					"data.rubrik_azure_permissions.new_by_features", tfjsonpath.New(keyNotActions),
+					"data.rubrik_azure_permissions.old_by_features", tfjsonpath.New(shared.KeyNotActions),
+					"data.rubrik_azure_permissions.new_by_features", tfjsonpath.New(shared.KeyNotActions),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.rubrik_azure_permissions.old_by_features", tfjsonpath.New(keyNotDataActions),
-					"data.rubrik_azure_permissions.new_by_features", tfjsonpath.New(keyNotDataActions),
+					"data.rubrik_azure_permissions.old_by_features", tfjsonpath.New(shared.KeyNotDataActions),
+					"data.rubrik_azure_permissions.new_by_features", tfjsonpath.New(shared.KeyNotDataActions),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.rubrik_azure_permissions.old_by_features", tfjsonpath.New(keyPermissionGroups),
-					"data.rubrik_azure_permissions.new_by_features", tfjsonpath.New(keyPermissionGroups),
+					"data.rubrik_azure_permissions.old_by_features", tfjsonpath.New(shared.KeyPermissionGroups),
+					"data.rubrik_azure_permissions.new_by_features", tfjsonpath.New(shared.KeyPermissionGroups),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.rubrik_azure_permissions.old_by_features", tfjsonpath.New(keyResourceGroupActions),
-					"data.rubrik_azure_permissions.new_by_features", tfjsonpath.New(keyResourceGroupActions),
+					"data.rubrik_azure_permissions.old_by_features", tfjsonpath.New(shared.KeyResourceGroupActions),
+					"data.rubrik_azure_permissions.new_by_features", tfjsonpath.New(shared.KeyResourceGroupActions),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.rubrik_azure_permissions.old_by_features", tfjsonpath.New(keyResourceGroupDataActions),
-					"data.rubrik_azure_permissions.new_by_features", tfjsonpath.New(keyResourceGroupDataActions),
+					"data.rubrik_azure_permissions.old_by_features", tfjsonpath.New(shared.KeyResourceGroupDataActions),
+					"data.rubrik_azure_permissions.new_by_features", tfjsonpath.New(shared.KeyResourceGroupDataActions),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.rubrik_azure_permissions.old_by_features", tfjsonpath.New(keyResourceGroupNotActions),
-					"data.rubrik_azure_permissions.new_by_features", tfjsonpath.New(keyResourceGroupNotActions),
+					"data.rubrik_azure_permissions.old_by_features", tfjsonpath.New(shared.KeyResourceGroupNotActions),
+					"data.rubrik_azure_permissions.new_by_features", tfjsonpath.New(shared.KeyResourceGroupNotActions),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.rubrik_azure_permissions.old_by_features", tfjsonpath.New(keyResourceGroupNotDataActions),
-					"data.rubrik_azure_permissions.new_by_features", tfjsonpath.New(keyResourceGroupNotDataActions),
+					"data.rubrik_azure_permissions.old_by_features", tfjsonpath.New(shared.KeyResourceGroupNotDataActions),
+					"data.rubrik_azure_permissions.new_by_features", tfjsonpath.New(shared.KeyResourceGroupNotDataActions),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.rubrik_azure_permissions.old_by_features", tfjsonpath.New(keySubscriptionActions),
-					"data.rubrik_azure_permissions.new_by_features", tfjsonpath.New(keySubscriptionActions),
+					"data.rubrik_azure_permissions.old_by_features", tfjsonpath.New(shared.KeySubscriptionActions),
+					"data.rubrik_azure_permissions.new_by_features", tfjsonpath.New(shared.KeySubscriptionActions),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.rubrik_azure_permissions.old_by_features", tfjsonpath.New(keySubscriptionDataActions),
-					"data.rubrik_azure_permissions.new_by_features", tfjsonpath.New(keySubscriptionDataActions),
+					"data.rubrik_azure_permissions.old_by_features", tfjsonpath.New(shared.KeySubscriptionDataActions),
+					"data.rubrik_azure_permissions.new_by_features", tfjsonpath.New(shared.KeySubscriptionDataActions),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.rubrik_azure_permissions.old_by_features", tfjsonpath.New(keySubscriptionNotActions),
-					"data.rubrik_azure_permissions.new_by_features", tfjsonpath.New(keySubscriptionNotActions),
+					"data.rubrik_azure_permissions.old_by_features", tfjsonpath.New(shared.KeySubscriptionNotActions),
+					"data.rubrik_azure_permissions.new_by_features", tfjsonpath.New(shared.KeySubscriptionNotActions),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.rubrik_azure_permissions.old_by_features", tfjsonpath.New(keySubscriptionNotDataActions),
-					"data.rubrik_azure_permissions.new_by_features", tfjsonpath.New(keySubscriptionNotDataActions),
+					"data.rubrik_azure_permissions.old_by_features", tfjsonpath.New(shared.KeySubscriptionNotDataActions),
+					"data.rubrik_azure_permissions.new_by_features", tfjsonpath.New(shared.KeySubscriptionNotDataActions),
 					compare.ValuesSame()),
 			},
 		}},

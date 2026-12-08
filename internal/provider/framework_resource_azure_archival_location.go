@@ -48,6 +48,7 @@ import (
 	gqlarchival "github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/graphql/archival"
 	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/graphql/core"
 	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/graphql/regions/azure"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/shared"
 )
 
 const resourceAzureArchivalLocationDescription = `
@@ -111,7 +112,7 @@ var (
 )
 
 type azureArchivalLocationResource struct {
-	client *client
+	client *shared.Client
 	prefix string
 }
 
@@ -138,58 +139,58 @@ type azureArchivalLocationIdentityModel struct {
 }
 
 func newAzureArchivalLocationResource() resource.Resource {
-	return &azureArchivalLocationResource{prefix: keyRubrik}
+	return &azureArchivalLocationResource{prefix: shared.KeyRubrik}
 }
 
 func newPolarisAzureArchivalLocationResource() resource.Resource {
-	return &azureArchivalLocationResource{prefix: keyPolaris}
+	return &azureArchivalLocationResource{prefix: shared.KeyPolaris}
 }
 
 func (r *azureArchivalLocationResource) Metadata(ctx context.Context, req resource.MetadataRequest, res *resource.MetadataResponse) {
 	tflog.Trace(ctx, "azureArchivalLocationResource.Metadata")
 
-	res.TypeName = r.prefix + "_" + keyAzureArchivalLocation
+	res.TypeName = r.prefix + "_" + shared.KeyAzureArchivalLocation
 }
 
 func (r *azureArchivalLocationResource) Schema(ctx context.Context, _ resource.SchemaRequest, res *resource.SchemaResponse) {
 	tflog.Trace(ctx, "azureArchivalLocationResource.Schema")
 
 	res.Schema = schema.Schema{
-		Description: description(resourceAzureArchivalLocationDescription),
+		Description: shared.Description(resourceAzureArchivalLocationDescription),
 		Version:     1,
 		Attributes: map[string]schema.Attribute{
-			keyID: schema.StringAttribute{
+			shared.KeyID: schema.StringAttribute{
 				Computed:    true,
 				Description: "Cloud native archival location ID (UUID).",
 				PlanModifiers: []planmodifier.String{
 					stringplanmodifier.UseStateForUnknown(),
 				},
 			},
-			keyCloudAccountID: schema.StringAttribute{
+			shared.KeyCloudAccountID: schema.StringAttribute{
 				Required:    true,
 				Description: "RSC cloud account ID (UUID). Changing this forces a new resource to be created.",
 				PlanModifiers: []planmodifier.String{
 					stringplanmodifier.RequiresReplace(),
 				},
 				Validators: []validator.String{
-					isUUID(),
+					shared.IsUUID(),
 				},
 			},
-			keyConnectionStatus: schema.StringAttribute{
+			shared.KeyConnectionStatus: schema.StringAttribute{
 				Computed:    true,
 				Description: "Connection status of the cloud native archival location.",
 				PlanModifiers: []planmodifier.String{
 					stringplanmodifier.UseStateForUnknown(),
 				},
 			},
-			keyContainerName: schema.StringAttribute{
+			shared.KeyContainerName: schema.StringAttribute{
 				Computed:    true,
 				Description: "Azure storage container name.",
 				PlanModifiers: []planmodifier.String{
 					stringplanmodifier.UseStateForUnknown(),
 				},
 			},
-			keyLocationTemplate: schema.StringAttribute{
+			shared.KeyLocationTemplate: schema.StringAttribute{
 				Computed: true,
 				Description: "RSC location template. If a storage account region was specified, it will be " +
 					"`SPECIFIC_REGION`, otherwise `SOURCE_REGION`.",
@@ -197,14 +198,14 @@ func (r *azureArchivalLocationResource) Schema(ctx context.Context, _ resource.S
 					stringplanmodifier.UseStateForUnknown(),
 				},
 			},
-			keyName: schema.StringAttribute{
+			shared.KeyName: schema.StringAttribute{
 				Required:    true,
 				Description: "Cloud native archival location name.",
 				Validators: []validator.String{
-					isNotWhiteSpace(),
+					shared.IsNotWhiteSpace(),
 				},
 			},
-			keyNetworkAccessType: schema.StringAttribute{
+			shared.KeyNetworkAccessType: schema.StringAttribute{
 				Optional: true,
 				Computed: true,
 				Description: "Azure storage account network access type. Possible values are `PRIVATE`, `PUBLIC` and " +
@@ -216,7 +217,7 @@ func (r *azureArchivalLocationResource) Schema(ctx context.Context, _ resource.S
 					stringvalidator.OneOf("PRIVATE", "PUBLIC", "SELECTED_NETWORKS"),
 				},
 			},
-			keyRedundancy: schema.StringAttribute{
+			shared.KeyRedundancy: schema.StringAttribute{
 				Optional: true,
 				Computed: true,
 				Default:  stringdefault.StaticString("LRS"),
@@ -229,7 +230,7 @@ func (r *azureArchivalLocationResource) Schema(ctx context.Context, _ resource.S
 					stringvalidator.OneOf("GRS", "GZRS", "LRS", "RA_GRS", "RA_GZRS", "ZRS"),
 				},
 			},
-			keyStorageAccountNamePrefix: schema.StringAttribute{
+			shared.KeyStorageAccountNamePrefix: schema.StringAttribute{
 				Required: true,
 				Description: "Azure storage account name prefix. When `storage_account_region` is not specified " +
 					"(`SOURCE_REGION`), the prefix cannot be longer than 16 characters. When `storage_account_region` " +
@@ -244,7 +245,7 @@ func (r *azureArchivalLocationResource) Schema(ctx context.Context, _ resource.S
 						"storage account name may only contain numbers and lowercase letters"),
 				},
 			},
-			keyStorageAccountRegion: schema.StringAttribute{
+			shared.KeyStorageAccountRegion: schema.StringAttribute{
 				Optional: true,
 				Description: "Azure region to store the snapshots in. If not specified, the snapshots will be stored " +
 					"in the same region as the workload. Changing this forces a new resource to be created.",
@@ -255,13 +256,13 @@ func (r *azureArchivalLocationResource) Schema(ctx context.Context, _ resource.S
 					stringvalidator.OneOf(azure.RegionEnumRegionNames()...),
 				},
 			},
-			keyStorageAccountTags: schema.MapAttribute{
+			shared.KeyStorageAccountTags: schema.MapAttribute{
 				ElementType: types.StringType,
 				Optional:    true,
 				Description: "Azure storage account tags. Each tag will be added to the storage account created by " +
 					"RSC.",
 			},
-			keyStorageTier: schema.StringAttribute{
+			shared.KeyStorageTier: schema.StringAttribute{
 				Optional:    true,
 				Computed:    true,
 				Default:     stringdefault.StaticString("COOL"),
@@ -272,7 +273,7 @@ func (r *azureArchivalLocationResource) Schema(ctx context.Context, _ resource.S
 			},
 		},
 		Blocks: map[string]schema.Block{
-			keyCustomerManagedKey: schema.SetNestedBlock{
+			shared.KeyCustomerManagedKey: schema.SetNestedBlock{
 				Description: "Customer managed storage encryption. For `SPECIFIC_REGION`, a customer managed key " +
 					"block for the specific region must be specified. For `SOURCE_REGION`, a customer managed key " +
 					"block for each source region should be specified, source regions not having a customer managed " +
@@ -280,25 +281,25 @@ func (r *azureArchivalLocationResource) Schema(ctx context.Context, _ resource.S
 					"`key_vault_key`.",
 				NestedObject: schema.NestedBlockObject{
 					Attributes: map[string]schema.Attribute{
-						keyName: schema.StringAttribute{
+						shared.KeyName: schema.StringAttribute{
 							Required:    true,
 							Description: "Key name.",
 							Validators: []validator.String{
-								isNotWhiteSpace(),
+								shared.IsNotWhiteSpace(),
 							},
 						},
-						keyRegion: schema.StringAttribute{
+						shared.KeyRegion: schema.StringAttribute{
 							Required:    true,
 							Description: "The region in which the key will be used.",
 							Validators: []validator.String{
 								stringvalidator.OneOf(azure.RegionEnumRegionNames()...),
 							},
 						},
-						keyVaultName: schema.StringAttribute{
+						shared.KeyVaultName: schema.StringAttribute{
 							Required:    true,
 							Description: "Key vault name.",
 							Validators: []validator.String{
-								isNotWhiteSpace(),
+								shared.IsNotWhiteSpace(),
 							},
 						},
 					},
@@ -307,47 +308,47 @@ func (r *azureArchivalLocationResource) Schema(ctx context.Context, _ resource.S
 			// A single-element list block, as in SDKv2. Only adding or removing
 			// the block replaces the archival location, changing the key name
 			// or the key version rekeys it in place.
-			keyKeyVaultKey: schema.ListNestedBlock{
+			shared.KeyKeyVaultKey: schema.ListNestedBlock{
 				Description: "Azure Key Vault key used for client-side encryption of the archived data. Conflicts " +
 					"with `customer_managed_key`. May be specified at most once. Changing the key name or the key " +
 					"version rekeys the archival location in place. Changing the key manager, or adding or removing " +
 					"the block, forces a new resource to be created.",
 				PlanModifiers: []planmodifier.List{
-					requiresReplaceOnAddOrRemove(),
+					shared.RequiresReplaceOnAddOrRemove(),
 				},
 				Validators: []validator.List{
 					listvalidator.SizeAtMost(1),
 				},
 				NestedObject: schema.NestedBlockObject{
 					Attributes: map[string]schema.Attribute{
-						keyKeyManagerID: schema.StringAttribute{
+						shared.KeyKeyManagerID: schema.StringAttribute{
 							Required:    true,
 							Description: "RSC key manager ID (UUID).",
 							PlanModifiers: []planmodifier.String{
 								stringplanmodifier.RequiresReplace(),
 							},
 							Validators: []validator.String{
-								isUUID(),
+								shared.IsUUID(),
 							},
 						},
-						keyKeyName: schema.StringAttribute{
+						shared.KeyKeyName: schema.StringAttribute{
 							Required:    true,
 							Description: "Key Vault key name.",
 							Validators: []validator.String{
-								isNotWhiteSpace(),
+								shared.IsNotWhiteSpace(),
 							},
 						},
-						keyKeyVersion: schema.StringAttribute{
+						shared.KeyKeyVersion: schema.StringAttribute{
 							Required:    true,
 							Description: "Key Vault key version.",
 							Validators: []validator.String{
-								isNotWhiteSpace(),
+								shared.IsNotWhiteSpace(),
 							},
 						},
 					},
 				},
 			},
-			keyTimeouts: timeouts.Block(ctx, timeouts.Opts{
+			shared.KeyTimeouts: timeouts.Block(ctx, timeouts.Opts{
 				Update: true,
 				UpdateDescription: fmt.Sprintf("How long to wait for an update of the archival location, "+
 					"including a rekey, to complete. Default is `%s`.", defaultAzureArchivalLocationUpdateTimeout),
@@ -355,7 +356,7 @@ func (r *azureArchivalLocationResource) Schema(ctx context.Context, _ resource.S
 		},
 	}
 
-	if r.prefix == keyPolaris {
+	if r.prefix == shared.KeyPolaris {
 		res.Schema.DeprecationMessage = "use `rubrik_azure_archival_location` instead."
 	}
 }
@@ -365,7 +366,7 @@ func (r *azureArchivalLocationResource) IdentitySchema(ctx context.Context, _ re
 
 	res.IdentitySchema = identityschema.Schema{
 		Attributes: map[string]identityschema.Attribute{
-			keyID: identityschema.StringAttribute{
+			shared.KeyID: identityschema.StringAttribute{
 				RequiredForImport: true,
 				Description:       "Cloud native archival location ID (UUID).",
 			},
@@ -378,8 +379,8 @@ func (r *azureArchivalLocationResource) ConfigValidators(ctx context.Context) []
 
 	return []resource.ConfigValidator{
 		resourcevalidator.Conflicting(
-			path.MatchRoot(keyCustomerManagedKey),
-			path.MatchRoot(keyKeyVaultKey),
+			path.MatchRoot(shared.KeyCustomerManagedKey),
+			path.MatchRoot(shared.KeyKeyVaultKey),
 		),
 	}
 }
@@ -388,8 +389,8 @@ func (r *azureArchivalLocationResource) ValidateConfig(ctx context.Context, req 
 	tflog.Trace(ctx, "azureArchivalLocationResource.ValidateConfig")
 
 	var prefix, region types.String
-	res.Diagnostics.Append(req.Config.GetAttribute(ctx, path.Root(keyStorageAccountNamePrefix), &prefix)...)
-	res.Diagnostics.Append(req.Config.GetAttribute(ctx, path.Root(keyStorageAccountRegion), &region)...)
+	res.Diagnostics.Append(req.Config.GetAttribute(ctx, path.Root(shared.KeyStorageAccountNamePrefix), &prefix)...)
+	res.Diagnostics.Append(req.Config.GetAttribute(ctx, path.Root(shared.KeyStorageAccountRegion), &region)...)
 	if res.Diagnostics.HasError() {
 		return
 	}
@@ -402,14 +403,14 @@ func (r *azureArchivalLocationResource) ValidateConfig(ctx context.Context, req 
 		// SPECIFIC_REGION: the name is used directly as the Azure storage
 		// account name, so it must be between 3 and 24 characters.
 		if len(name) < 3 {
-			res.Diagnostics.AddAttributeError(path.Root(keyStorageAccountNamePrefix), "Invalid storage account name prefix",
+			res.Diagnostics.AddAttributeError(path.Root(shared.KeyStorageAccountNamePrefix), "Invalid storage account name prefix",
 				"storage_account_name_prefix must be at least 3 characters when storage_account_region is specified")
 		}
 	} else {
 		// SOURCE_REGION: an 8-character random UID is appended to the prefix,
 		// so it must not be longer than 16 characters.
 		if len(name) > 16 {
-			res.Diagnostics.AddAttributeError(path.Root(keyStorageAccountNamePrefix), "Invalid storage account name prefix",
+			res.Diagnostics.AddAttributeError(path.Root(shared.KeyStorageAccountNamePrefix), "Invalid storage account name prefix",
 				"storage_account_name_prefix must not be longer than 16 characters when storage_account_region is not specified")
 		}
 	}
@@ -421,7 +422,7 @@ func (r *azureArchivalLocationResource) Configure(ctx context.Context, req resou
 	if req.ProviderData == nil {
 		return
 	}
-	r.client = req.ProviderData.(*client)
+	r.client = req.ProviderData.(*shared.Client)
 }
 
 func (r *azureArchivalLocationResource) Create(ctx context.Context, req resource.CreateRequest, res *resource.CreateResponse) {
@@ -433,7 +434,7 @@ func (r *azureArchivalLocationResource) Create(ctx context.Context, req resource
 		return
 	}
 
-	polarisClient, err := r.client.polaris()
+	polarisClient, err := r.client.Polaris()
 	if err != nil {
 		res.Diagnostics.AddError("RSC client error", err.Error())
 		return
@@ -441,7 +442,7 @@ func (r *azureArchivalLocationResource) Create(ctx context.Context, req resource
 
 	cloudAccountID, err := uuid.Parse(plan.CloudAccountID.ValueString())
 	if err != nil {
-		res.Diagnostics.AddAttributeError(path.Root(keyCloudAccountID), "Invalid cloud account ID", err.Error())
+		res.Diagnostics.AddAttributeError(path.Root(shared.KeyCloudAccountID), "Invalid cloud account ID", err.Error())
 		return
 	}
 
@@ -522,7 +523,7 @@ func (r *azureArchivalLocationResource) Read(ctx context.Context, req resource.R
 		return
 	}
 
-	polarisClient, err := r.client.polaris()
+	polarisClient, err := r.client.Polaris()
 	if err != nil {
 		res.Diagnostics.AddError("RSC client error", err.Error())
 		return
@@ -604,7 +605,7 @@ func (r *azureArchivalLocationResource) Update(ctx context.Context, req resource
 		return
 	}
 
-	polarisClient, err := r.client.polaris()
+	polarisClient, err := r.client.Polaris()
 	if err != nil {
 		res.Diagnostics.AddError("RSC client error", err.Error())
 		return
@@ -685,7 +686,7 @@ func (r *azureArchivalLocationResource) Delete(ctx context.Context, req resource
 		return
 	}
 
-	polarisClient, err := r.client.polaris()
+	polarisClient, err := r.client.Polaris()
 	if err != nil {
 		res.Diagnostics.AddError("RSC client error", err.Error())
 		return
@@ -707,7 +708,7 @@ func (r *azureArchivalLocationResource) Delete(ctx context.Context, req resource
 func (r *azureArchivalLocationResource) ImportState(ctx context.Context, req resource.ImportStateRequest, res *resource.ImportStateResponse) {
 	tflog.Trace(ctx, "azureArchivalLocationResource.ImportState")
 
-	resource.ImportStatePassthroughWithIdentity(ctx, path.Root(keyID), path.Root(keyID), req, res)
+	resource.ImportStatePassthroughWithIdentity(ctx, path.Root(shared.KeyID), path.Root(shared.KeyID), req, res)
 }
 
 // updateAzureArchivalLocationModel updates the model with the values read back

@@ -30,6 +30,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-log/tflog"
 	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/gcp"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/shared"
 )
 
 func (r *gcpServiceAccountResource) UpgradeState(ctx context.Context) map[int64]resource.StateUpgrader {
@@ -47,20 +48,20 @@ func (r *gcpServiceAccountResource) upgradeStateV0() resource.StateUpgrader {
 	return resource.StateUpgrader{
 		PriorSchema: &schema.Schema{
 			Attributes: map[string]schema.Attribute{
-				keyID: schema.StringAttribute{
+				shared.KeyID: schema.StringAttribute{
 					Computed: true,
 				},
-				keyCredentials: schema.StringAttribute{
+				shared.KeyCredentials: schema.StringAttribute{
 					Required:    true,
 					Description: "Path to GCP service account key file.",
 				},
-				keyName: schema.StringAttribute{
+				shared.KeyName: schema.StringAttribute{
 					Optional: true,
 					Computed: true,
 					Description: "Service account name in Polaris. If not given the name of the service account " +
 						"key file is used.",
 				},
-				keyPermissionsHash: schema.StringAttribute{
+				shared.KeyPermissionsHash: schema.StringAttribute{
 					Optional:    true,
 					Description: "Signals that the permissions has been updated.",
 				},
@@ -75,7 +76,7 @@ func (r *gcpServiceAccountResource) upgradeStateV0() resource.StateUpgrader {
 				return
 			}
 
-			polarisClient, err := r.client.polaris()
+			polarisClient, err := r.client.Polaris()
 			if err != nil {
 				res.Diagnostics.AddError("RSC client error", err.Error())
 				return

@@ -30,6 +30,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-go/tftypes"
 	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris"
 	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/graphql"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/shared"
 )
 
 // TestAzureExocomputeClusterAttachmentReadFailedLookup reads state without an
@@ -44,8 +45,8 @@ func TestAzureExocomputeClusterAttachmentReadFailedLookup(t *testing.T) {
 	defer srv.Close()
 
 	r := &azureExocomputeClusterAttachmentResource{
-		client: &client{polarisClient: &polaris.Client{GQL: graphql.NewTestClient(srv)}},
-		prefix: keyRubrik,
+		client: shared.NewTestClient(&polaris.Client{GQL: graphql.NewTestClient(srv)}),
+		prefix: shared.KeyRubrik,
 	}
 
 	var schemaRes resource.SchemaResponse
@@ -63,11 +64,11 @@ func TestAzureExocomputeClusterAttachmentReadFailedLookup(t *testing.T) {
 
 	const id = "8d8f7d2a-0f6e-4b0c-8e2f-9b9e4c6f1a2b"
 	values := map[string]tftypes.Value{
-		keyID:           tftypes.NewValue(tftypes.String, id),
-		keyClusterName:  tftypes.NewValue(tftypes.String, "cluster"),
-		keyExocomputeID: tftypes.NewValue(tftypes.String, "3e1b5c9a-7d2f-4a6e-9c8b-1f0e2d3c4b5a"),
-		keyManifest:     tftypes.NewValue(tftypes.String, "manifest"),
-		keyTokenRefresh: tftypes.NewValue(tftypes.Number, nil),
+		shared.KeyID:           tftypes.NewValue(tftypes.String, id),
+		shared.KeyClusterName:  tftypes.NewValue(tftypes.String, "cluster"),
+		shared.KeyExocomputeID: tftypes.NewValue(tftypes.String, "3e1b5c9a-7d2f-4a6e-9c8b-1f0e2d3c4b5a"),
+		shared.KeyManifest:     tftypes.NewValue(tftypes.String, "manifest"),
+		shared.KeyTokenRefresh: tftypes.NewValue(tftypes.Number, nil),
 	}
 
 	tests := []struct {
@@ -88,7 +89,7 @@ func TestAzureExocomputeClusterAttachmentReadFailedLookup(t *testing.T) {
 				sourceType := mover.SourceSchema.Type().TerraformType(t.Context())
 				req := resource.MoveStateRequest{
 					SourceProviderAddress: "registry.terraform.io/rubrikinc/polaris",
-					SourceTypeName:        keyPolaris + "_" + keyAzureExocomputeClusterAttachment,
+					SourceTypeName:        shared.KeyPolaris + "_" + shared.KeyAzureExocomputeClusterAttachment,
 					SourceSchemaVersion:   0,
 					SourceState:           &tfsdk.State{Schema: mover.SourceSchema, Raw: tftypes.NewValue(sourceType, values)},
 				}

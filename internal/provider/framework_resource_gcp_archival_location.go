@@ -47,6 +47,7 @@ import (
 	gqlarchival "github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/graphql/archival"
 	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/graphql/core"
 	gqlgcp "github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/graphql/regions/gcp"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/shared"
 )
 
 const resourceGCPArchivalLocationDescription = `
@@ -100,7 +101,7 @@ var (
 )
 
 type gcpArchivalLocationResource struct {
-	client *client
+	client *shared.Client
 	prefix string
 }
 
@@ -134,16 +135,16 @@ type gcpArchivalLocationKMSKeyModel struct {
 // gcpArchivalLocationCustomerManagedKeyType is the element type of the
 // customer_managed_key block.
 var gcpArchivalLocationCustomerManagedKeyType = types.ObjectType{AttrTypes: map[string]attr.Type{
-	keyName:     types.StringType,
-	keyRegion:   types.StringType,
-	keyRingName: types.StringType,
+	shared.KeyName:     types.StringType,
+	shared.KeyRegion:   types.StringType,
+	shared.KeyRingName: types.StringType,
 }}
 
 // gcpArchivalLocationKMSKeyType is the element type of the kms_key block.
 var gcpArchivalLocationKMSKeyType = types.ObjectType{AttrTypes: map[string]attr.Type{
-	keyKeyManagerID: types.StringType,
-	keyKeyName:      types.StringType,
-	keyKeyVersion:   types.StringType,
+	shared.KeyKeyManagerID: types.StringType,
+	shared.KeyKeyName:      types.StringType,
+	shared.KeyKeyVersion:   types.StringType,
 }}
 
 type gcpArchivalLocationIdentityModel struct {
@@ -151,48 +152,48 @@ type gcpArchivalLocationIdentityModel struct {
 }
 
 func newGcpArchivalLocationResource() resource.Resource {
-	return &gcpArchivalLocationResource{prefix: keyRubrik}
+	return &gcpArchivalLocationResource{prefix: shared.KeyRubrik}
 }
 
 func newPolarisGcpArchivalLocationResource() resource.Resource {
-	return &gcpArchivalLocationResource{prefix: keyPolaris}
+	return &gcpArchivalLocationResource{prefix: shared.KeyPolaris}
 }
 
 func (r *gcpArchivalLocationResource) Metadata(ctx context.Context, _ resource.MetadataRequest, res *resource.MetadataResponse) {
 	tflog.Trace(ctx, "gcpArchivalLocationResource.Metadata")
 
-	res.TypeName = r.prefix + "_" + keyGCPArchivalLocation
+	res.TypeName = r.prefix + "_" + shared.KeyGCPArchivalLocation
 }
 
 func (r *gcpArchivalLocationResource) Schema(ctx context.Context, _ resource.SchemaRequest, res *resource.SchemaResponse) {
 	tflog.Trace(ctx, "gcpArchivalLocationResource.Schema")
 
 	res.Schema = schema.Schema{
-		Description: description(resourceGCPArchivalLocationDescription),
+		Description: shared.Description(resourceGCPArchivalLocationDescription),
 		Attributes: map[string]schema.Attribute{
-			keyID: schema.StringAttribute{
+			shared.KeyID: schema.StringAttribute{
 				Computed:    true,
 				Description: "Cloud native archival location ID (UUID).",
 				PlanModifiers: []planmodifier.String{
 					stringplanmodifier.UseStateForUnknown(),
 				},
 			},
-			keyCloudAccountID: schema.StringAttribute{
+			shared.KeyCloudAccountID: schema.StringAttribute{
 				Required:    true,
 				Description: "RSC cloud account ID (UUID). Changing this forces a new resource to be created.",
 				PlanModifiers: []planmodifier.String{
 					stringplanmodifier.RequiresReplace(),
 				},
 				Validators: []validator.String{
-					isUUID(),
+					shared.IsUUID(),
 				},
 			},
-			keyBucketLabels: schema.MapAttribute{
+			shared.KeyBucketLabels: schema.MapAttribute{
 				ElementType: types.StringType,
 				Optional:    true,
 				Description: "GCP bucket labels. Each label will be added to the GCP bucket created by RSC.",
 			},
-			keyBucketPrefix: schema.StringAttribute{
+			shared.KeyBucketPrefix: schema.StringAttribute{
 				Required: true,
 				Description: "GCP bucket prefix. The prefix cannot be longer than 19 characters. Note that " +
 					"`rubrik-` will always be prepended to the prefix. Changing this forces a new resource to " +
@@ -204,11 +205,11 @@ func (r *gcpArchivalLocationResource) Schema(ctx context.Context, _ resource.Sch
 					stringvalidator.LengthBetween(1, 19),
 				},
 			},
-			keyConnectionStatus: schema.StringAttribute{
+			shared.KeyConnectionStatus: schema.StringAttribute{
 				Computed:    true,
 				Description: "Connection status of the cloud native archival location.",
 			},
-			keyLocationTemplate: schema.StringAttribute{
+			shared.KeyLocationTemplate: schema.StringAttribute{
 				Computed: true,
 				Description: "RSC location template. If a region was specified, it will be `SPECIFIC_REGION`, " +
 					"otherwise `SOURCE_REGION`.",
@@ -216,14 +217,14 @@ func (r *gcpArchivalLocationResource) Schema(ctx context.Context, _ resource.Sch
 					stringplanmodifier.UseStateForUnknown(),
 				},
 			},
-			keyName: schema.StringAttribute{
+			shared.KeyName: schema.StringAttribute{
 				Required:    true,
 				Description: "Name of the cloud native archival location.",
 				Validators: []validator.String{
-					isNotWhiteSpace(),
+					shared.IsNotWhiteSpace(),
 				},
 			},
-			keyRegion: schema.StringAttribute{
+			shared.KeyRegion: schema.StringAttribute{
 				Optional: true,
 				Description: "GCP region to store the snapshots in (`SPECIFIC_REGION`). If not specified, the " +
 					"snapshots will be stored in the same region as the workload (`SOURCE_REGION`). Changing " +
@@ -235,7 +236,7 @@ func (r *gcpArchivalLocationResource) Schema(ctx context.Context, _ resource.Sch
 					stringvalidator.OneOf(gqlgcp.AllRegionNames()...),
 				},
 			},
-			keyStorageClass: schema.StringAttribute{
+			shared.KeyStorageClass: schema.StringAttribute{
 				Optional: true,
 				Computed: true,
 				Default:  stringdefault.StaticString("STANDARD"),
@@ -248,7 +249,7 @@ func (r *gcpArchivalLocationResource) Schema(ctx context.Context, _ resource.Sch
 			},
 		},
 		Blocks: map[string]schema.Block{
-			keyCustomerManagedKey: schema.SetNestedBlock{
+			shared.KeyCustomerManagedKey: schema.SetNestedBlock{
 				Description: "Customer managed storage encryption. For `SPECIFIC_REGION`, a customer managed " +
 					"key block for the specific region must be specified. For `SOURCE_REGION`, a customer " +
 					"managed key block for each source region should be specified, source regions not having a " +
@@ -256,25 +257,25 @@ func (r *gcpArchivalLocationResource) Schema(ctx context.Context, _ resource.Sch
 					"Conflicts with `kms_key`.",
 				NestedObject: schema.NestedBlockObject{
 					Attributes: map[string]schema.Attribute{
-						keyName: schema.StringAttribute{
+						shared.KeyName: schema.StringAttribute{
 							Required:    true,
 							Description: "Key name.",
 							Validators: []validator.String{
-								isNotWhiteSpace(),
+								shared.IsNotWhiteSpace(),
 							},
 						},
-						keyRegion: schema.StringAttribute{
+						shared.KeyRegion: schema.StringAttribute{
 							Required:    true,
 							Description: "The region in which the key will be used.",
 							Validators: []validator.String{
 								stringvalidator.OneOf(gqlgcp.AllRegionNames()...),
 							},
 						},
-						keyRingName: schema.StringAttribute{
+						shared.KeyRingName: schema.StringAttribute{
 							Required:    true,
 							Description: "Key ring name.",
 							Validators: []validator.String{
-								isNotWhiteSpace(),
+								shared.IsNotWhiteSpace(),
 							},
 						},
 					},
@@ -282,41 +283,41 @@ func (r *gcpArchivalLocationResource) Schema(ctx context.Context, _ resource.Sch
 			},
 			// A single-element list block rather than a SingleNestedBlock, to
 			// keep the SDKv2 state and configuration shape.
-			keyKMSKey: schema.ListNestedBlock{
+			shared.KeyKMSKey: schema.ListNestedBlock{
 				Description: "GCP Cloud KMS key used for client-side encryption of the archived data. Conflicts " +
 					"with `customer_managed_key`. May be specified at most once. Changing the key name or the " +
 					"key version rekeys the archival location in place. Changing the key manager, or adding or " +
 					"removing the block, forces a new resource to be created.",
 				PlanModifiers: []planmodifier.List{
-					requiresReplaceOnAddOrRemove(),
+					shared.RequiresReplaceOnAddOrRemove(),
 				},
 				Validators: []validator.List{
 					listvalidator.SizeAtMost(1),
 				},
 				NestedObject: schema.NestedBlockObject{
 					Attributes: map[string]schema.Attribute{
-						keyKeyManagerID: schema.StringAttribute{
+						shared.KeyKeyManagerID: schema.StringAttribute{
 							Required:    true,
 							Description: "RSC key manager ID (UUID).",
 							PlanModifiers: []planmodifier.String{
 								stringplanmodifier.RequiresReplace(),
 							},
 							Validators: []validator.String{
-								isUUID(),
+								shared.IsUUID(),
 							},
 						},
-						keyKeyName: schema.StringAttribute{
+						shared.KeyKeyName: schema.StringAttribute{
 							Required:    true,
 							Description: "Cloud KMS crypto key name.",
 							Validators: []validator.String{
-								isNotWhiteSpace(),
+								shared.IsNotWhiteSpace(),
 							},
 						},
-						keyKeyVersion: schema.StringAttribute{
+						shared.KeyKeyVersion: schema.StringAttribute{
 							Required:    true,
 							Description: "Cloud KMS crypto key version.",
 							Validators: []validator.String{
-								isNotWhiteSpace(),
+								shared.IsNotWhiteSpace(),
 							},
 						},
 					},
@@ -324,13 +325,13 @@ func (r *gcpArchivalLocationResource) Schema(ctx context.Context, _ resource.Sch
 			},
 			// A block, not an attribute, so configurations written for the
 			// SDKv2 resource keep working.
-			keyTimeouts: timeouts.Block(ctx, timeouts.Opts{
+			shared.KeyTimeouts: timeouts.Block(ctx, timeouts.Opts{
 				Update: true,
 			}),
 		},
 	}
 
-	if r.prefix == keyPolaris {
+	if r.prefix == shared.KeyPolaris {
 		res.Schema.DeprecationMessage = "use `rubrik_gcp_archival_location` instead."
 	}
 }
@@ -340,7 +341,7 @@ func (r *gcpArchivalLocationResource) IdentitySchema(ctx context.Context, _ reso
 
 	res.IdentitySchema = identityschema.Schema{
 		Attributes: map[string]identityschema.Attribute{
-			keyID: identityschema.StringAttribute{
+			shared.KeyID: identityschema.StringAttribute{
 				RequiredForImport: true,
 				Description:       "Cloud native archival location ID (UUID).",
 			},
@@ -352,9 +353,9 @@ func (r *gcpArchivalLocationResource) ValidateConfig(ctx context.Context, req re
 	tflog.Trace(ctx, "gcpArchivalLocationResource.ValidateConfig")
 
 	var cmk types.Set
-	res.Diagnostics.Append(req.Config.GetAttribute(ctx, path.Root(keyCustomerManagedKey), &cmk)...)
+	res.Diagnostics.Append(req.Config.GetAttribute(ctx, path.Root(shared.KeyCustomerManagedKey), &cmk)...)
 	var kmsKey types.List
-	res.Diagnostics.Append(req.Config.GetAttribute(ctx, path.Root(keyKMSKey), &kmsKey)...)
+	res.Diagnostics.Append(req.Config.GetAttribute(ctx, path.Root(shared.KeyKMSKey), &kmsKey)...)
 	if res.Diagnostics.HasError() {
 		return
 	}
@@ -363,7 +364,7 @@ func (r *gcpArchivalLocationResource) ValidateConfig(ctx context.Context, req re
 	// selects server-side encryption. An absent block may be null or empty,
 	// so the elements are counted.
 	if len(cmk.Elements()) > 0 && len(kmsKey.Elements()) > 0 {
-		res.Diagnostics.AddAttributeError(path.Root(keyKMSKey), "Conflicting blocks",
+		res.Diagnostics.AddAttributeError(path.Root(shared.KeyKMSKey), "Conflicting blocks",
 			"kms_key conflicts with customer_managed_key, only one of them can be specified.")
 	}
 }
@@ -374,7 +375,7 @@ func (r *gcpArchivalLocationResource) Configure(ctx context.Context, req resourc
 	if req.ProviderData == nil {
 		return
 	}
-	r.client = req.ProviderData.(*client)
+	r.client = req.ProviderData.(*shared.Client)
 }
 
 func (r *gcpArchivalLocationResource) Create(ctx context.Context, req resource.CreateRequest, res *resource.CreateResponse) {
@@ -386,7 +387,7 @@ func (r *gcpArchivalLocationResource) Create(ctx context.Context, req resource.C
 		return
 	}
 
-	polarisClient, err := r.client.polaris()
+	polarisClient, err := r.client.Polaris()
 	if err != nil {
 		res.Diagnostics.AddError("RSC client error", err.Error())
 		return
@@ -394,7 +395,7 @@ func (r *gcpArchivalLocationResource) Create(ctx context.Context, req resource.C
 
 	cloudAccountID, err := uuid.Parse(plan.CloudAccountID.ValueString())
 	if err != nil {
-		res.Diagnostics.AddAttributeError(path.Root(keyCloudAccountID), "Invalid cloud account ID", err.Error())
+		res.Diagnostics.AddAttributeError(path.Root(shared.KeyCloudAccountID), "Invalid cloud account ID", err.Error())
 		return
 	}
 
@@ -432,7 +433,7 @@ func (r *gcpArchivalLocationResource) Create(ctx context.Context, req resource.C
 	if len(kmsKeys) > 0 {
 		keyManagerID, err := uuid.Parse(kmsKeys[0].KeyManagerID.ValueString())
 		if err != nil {
-			res.Diagnostics.AddAttributeError(path.Root(keyKMSKey), "Invalid key manager ID", err.Error())
+			res.Diagnostics.AddAttributeError(path.Root(shared.KeyKMSKey), "Invalid key manager ID", err.Error())
 			return
 		}
 		createParams.KMSKey = &gqlarchival.GCPKMSKey{
@@ -489,7 +490,7 @@ func (r *gcpArchivalLocationResource) Read(ctx context.Context, req resource.Rea
 		return
 	}
 
-	polarisClient, err := r.client.polaris()
+	polarisClient, err := r.client.Polaris()
 	if err != nil {
 		res.Diagnostics.AddError("RSC client error", err.Error())
 		return
@@ -548,7 +549,7 @@ func (r *gcpArchivalLocationResource) Read(ctx context.Context, req resource.Rea
 	}
 	state.CustomerManagedKey = cmkSet
 
-	state.BucketPrefix = types.StringValue(strings.TrimPrefix(targetTemplate.BucketPrefix, implicitPrefix))
+	state.BucketPrefix = types.StringValue(strings.TrimPrefix(targetTemplate.BucketPrefix, shared.ImplicitPrefix))
 	state.CloudAccountID = types.StringValue(targetTemplate.CloudAccount.ID.String())
 	state.ConnectionStatus = types.StringValue(targetMapping.ConnectionStatus.Status)
 	state.LocationTemplate = types.StringValue(targetTemplate.LocTemplate)
@@ -602,7 +603,7 @@ func (r *gcpArchivalLocationResource) Update(ctx context.Context, req resource.U
 		return
 	}
 
-	polarisClient, err := r.client.polaris()
+	polarisClient, err := r.client.Polaris()
 	if err != nil {
 		res.Diagnostics.AddError("RSC client error", err.Error())
 		return
@@ -631,7 +632,7 @@ func (r *gcpArchivalLocationResource) Update(ctx context.Context, req resource.U
 	if !plan.KMSKey.Equal(state.KMSKey) && len(kmsKeys) > 0 {
 		keyManagerID, err := uuid.Parse(kmsKeys[0].KeyManagerID.ValueString())
 		if err != nil {
-			res.Diagnostics.AddAttributeError(path.Root(keyKMSKey), "Invalid key manager ID", err.Error())
+			res.Diagnostics.AddAttributeError(path.Root(shared.KeyKMSKey), "Invalid key manager ID", err.Error())
 			return
 		}
 
@@ -700,7 +701,7 @@ func (r *gcpArchivalLocationResource) Delete(ctx context.Context, req resource.D
 		return
 	}
 
-	polarisClient, err := r.client.polaris()
+	polarisClient, err := r.client.Polaris()
 	if err != nil {
 		res.Diagnostics.AddError("RSC client error", err.Error())
 		return
@@ -722,7 +723,7 @@ func (r *gcpArchivalLocationResource) Delete(ctx context.Context, req resource.D
 func (r *gcpArchivalLocationResource) ImportState(ctx context.Context, req resource.ImportStateRequest, res *resource.ImportStateResponse) {
 	tflog.Trace(ctx, "gcpArchivalLocationResource.ImportState")
 
-	resource.ImportStatePassthroughWithIdentity(ctx, path.Root(keyID), path.Root(keyID), req, res)
+	resource.ImportStatePassthroughWithIdentity(ctx, path.Root(shared.KeyID), path.Root(shared.KeyID), req, res)
 }
 
 // toGCPStorageClass converts a storage class as configured, e.g. STANDARD, to

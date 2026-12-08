@@ -37,6 +37,7 @@ import (
 	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/graphql/azure"
 	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/graphql/core"
 	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/graphql/gcp"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/shared"
 )
 
 func TestSortedAWSFeatures(t *testing.T) {
@@ -152,27 +153,27 @@ func TestAccAccountDataSource(t *testing.T) {
 				data "rubrik_account" "current" {}
 			`,
 			ConfigStateChecks: []statecheck.StateCheck{
-				statecheck.ExpectKnownValue("data.rubrik_account.current", tfjsonpath.New(keyID),
+				statecheck.ExpectKnownValue("data.rubrik_account.current", tfjsonpath.New(shared.KeyID),
 					knownvalue.StringRegexp(regexp.MustCompile(`^[0-9a-f]{64}$`))),
-				statecheck.ExpectKnownValue("data.rubrik_account.current", tfjsonpath.New(keyName),
+				statecheck.ExpectKnownValue("data.rubrik_account.current", tfjsonpath.New(shared.KeyName),
 					knownvalue.NotNull()),
-				statecheck.ExpectKnownValue("data.rubrik_account.current", tfjsonpath.New(keyFQDN),
+				statecheck.ExpectKnownValue("data.rubrik_account.current", tfjsonpath.New(shared.KeyFQDN),
 					knownvalue.NotNull()),
-				statecheck.ExpectKnownValue("data.rubrik_account.current", tfjsonpath.New(keyFeatures),
+				statecheck.ExpectKnownValue("data.rubrik_account.current", tfjsonpath.New(shared.KeyFeatures),
 					knownvalue.NotNull()),
-				statecheck.ExpectKnownValue("data.rubrik_account.current", tfjsonpath.New(keyOperations),
+				statecheck.ExpectKnownValue("data.rubrik_account.current", tfjsonpath.New(shared.KeyOperations),
 					knownvalue.ListPartial(map[int]knownvalue.Check{
 						0: knownvalue.NotNull(),
 					})),
-				statecheck.ExpectKnownValue("data.rubrik_account.current", tfjsonpath.New(keyWorkloads),
+				statecheck.ExpectKnownValue("data.rubrik_account.current", tfjsonpath.New(shared.KeyWorkloads),
 					knownvalue.ListPartial(map[int]knownvalue.Check{
 						0: knownvalue.NotNull(),
 					})),
-				statecheck.ExpectKnownValue("data.rubrik_account.current", tfjsonpath.New(keyAws),
+				statecheck.ExpectKnownValue("data.rubrik_account.current", tfjsonpath.New(shared.KeyAws),
 					knownvalue.ListSizeExact(1)),
-				statecheck.ExpectKnownValue("data.rubrik_account.current", tfjsonpath.New(keyAzure),
+				statecheck.ExpectKnownValue("data.rubrik_account.current", tfjsonpath.New(shared.KeyAzure),
 					knownvalue.ListSizeExact(1)),
-				statecheck.ExpectKnownValue("data.rubrik_account.current", tfjsonpath.New(keyGcp),
+				statecheck.ExpectKnownValue("data.rubrik_account.current", tfjsonpath.New(shared.KeyGcp),
 					knownvalue.ListSizeExact(1)),
 			},
 			// Some features have no permission groups, e.g. the legacy ARCHIVAL
@@ -180,11 +181,11 @@ func TestAccAccountDataSource(t *testing.T) {
 			// have one. Verify that at least one feature of each vendor has.
 			Check: func(s *terraform.State) error {
 				attrs := s.RootModule().Resources["data.rubrik_account.current"].Primary.Attributes
-				for _, vendor := range []string{keyAws, keyAzure, keyGcp} {
+				for _, vendor := range []string{shared.KeyAws, shared.KeyAzure, shared.KeyGcp} {
 					found := false
 					for key, value := range attrs {
-						if strings.HasPrefix(key, vendor+".0."+keyFeatures+".") &&
-							strings.Contains(key, "."+keyPermissionGroups+".") && !strings.HasSuffix(key, ".#") && value != "" {
+						if strings.HasPrefix(key, vendor+".0."+shared.KeyFeatures+".") &&
+							strings.Contains(key, "."+shared.KeyPermissionGroups+".") && !strings.HasSuffix(key, ".#") && value != "" {
 							found = true
 							break
 						}
@@ -224,40 +225,40 @@ func TestAccAccountDataSource_FrameworkMigration(t *testing.T) {
 			`,
 			ConfigStateChecks: []statecheck.StateCheck{
 				statecheck.CompareValuePairs(
-					"data.rubrik_account.old", tfjsonpath.New(keyID),
-					"data.rubrik_account.new", tfjsonpath.New(keyID),
+					"data.rubrik_account.old", tfjsonpath.New(shared.KeyID),
+					"data.rubrik_account.new", tfjsonpath.New(shared.KeyID),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.rubrik_account.old", tfjsonpath.New(keyName),
-					"data.rubrik_account.new", tfjsonpath.New(keyName),
+					"data.rubrik_account.old", tfjsonpath.New(shared.KeyName),
+					"data.rubrik_account.new", tfjsonpath.New(shared.KeyName),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.rubrik_account.old", tfjsonpath.New(keyFQDN),
-					"data.rubrik_account.new", tfjsonpath.New(keyFQDN),
+					"data.rubrik_account.old", tfjsonpath.New(shared.KeyFQDN),
+					"data.rubrik_account.new", tfjsonpath.New(shared.KeyFQDN),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.rubrik_account.old", tfjsonpath.New(keyFeatures),
-					"data.rubrik_account.new", tfjsonpath.New(keyFeatures),
+					"data.rubrik_account.old", tfjsonpath.New(shared.KeyFeatures),
+					"data.rubrik_account.new", tfjsonpath.New(shared.KeyFeatures),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.rubrik_account.old", tfjsonpath.New(keyOperations),
-					"data.rubrik_account.new", tfjsonpath.New(keyOperations),
+					"data.rubrik_account.old", tfjsonpath.New(shared.KeyOperations),
+					"data.rubrik_account.new", tfjsonpath.New(shared.KeyOperations),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.rubrik_account.old", tfjsonpath.New(keyWorkloads),
-					"data.rubrik_account.new", tfjsonpath.New(keyWorkloads),
+					"data.rubrik_account.old", tfjsonpath.New(shared.KeyWorkloads),
+					"data.rubrik_account.new", tfjsonpath.New(shared.KeyWorkloads),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.rubrik_account.old", tfjsonpath.New(keyAws),
-					"data.rubrik_account.new", tfjsonpath.New(keyAws),
+					"data.rubrik_account.old", tfjsonpath.New(shared.KeyAws),
+					"data.rubrik_account.new", tfjsonpath.New(shared.KeyAws),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.rubrik_account.old", tfjsonpath.New(keyAzure),
-					"data.rubrik_account.new", tfjsonpath.New(keyAzure),
+					"data.rubrik_account.old", tfjsonpath.New(shared.KeyAzure),
+					"data.rubrik_account.new", tfjsonpath.New(shared.KeyAzure),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.rubrik_account.old", tfjsonpath.New(keyGcp),
-					"data.rubrik_account.new", tfjsonpath.New(keyGcp),
+					"data.rubrik_account.old", tfjsonpath.New(shared.KeyGcp),
+					"data.rubrik_account.new", tfjsonpath.New(shared.KeyGcp),
 					compare.ValuesSame()),
 			},
 		}},

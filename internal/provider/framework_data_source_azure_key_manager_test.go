@@ -29,16 +29,18 @@ import (
 	"github.com/hashicorp/terraform-plugin-testing/knownvalue"
 	"github.com/hashicorp/terraform-plugin-testing/statecheck"
 	"github.com/hashicorp/terraform-plugin-testing/tfjsonpath"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/acctest"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/shared"
 )
 
 // TestAccAzureKeyManagerDataSource onboards the Azure subscription with the
 // UEM key management feature, registers a key manager and reads it with the
 // data source by ID and by name.
 func TestAccAzureKeyManagerDataSource(t *testing.T) {
-	skipUnlessAzureKMSDefined(t)
-	skipUnlessFeatureEnabled(t, FeatureFlagUnifiedEncryptionManagement)
+	acctest.SkipUnlessAzureKMSDefined(t)
+	acctest.SkipUnlessFeatureEnabled(t, shared.FeatureFlagUnifiedEncryptionManagement)
 
-	name := testUniqueName(t)
+	name := acctest.UniqueName(t)
 
 	const conf = `
 		variable "credentials" {
@@ -100,52 +102,52 @@ func TestAccAzureKeyManagerDataSource(t *testing.T) {
 	resource.Test(t, resource.TestCase{
 		ProtoV6ProviderFactories: protoV6ProviderFactories,
 		CheckDestroy: resource.ComposeAggregateTestCheckFunc(
-			azureKeyManagerCheckDestroy(t),
-			azureSubscriptionCheckDestroy(t),
+			acctest.AzureKeyManagerCheckDestroy(t),
+			acctest.AzureSubscriptionCheckDestroy(t),
 		),
 		Steps: []resource.TestStep{{
 			// Verify that the data source reads the key manager by ID and by
 			// name.
 			Config: conf,
 			ConfigVariables: config.Variables{
-				"credentials":       config.StringVariable(testAzureCredentials(t)),
-				"tenant_domain":     config.StringVariable(testAzureTenantDomain(t)),
-				"subscription_id":   config.StringVariable(testAzureSubscriptionID(t)),
-				"subscription_name": config.StringVariable(testAzureSubscriptionName(t)),
-				"kms_region":        config.StringVariable(testAzureKMSRegion(t)),
-				"vault_name":        config.StringVariable(testAzureKMSVaultName(t)),
+				"credentials":       config.StringVariable(acctest.AzureCredentials(t)),
+				"tenant_domain":     config.StringVariable(acctest.AzureTenantDomain(t)),
+				"subscription_id":   config.StringVariable(acctest.AzureSubscriptionID(t)),
+				"subscription_name": config.StringVariable(acctest.AzureSubscriptionName(t)),
+				"kms_region":        config.StringVariable(acctest.AzureKMSRegion(t)),
+				"vault_name":        config.StringVariable(acctest.AzureKMSVaultName(t)),
 				"name":              config.StringVariable(name),
 			},
 			ConfigStateChecks: []statecheck.StateCheck{
 				// By ID.
 				statecheck.CompareValuePairs(
-					"rubrik_azure_key_manager.key_manager", tfjsonpath.New(keyID),
-					"data.rubrik_azure_key_manager.by_id", tfjsonpath.New(keyID),
+					"rubrik_azure_key_manager.key_manager", tfjsonpath.New(shared.KeyID),
+					"data.rubrik_azure_key_manager.by_id", tfjsonpath.New(shared.KeyID),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"rubrik_azure_key_manager.key_manager", tfjsonpath.New(keyName),
-					"data.rubrik_azure_key_manager.by_id", tfjsonpath.New(keyName),
+					"rubrik_azure_key_manager.key_manager", tfjsonpath.New(shared.KeyName),
+					"data.rubrik_azure_key_manager.by_id", tfjsonpath.New(shared.KeyName),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"rubrik_azure_key_manager.key_manager", tfjsonpath.New(keyDescription),
-					"data.rubrik_azure_key_manager.by_id", tfjsonpath.New(keyDescription),
+					"rubrik_azure_key_manager.key_manager", tfjsonpath.New(shared.KeyDescription),
+					"data.rubrik_azure_key_manager.by_id", tfjsonpath.New(shared.KeyDescription),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"rubrik_azure_key_manager.key_manager", tfjsonpath.New(keyCloudAccountID),
-					"data.rubrik_azure_key_manager.by_id", tfjsonpath.New(keyCloudAccountID),
+					"rubrik_azure_key_manager.key_manager", tfjsonpath.New(shared.KeyCloudAccountID),
+					"data.rubrik_azure_key_manager.by_id", tfjsonpath.New(shared.KeyCloudAccountID),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"rubrik_azure_key_manager.key_manager", tfjsonpath.New(keyRegion),
-					"data.rubrik_azure_key_manager.by_id", tfjsonpath.New(keyRegion),
+					"rubrik_azure_key_manager.key_manager", tfjsonpath.New(shared.KeyRegion),
+					"data.rubrik_azure_key_manager.by_id", tfjsonpath.New(shared.KeyRegion),
 					compare.ValuesSame()),
 				statecheck.ExpectKnownValue("data.rubrik_azure_key_manager.by_id",
-					tfjsonpath.New(keyProvisioningMethod), knownvalue.StringExact("CLOUD_ACCOUNT_PROVISION")),
+					tfjsonpath.New(shared.KeyProvisioningMethod), knownvalue.StringExact("CLOUD_ACCOUNT_PROVISION")),
 				statecheck.ExpectKnownValue("data.rubrik_azure_key_manager.by_id",
-					tfjsonpath.New(keyKeyVaultURL), knownvalue.NotNull()),
+					tfjsonpath.New(shared.KeyKeyVaultURL), knownvalue.NotNull()),
 				// By name.
 				statecheck.CompareValuePairs(
-					"rubrik_azure_key_manager.key_manager", tfjsonpath.New(keyID),
-					"data.rubrik_azure_key_manager.by_name", tfjsonpath.New(keyID),
+					"rubrik_azure_key_manager.key_manager", tfjsonpath.New(shared.KeyID),
+					"data.rubrik_azure_key_manager.by_name", tfjsonpath.New(shared.KeyID),
 					compare.ValuesSame()),
 			},
 		}},

@@ -27,6 +27,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-log/tflog"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/shared"
 )
 
 func (r *azureExocomputeClusterAttachmentResource) MoveState(ctx context.Context) []resource.StateMover {
@@ -46,11 +47,11 @@ func (r *azureExocomputeClusterAttachmentResource) moveStateV0() resource.StateM
 	return resource.StateMover{
 		SourceSchema: &schema.Schema{
 			Attributes: map[string]schema.Attribute{
-				keyID:           schema.StringAttribute{Computed: true},
-				keyClusterName:  schema.StringAttribute{Required: true},
-				keyExocomputeID: schema.StringAttribute{Required: true},
-				keyManifest:     schema.StringAttribute{Computed: true},
-				keyTokenRefresh: schema.Int64Attribute{Optional: true},
+				shared.KeyID:           schema.StringAttribute{Computed: true},
+				shared.KeyClusterName:  schema.StringAttribute{Required: true},
+				shared.KeyExocomputeID: schema.StringAttribute{Required: true},
+				shared.KeyManifest:     schema.StringAttribute{Computed: true},
+				shared.KeyTokenRefresh: schema.Int64Attribute{Optional: true},
 			},
 		},
 		StateMover: func(ctx context.Context, req resource.MoveStateRequest, res *resource.MoveStateResponse) {
@@ -60,7 +61,7 @@ func (r *azureExocomputeClusterAttachmentResource) moveStateV0() resource.StateM
 				!strings.HasSuffix(req.SourceProviderAddress, "rubrikinc/rubrik") {
 				return
 			}
-			if req.SourceTypeName != keyPolaris+"_"+keyAzureExocomputeClusterAttachment {
+			if req.SourceTypeName != shared.KeyPolaris+"_"+shared.KeyAzureExocomputeClusterAttachment {
 				return
 			}
 			if req.SourceSchemaVersion != 0 {

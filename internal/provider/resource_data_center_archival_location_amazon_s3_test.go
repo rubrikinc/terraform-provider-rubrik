@@ -24,6 +24,7 @@ import (
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/shared"
 )
 
 // TestFromCloudComputeSettings verifies that fromCloudComputeSettings reads the
@@ -37,21 +38,21 @@ func TestFromCloudComputeSettings(t *testing.T) {
 	// Both blocks set: the proxy block must not be mistaken for the compute
 	// block.
 	d := schema.TestResourceDataRaw(t, res.Schema, map[string]any{
-		keyArchivalProxySettings: []any{
+		shared.KeyArchivalProxySettings: []any{
 			map[string]any{
-				keyProxyServer: "10.0.0.1",
-				keyProtocol:    "HTTPS",
-				keyPortNumber:  8080,
-				keyUsername:    "proxyuser",
-				keyPassword:    "proxypass",
+				shared.KeyProxyServer: "10.0.0.1",
+				shared.KeyProtocol:    "HTTPS",
+				shared.KeyPortNumber:  8080,
+				shared.KeyUsername:    "proxyuser",
+				shared.KeyPassword:    "proxypass",
 			},
 		},
-		keyCloudComputeSettings: []any{
+		shared.KeyCloudComputeSettings: []any{
 			map[string]any{
-				keyVPCID:                 "vpc-12345678",
-				keySubnetID:              "subnet-12345678",
-				keySecurityGroupID:       "sg-12345678",
-				keyArchivalConsolidation: true,
+				shared.KeyVPCID:                 "vpc-12345678",
+				shared.KeySubnetID:              "subnet-12345678",
+				shared.KeySecurityGroupID:       "sg-12345678",
+				shared.KeyArchivalConsolidation: true,
 			},
 		},
 	})
@@ -81,13 +82,13 @@ func TestFromCloudComputeSettingsUnset(t *testing.T) {
 	res := resourceDataCenterArchivalLocationAmazonS3()
 
 	d := schema.TestResourceDataRaw(t, res.Schema, map[string]any{
-		keyArchivalProxySettings: []any{
+		shared.KeyArchivalProxySettings: []any{
 			map[string]any{
-				keyProxyServer: "10.0.0.1",
-				keyProtocol:    "HTTPS",
-				keyPortNumber:  8080,
-				keyUsername:    "proxyuser",
-				keyPassword:    "proxypass",
+				shared.KeyProxyServer: "10.0.0.1",
+				shared.KeyProtocol:    "HTTPS",
+				shared.KeyPortNumber:  8080,
+				shared.KeyUsername:    "proxyuser",
+				shared.KeyPassword:    "proxypass",
 			},
 		},
 	})

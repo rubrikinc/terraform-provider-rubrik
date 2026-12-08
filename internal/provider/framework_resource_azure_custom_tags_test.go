@@ -33,20 +33,22 @@ import (
 	"github.com/hashicorp/terraform-plugin-testing/tfjsonpath"
 	"github.com/hashicorp/terraform-plugin-testing/tfversion"
 	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/graphql/core"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/acctest"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/shared"
 )
 
 func TestAccAzureCustomTagsResource(t *testing.T) {
-	tagKey1 := testUniqueTagKey(t)
-	tagKey2 := testUniqueTagKey(t)
-	tagKey3 := testUniqueTagKey(t)
+	tagKey1 := acctest.UniqueTagKey(t)
+	tagKey2 := acctest.UniqueTagKey(t)
+	tagKey3 := acctest.UniqueTagKey(t)
 
-	exKey1 := testUniqueTagKey(t)
-	exKey2 := testUniqueTagKey(t)
-	exKey3 := testUniqueTagKey(t)
+	exKey1 := acctest.UniqueTagKey(t)
+	exKey2 := acctest.UniqueTagKey(t)
+	exKey3 := acctest.UniqueTagKey(t)
 
 	resource.Test(t, resource.TestCase{
 		ProtoV6ProviderFactories: protoV6ProviderFactories,
-		CheckDestroy:             customTagsCheckDestroy(t, core.CloudVendorAzure),
+		CheckDestroy:             acctest.CustomTagsCheckDestroy(t, core.CloudVendorAzure),
 		Steps: []resource.TestStep{{
 			// Verify that the resource can be created without excluded tags.
 			Config: `
@@ -68,19 +70,19 @@ func TestAccAzureCustomTagsResource(t *testing.T) {
 				"key2": config.StringVariable(tagKey2),
 			},
 			ConfigStateChecks: []statecheck.StateCheck{
-				statecheck.ExpectKnownValue("rubrik_azure_custom_tags.tags", tfjsonpath.New(keyID),
-					knownvalue.StringExact(azureCustomTagsID)),
-				statecheck.ExpectKnownValue("rubrik_azure_custom_tags.tags", tfjsonpath.New(keyCloudAccountID),
+				statecheck.ExpectKnownValue("rubrik_azure_custom_tags.tags", tfjsonpath.New(shared.KeyID),
+					knownvalue.StringExact(shared.AzureCustomTagsID)),
+				statecheck.ExpectKnownValue("rubrik_azure_custom_tags.tags", tfjsonpath.New(shared.KeyCloudAccountID),
 					knownvalue.Null()),
-				statecheck.ExpectKnownValue("rubrik_azure_custom_tags.tags", tfjsonpath.New(keyCustomTags),
+				statecheck.ExpectKnownValue("rubrik_azure_custom_tags.tags", tfjsonpath.New(shared.KeyCustomTags),
 					knownvalue.MapExact(map[string]knownvalue.Check{
 						tagKey1: knownvalue.StringExact("value1"),
 						tagKey2: knownvalue.StringExact("value2"),
 					})),
-				statecheck.ExpectKnownValue("rubrik_azure_custom_tags.tags", tfjsonpath.New(keyExcludedTags),
+				statecheck.ExpectKnownValue("rubrik_azure_custom_tags.tags", tfjsonpath.New(shared.KeyExcludedTags),
 					knownvalue.Null()),
 				// The override_resource_tags field defaults to true.
-				statecheck.ExpectKnownValue("rubrik_azure_custom_tags.tags", tfjsonpath.New(keyOverrideResourceTags),
+				statecheck.ExpectKnownValue("rubrik_azure_custom_tags.tags", tfjsonpath.New(shared.KeyOverrideResourceTags),
 					knownvalue.Bool(true)),
 			},
 		}, {
@@ -117,22 +119,22 @@ func TestAccAzureCustomTagsResource(t *testing.T) {
 				"exKey2": config.StringVariable(exKey2),
 			},
 			ConfigStateChecks: []statecheck.StateCheck{
-				statecheck.ExpectKnownValue("rubrik_azure_custom_tags.tags", tfjsonpath.New(keyID),
-					knownvalue.StringExact(azureCustomTagsID)),
-				statecheck.ExpectKnownValue("rubrik_azure_custom_tags.tags", tfjsonpath.New(keyCloudAccountID),
+				statecheck.ExpectKnownValue("rubrik_azure_custom_tags.tags", tfjsonpath.New(shared.KeyID),
+					knownvalue.StringExact(shared.AzureCustomTagsID)),
+				statecheck.ExpectKnownValue("rubrik_azure_custom_tags.tags", tfjsonpath.New(shared.KeyCloudAccountID),
 					knownvalue.Null()),
-				statecheck.ExpectKnownValue("rubrik_azure_custom_tags.tags", tfjsonpath.New(keyCustomTags),
+				statecheck.ExpectKnownValue("rubrik_azure_custom_tags.tags", tfjsonpath.New(shared.KeyCustomTags),
 					knownvalue.MapExact(map[string]knownvalue.Check{
 						tagKey1: knownvalue.StringExact("value1"),
 						tagKey2: knownvalue.StringExact("value2"),
 					})),
-				statecheck.ExpectKnownValue("rubrik_azure_custom_tags.tags", tfjsonpath.New(keyExcludedTags),
+				statecheck.ExpectKnownValue("rubrik_azure_custom_tags.tags", tfjsonpath.New(shared.KeyExcludedTags),
 					knownvalue.SetExact([]knownvalue.Check{
 						knownvalue.StringExact(exKey1),
 						knownvalue.StringExact(exKey2),
 					})),
 				// The override_resource_tags field defaults to true.
-				statecheck.ExpectKnownValue("rubrik_azure_custom_tags.tags", tfjsonpath.New(keyOverrideResourceTags),
+				statecheck.ExpectKnownValue("rubrik_azure_custom_tags.tags", tfjsonpath.New(shared.KeyOverrideResourceTags),
 					knownvalue.Bool(true)),
 			},
 		}, {
@@ -171,17 +173,17 @@ func TestAccAzureCustomTagsResource(t *testing.T) {
 				"exKey2": config.StringVariable(exKey3),
 			},
 			ConfigStateChecks: []statecheck.StateCheck{
-				statecheck.ExpectKnownValue("rubrik_azure_custom_tags.tags", tfjsonpath.New(keyCustomTags),
+				statecheck.ExpectKnownValue("rubrik_azure_custom_tags.tags", tfjsonpath.New(shared.KeyCustomTags),
 					knownvalue.MapExact(map[string]knownvalue.Check{
 						tagKey1: knownvalue.StringExact("updated1"),
 						tagKey3: knownvalue.StringExact("value3"),
 					})),
-				statecheck.ExpectKnownValue("rubrik_azure_custom_tags.tags", tfjsonpath.New(keyExcludedTags),
+				statecheck.ExpectKnownValue("rubrik_azure_custom_tags.tags", tfjsonpath.New(shared.KeyExcludedTags),
 					knownvalue.SetExact([]knownvalue.Check{
 						knownvalue.StringExact(exKey1),
 						knownvalue.StringExact(exKey3),
 					})),
-				statecheck.ExpectKnownValue("rubrik_azure_custom_tags.tags", tfjsonpath.New(keyOverrideResourceTags),
+				statecheck.ExpectKnownValue("rubrik_azure_custom_tags.tags", tfjsonpath.New(shared.KeyOverrideResourceTags),
 					knownvalue.Bool(false)),
 			},
 		}, {
@@ -220,12 +222,12 @@ func TestAccAzureCustomTagsResource(t *testing.T) {
 				"exKey2": config.StringVariable(exKey3),
 			},
 			ConfigStateChecks: []statecheck.StateCheck{
-				statecheck.ExpectKnownValue("rubrik_azure_custom_tags.tags", tfjsonpath.New(keyExcludedTags),
+				statecheck.ExpectKnownValue("rubrik_azure_custom_tags.tags", tfjsonpath.New(shared.KeyExcludedTags),
 					knownvalue.SetExact([]knownvalue.Check{
 						knownvalue.StringExact(exKey1),
 						knownvalue.StringExact(exKey3),
 					})),
-				statecheck.ExpectKnownValue("rubrik_azure_custom_tags.tags", tfjsonpath.New(keyOverrideResourceTags),
+				statecheck.ExpectKnownValue("rubrik_azure_custom_tags.tags", tfjsonpath.New(shared.KeyOverrideResourceTags),
 					knownvalue.Bool(true)),
 			},
 		}, {
@@ -234,7 +236,7 @@ func TestAccAzureCustomTagsResource(t *testing.T) {
 			// so the test will fail if there are existing tags.
 			ResourceName:      "rubrik_azure_custom_tags.tags",
 			ImportStateKind:   resource.ImportCommandWithID,
-			ImportStateId:     keyGlobal,
+			ImportStateId:     shared.KeyGlobal,
 			ImportState:       true,
 			ImportStateVerify: true,
 			ConfigVariables: config.Variables{
@@ -250,7 +252,7 @@ func TestAccAzureCustomTagsResource(t *testing.T) {
 			// existing tags.
 			ResourceName:    "rubrik_azure_custom_tags.tags",
 			ImportStateKind: resource.ImportBlockWithID,
-			ImportStateId:   keyGlobal,
+			ImportStateId:   shared.KeyGlobal,
 			ImportState:     true,
 			ConfigVariables: config.Variables{
 				"key1":   config.StringVariable(tagKey1),
@@ -280,13 +282,13 @@ func TestAccAzureCustomTagsResource(t *testing.T) {
 // TestAccAzureCustomTagsResource_ExcludedTagsOnly verifies that a resource can
 // manage excluded tags without any custom tags.
 func TestAccAzureCustomTagsResource_ExcludedTagsOnly(t *testing.T) {
-	exKey1 := testUniqueTagKey(t)
-	exKey2 := testUniqueTagKey(t)
-	exKey3 := testUniqueTagKey(t)
+	exKey1 := acctest.UniqueTagKey(t)
+	exKey2 := acctest.UniqueTagKey(t)
+	exKey3 := acctest.UniqueTagKey(t)
 
 	resource.Test(t, resource.TestCase{
 		ProtoV6ProviderFactories: protoV6ProviderFactories,
-		CheckDestroy:             customTagsCheckDestroy(t, core.CloudVendorAzure),
+		CheckDestroy:             acctest.CustomTagsCheckDestroy(t, core.CloudVendorAzure),
 		Steps: []resource.TestStep{{
 			// Verify that the resource can be created with only excluded tags.
 			Config: `
@@ -308,18 +310,18 @@ func TestAccAzureCustomTagsResource_ExcludedTagsOnly(t *testing.T) {
 				"exKey2": config.StringVariable(exKey2),
 			},
 			ConfigStateChecks: []statecheck.StateCheck{
-				statecheck.ExpectKnownValue("rubrik_azure_custom_tags.tags", tfjsonpath.New(keyID),
-					knownvalue.StringExact(azureCustomTagsID)),
-				statecheck.ExpectKnownValue("rubrik_azure_custom_tags.tags", tfjsonpath.New(keyCloudAccountID),
+				statecheck.ExpectKnownValue("rubrik_azure_custom_tags.tags", tfjsonpath.New(shared.KeyID),
+					knownvalue.StringExact(shared.AzureCustomTagsID)),
+				statecheck.ExpectKnownValue("rubrik_azure_custom_tags.tags", tfjsonpath.New(shared.KeyCloudAccountID),
 					knownvalue.Null()),
-				statecheck.ExpectKnownValue("rubrik_azure_custom_tags.tags", tfjsonpath.New(keyCustomTags),
+				statecheck.ExpectKnownValue("rubrik_azure_custom_tags.tags", tfjsonpath.New(shared.KeyCustomTags),
 					knownvalue.Null()),
-				statecheck.ExpectKnownValue("rubrik_azure_custom_tags.tags", tfjsonpath.New(keyExcludedTags),
+				statecheck.ExpectKnownValue("rubrik_azure_custom_tags.tags", tfjsonpath.New(shared.KeyExcludedTags),
 					knownvalue.SetExact([]knownvalue.Check{
 						knownvalue.StringExact(exKey1),
 						knownvalue.StringExact(exKey2),
 					})),
-				statecheck.ExpectKnownValue("rubrik_azure_custom_tags.tags", tfjsonpath.New(keyOverrideResourceTags),
+				statecheck.ExpectKnownValue("rubrik_azure_custom_tags.tags", tfjsonpath.New(shared.KeyOverrideResourceTags),
 					knownvalue.Bool(true)),
 			},
 		}, {
@@ -344,9 +346,9 @@ func TestAccAzureCustomTagsResource_ExcludedTagsOnly(t *testing.T) {
 				"exKey2": config.StringVariable(exKey3),
 			},
 			ConfigStateChecks: []statecheck.StateCheck{
-				statecheck.ExpectKnownValue("rubrik_azure_custom_tags.tags", tfjsonpath.New(keyCustomTags),
+				statecheck.ExpectKnownValue("rubrik_azure_custom_tags.tags", tfjsonpath.New(shared.KeyCustomTags),
 					knownvalue.Null()),
-				statecheck.ExpectKnownValue("rubrik_azure_custom_tags.tags", tfjsonpath.New(keyExcludedTags),
+				statecheck.ExpectKnownValue("rubrik_azure_custom_tags.tags", tfjsonpath.New(shared.KeyExcludedTags),
 					knownvalue.SetExact([]knownvalue.Check{
 						knownvalue.StringExact(exKey1),
 						knownvalue.StringExact(exKey3),
@@ -360,15 +362,15 @@ func TestAccAzureCustomTagsResource_ExcludedTagsOnly(t *testing.T) {
 // and excluded tags can be scoped to a single cloud account, and that the
 // scoped and the global configurations are independent of each other.
 func TestAccAzureCustomTagsResource_CloudAccountScoped(t *testing.T) {
-	tagKey := testUniqueTagKey(t)
-	exKey1 := testUniqueTagKey(t)
-	exKey2 := testUniqueTagKey(t)
+	tagKey := acctest.UniqueTagKey(t)
+	exKey1 := acctest.UniqueTagKey(t)
+	exKey2 := acctest.UniqueTagKey(t)
 
 	resource.Test(t, resource.TestCase{
 		ProtoV6ProviderFactories: protoV6ProviderFactories,
 		CheckDestroy: resource.ComposeAggregateTestCheckFunc(
-			azureSubscriptionCheckDestroy(t),
-			customTagsCheckDestroy(t, core.CloudVendorAzure),
+			acctest.AzureSubscriptionCheckDestroy(t),
+			acctest.CustomTagsCheckDestroy(t, core.CloudVendorAzure),
 		),
 		Steps: []resource.TestStep{{
 			// Verify that a scoped resource can be created alongside a global
@@ -441,41 +443,41 @@ func TestAccAzureCustomTagsResource_CloudAccountScoped(t *testing.T) {
 				}
 			`,
 			ConfigVariables: config.Variables{
-				"azure_credentials":     config.StringVariable(testAzureCredentials(t)),
-				"tenant_domain":         config.StringVariable(testAzureTenantDomain(t)),
-				"subscription_id":       config.StringVariable(testAzureSubscriptionID(t)),
-				"subscription_name":     config.StringVariable(testAzureSubscriptionName(t)),
-				"resource_group_name":   config.StringVariable(testAzureResourceGroupName(t)),
-				"resource_group_region": config.StringVariable(testAzureResourceGroupRegion(t)),
+				"azure_credentials":     config.StringVariable(acctest.AzureCredentials(t)),
+				"tenant_domain":         config.StringVariable(acctest.AzureTenantDomain(t)),
+				"subscription_id":       config.StringVariable(acctest.AzureSubscriptionID(t)),
+				"subscription_name":     config.StringVariable(acctest.AzureSubscriptionName(t)),
+				"resource_group_name":   config.StringVariable(acctest.AzureResourceGroupName(t)),
+				"resource_group_region": config.StringVariable(acctest.AzureResourceGroupRegion(t)),
 				"key":                   config.StringVariable(tagKey),
 				"exKey1":                config.StringVariable(exKey1),
 				"exKey2":                config.StringVariable(exKey2),
 			},
 			ConfigStateChecks: []statecheck.StateCheck{
 				// The global resource.
-				statecheck.ExpectKnownValue("rubrik_azure_custom_tags.global", tfjsonpath.New(keyID),
-					knownvalue.StringExact(azureCustomTagsID)),
-				statecheck.ExpectKnownValue("rubrik_azure_custom_tags.global", tfjsonpath.New(keyCustomTags),
+				statecheck.ExpectKnownValue("rubrik_azure_custom_tags.global", tfjsonpath.New(shared.KeyID),
+					knownvalue.StringExact(shared.AzureCustomTagsID)),
+				statecheck.ExpectKnownValue("rubrik_azure_custom_tags.global", tfjsonpath.New(shared.KeyCustomTags),
 					knownvalue.MapExact(map[string]knownvalue.Check{
 						tagKey: knownvalue.StringExact("global"),
 					})),
-				statecheck.ExpectKnownValue("rubrik_azure_custom_tags.global", tfjsonpath.New(keyExcludedTags),
+				statecheck.ExpectKnownValue("rubrik_azure_custom_tags.global", tfjsonpath.New(shared.KeyExcludedTags),
 					knownvalue.SetExact([]knownvalue.Check{
 						knownvalue.StringExact(exKey1),
 					})),
 
 				// The scoped resource.
 				statecheck.CompareValuePairs(
-					"rubrik_azure_custom_tags.account", tfjsonpath.New(keyID),
-					"rubrik_azure_custom_tags.account", tfjsonpath.New(keyCloudAccountID),
+					"rubrik_azure_custom_tags.account", tfjsonpath.New(shared.KeyID),
+					"rubrik_azure_custom_tags.account", tfjsonpath.New(shared.KeyCloudAccountID),
 					compare.ValuesSame()),
-				statecheck.ExpectKnownValue("rubrik_azure_custom_tags.account", tfjsonpath.New(keyCloudAccountID),
-					NonNullUUID()),
-				statecheck.ExpectKnownValue("rubrik_azure_custom_tags.account", tfjsonpath.New(keyCustomTags),
+				statecheck.ExpectKnownValue("rubrik_azure_custom_tags.account", tfjsonpath.New(shared.KeyCloudAccountID),
+					acctest.NonNullUUID()),
+				statecheck.ExpectKnownValue("rubrik_azure_custom_tags.account", tfjsonpath.New(shared.KeyCustomTags),
 					knownvalue.MapExact(map[string]knownvalue.Check{
 						tagKey: knownvalue.StringExact("account"),
 					})),
-				statecheck.ExpectKnownValue("rubrik_azure_custom_tags.account", tfjsonpath.New(keyExcludedTags),
+				statecheck.ExpectKnownValue("rubrik_azure_custom_tags.account", tfjsonpath.New(shared.KeyExcludedTags),
 					knownvalue.SetExact([]knownvalue.Check{
 						knownvalue.StringExact(exKey2),
 					})),
@@ -543,22 +545,22 @@ func TestAccAzureCustomTagsResource_CloudAccountScoped(t *testing.T) {
 				}
 			`,
 			ConfigVariables: config.Variables{
-				"azure_credentials":     config.StringVariable(testAzureCredentials(t)),
-				"tenant_domain":         config.StringVariable(testAzureTenantDomain(t)),
-				"subscription_id":       config.StringVariable(testAzureSubscriptionID(t)),
-				"subscription_name":     config.StringVariable(testAzureSubscriptionName(t)),
-				"resource_group_name":   config.StringVariable(testAzureResourceGroupName(t)),
-				"resource_group_region": config.StringVariable(testAzureResourceGroupRegion(t)),
+				"azure_credentials":     config.StringVariable(acctest.AzureCredentials(t)),
+				"tenant_domain":         config.StringVariable(acctest.AzureTenantDomain(t)),
+				"subscription_id":       config.StringVariable(acctest.AzureSubscriptionID(t)),
+				"subscription_name":     config.StringVariable(acctest.AzureSubscriptionName(t)),
+				"resource_group_name":   config.StringVariable(acctest.AzureResourceGroupName(t)),
+				"resource_group_region": config.StringVariable(acctest.AzureResourceGroupRegion(t)),
 				"key":                   config.StringVariable(tagKey),
 				"exKey1":                config.StringVariable(exKey1),
 				"exKey2":                config.StringVariable(exKey2),
 			},
 			ConfigStateChecks: []statecheck.StateCheck{
-				statecheck.ExpectKnownValue("rubrik_azure_custom_tags.account", tfjsonpath.New(keyCustomTags),
+				statecheck.ExpectKnownValue("rubrik_azure_custom_tags.account", tfjsonpath.New(shared.KeyCustomTags),
 					knownvalue.MapExact(map[string]knownvalue.Check{
 						tagKey: knownvalue.StringExact("account"),
 					})),
-				statecheck.ExpectKnownValue("rubrik_azure_custom_tags.account", tfjsonpath.New(keyExcludedTags),
+				statecheck.ExpectKnownValue("rubrik_azure_custom_tags.account", tfjsonpath.New(shared.KeyExcludedTags),
 					knownvalue.SetExact([]knownvalue.Check{
 						knownvalue.StringExact(exKey2),
 					})),
@@ -568,16 +570,16 @@ func TestAccAzureCustomTagsResource_CloudAccountScoped(t *testing.T) {
 			// ID as the import ID.
 			ResourceName:      "rubrik_azure_custom_tags.account",
 			ImportStateKind:   resource.ImportCommandWithID,
-			ImportStateIdFunc: customTagsImportID("rubrik_azure_custom_tags.account"),
+			ImportStateIdFunc: acctest.CustomTagsImportID("rubrik_azure_custom_tags.account"),
 			ImportState:       true,
 			ImportStateVerify: true,
 			ConfigVariables: config.Variables{
-				"azure_credentials":     config.StringVariable(testAzureCredentials(t)),
-				"tenant_domain":         config.StringVariable(testAzureTenantDomain(t)),
-				"subscription_id":       config.StringVariable(testAzureSubscriptionID(t)),
-				"subscription_name":     config.StringVariable(testAzureSubscriptionName(t)),
-				"resource_group_name":   config.StringVariable(testAzureResourceGroupName(t)),
-				"resource_group_region": config.StringVariable(testAzureResourceGroupRegion(t)),
+				"azure_credentials":     config.StringVariable(acctest.AzureCredentials(t)),
+				"tenant_domain":         config.StringVariable(acctest.AzureTenantDomain(t)),
+				"subscription_id":       config.StringVariable(acctest.AzureSubscriptionID(t)),
+				"subscription_name":     config.StringVariable(acctest.AzureSubscriptionName(t)),
+				"resource_group_name":   config.StringVariable(acctest.AzureResourceGroupName(t)),
+				"resource_group_region": config.StringVariable(acctest.AzureResourceGroupRegion(t)),
 				"key":                   config.StringVariable(tagKey),
 				"exKey1":                config.StringVariable(exKey1),
 				"exKey2":                config.StringVariable(exKey2),
@@ -591,7 +593,7 @@ func TestAccAzureCustomTagsResource_CloudAccountScoped(t *testing.T) {
 // one of them must be specified. Terraform distinguishes an unset field from an
 // empty one, and only the unset form is meaningful for these fields.
 func TestAccAzureCustomTagsResource_InvalidConfigs(t *testing.T) {
-	tagKey := testUniqueTagKey(t)
+	tagKey := acctest.UniqueTagKey(t)
 
 	resource.Test(t, resource.TestCase{
 		ProtoV6ProviderFactories: protoV6ProviderFactories,
@@ -654,10 +656,10 @@ func TestAccAzureCustomTagsResource_FrameworkMigration(t *testing.T) {
 			}
 		}
 	`
-	tagKey := testUniqueTagKey(t)
+	tagKey := acctest.UniqueTagKey(t)
 
 	resource.Test(t, resource.TestCase{
-		CheckDestroy: customTagsCheckDestroy(t, core.CloudVendorAzure),
+		CheckDestroy: acctest.CustomTagsCheckDestroy(t, core.CloudVendorAzure),
 		Steps: []resource.TestStep{{
 			ExternalProviders: map[string]resource.ExternalProvider{
 				"polaris": {
@@ -667,18 +669,18 @@ func TestAccAzureCustomTagsResource_FrameworkMigration(t *testing.T) {
 			},
 			Config: conf,
 			ConfigVariables: config.Variables{
-				"credentials": config.StringVariable(testCredentials(t)),
+				"credentials": config.StringVariable(acctest.Credentials(t)),
 				"key":         config.StringVariable(tagKey),
 			},
 			ConfigStateChecks: []statecheck.StateCheck{
-				statecheck.ExpectKnownValue("polaris_azure_custom_tags.tags", tfjsonpath.New(keyID),
-					knownvalue.StringExact(azureCustomTagsID)),
+				statecheck.ExpectKnownValue("polaris_azure_custom_tags.tags", tfjsonpath.New(shared.KeyID),
+					knownvalue.StringExact(shared.AzureCustomTagsID)),
 			},
 		}, {
 			ProtoV6ProviderFactories: protoV6ProviderFactories,
 			Config:                   conf,
 			ConfigVariables: config.Variables{
-				"credentials": config.StringVariable(testCredentials(t)),
+				"credentials": config.StringVariable(acctest.Credentials(t)),
 				"key":         config.StringVariable(tagKey),
 			},
 			PlanOnly: true,
@@ -690,13 +692,13 @@ func TestAccAzureCustomTagsResource_FrameworkMigration(t *testing.T) {
 // polaris_azure_custom_tags resource created by the rubrikinc/polaris provider
 // can be moved to a rubrik_azure_custom_tags resource using the moved {} block.
 func TestAccAzureCustomTagsResource_MoveState(t *testing.T) {
-	tagKey := testUniqueTagKey(t)
+	tagKey := acctest.UniqueTagKey(t)
 
 	resource.Test(t, resource.TestCase{
 		TerraformVersionChecks: []tfversion.TerraformVersionCheck{
 			tfversion.SkipBelow(tfversion.Version1_8_0),
 		},
-		CheckDestroy: customTagsCheckDestroy(t, core.CloudVendorAzure),
+		CheckDestroy: acctest.CustomTagsCheckDestroy(t, core.CloudVendorAzure),
 		Steps: []resource.TestStep{{
 			ExternalProviders: map[string]resource.ExternalProvider{
 				"polaris": {
@@ -723,12 +725,12 @@ func TestAccAzureCustomTagsResource_MoveState(t *testing.T) {
 				}
 			`,
 			ConfigVariables: config.Variables{
-				"credentials": config.StringVariable(testCredentials(t)),
+				"credentials": config.StringVariable(acctest.Credentials(t)),
 				"key":         config.StringVariable(tagKey),
 			},
 			ConfigStateChecks: []statecheck.StateCheck{
-				statecheck.ExpectKnownValue("polaris_azure_custom_tags.tags", tfjsonpath.New(keyID),
-					knownvalue.StringExact(azureCustomTagsID)),
+				statecheck.ExpectKnownValue("polaris_azure_custom_tags.tags", tfjsonpath.New(shared.KeyID),
+					knownvalue.StringExact(shared.AzureCustomTagsID)),
 			},
 		}, {
 			ProtoV6ProviderFactories: protoV6ProviderFactories,
@@ -752,7 +754,7 @@ func TestAccAzureCustomTagsResource_MoveState(t *testing.T) {
 				}
 			`,
 			ConfigVariables: config.Variables{
-				"credentials": config.StringVariable(testCredentials(t)),
+				"credentials": config.StringVariable(acctest.Credentials(t)),
 				"key":         config.StringVariable(tagKey),
 			},
 			// Verify the plan is empty, move succeeded without drift, and

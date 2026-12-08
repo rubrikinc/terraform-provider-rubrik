@@ -36,6 +36,7 @@ import (
 	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/devops"
 	gqldevops "github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/graphql/devops"
 	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/graphql/hierarchy"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/shared"
 )
 
 const dataSourceAzureDevOpsRepositoryDescription = `
@@ -54,7 +55,7 @@ var (
 )
 
 type azureDevOpsRepositoryDataSource struct {
-	client *client
+	client *shared.Client
 	prefix string
 }
 
@@ -70,70 +71,70 @@ type azureDevOpsRepositoryDataSourceModel struct {
 }
 
 func newAzureDevOpsRepositoryDataSource() datasource.DataSource {
-	return &azureDevOpsRepositoryDataSource{prefix: keyRubrik}
+	return &azureDevOpsRepositoryDataSource{prefix: shared.KeyRubrik}
 }
 
 func newPolarisAzureDevOpsRepositoryDataSource() datasource.DataSource {
-	return &azureDevOpsRepositoryDataSource{prefix: keyPolaris}
+	return &azureDevOpsRepositoryDataSource{prefix: shared.KeyPolaris}
 }
 
 func (d *azureDevOpsRepositoryDataSource) Metadata(ctx context.Context, req datasource.MetadataRequest, res *datasource.MetadataResponse) {
 	tflog.Trace(ctx, "azureDevOpsRepositoryDataSource.Metadata")
 
-	res.TypeName = d.prefix + "_" + keyAzureDevOpsRepository
+	res.TypeName = d.prefix + "_" + shared.KeyAzureDevOpsRepository
 }
 
 func (d *azureDevOpsRepositoryDataSource) Schema(ctx context.Context, _ datasource.SchemaRequest, res *datasource.SchemaResponse) {
 	tflog.Trace(ctx, "azureDevOpsRepositoryDataSource.Schema")
 
 	res.Schema = schema.Schema{
-		Description: description(dataSourceAzureDevOpsRepositoryDescription),
+		Description: shared.Description(dataSourceAzureDevOpsRepositoryDescription),
 		Attributes: map[string]schema.Attribute{
-			keyID: schema.StringAttribute{
+			shared.KeyID: schema.StringAttribute{
 				Optional:    true,
 				Computed:    true,
 				Description: "RSC repository ID (UUID). Exactly one of `id` or `name` must be set.",
 			},
-			keyName: schema.StringAttribute{
+			shared.KeyName: schema.StringAttribute{
 				Optional: true,
 				Computed: true,
 				Validators: []validator.String{
-					stringvalidator.ExactlyOneOf(path.MatchRoot(keyID)),
+					stringvalidator.ExactlyOneOf(path.MatchRoot(shared.KeyID)),
 				},
 				Description: "Repository name. Exactly one of `id` or `name` must be set.",
 			},
-			keyOrgID: schema.StringAttribute{
+			shared.KeyOrgID: schema.StringAttribute{
 				Optional: true,
 				Computed: true,
 				Description: "RSC ID of the organization the repository belongs to. May be set when looking up by " +
 					"`name` to disambiguate a repository name shared across projects.",
 			},
-			keyOrgName: schema.StringAttribute{
+			shared.KeyOrgName: schema.StringAttribute{
 				Computed:    true,
 				Description: "Name of the organization the repository belongs to.",
 			},
-			keyProjectID: schema.StringAttribute{
+			shared.KeyProjectID: schema.StringAttribute{
 				Optional: true,
 				Computed: true,
 				Description: "RSC ID of the project the repository belongs to. May be set when looking up by `name` " +
 					"to disambiguate a repository name shared across projects.",
 			},
-			keyProjectName: schema.StringAttribute{
+			shared.KeyProjectName: schema.StringAttribute{
 				Computed:    true,
 				Description: "Name of the project the repository belongs to.",
 			},
-			keyURL: schema.StringAttribute{
+			shared.KeyURL: schema.StringAttribute{
 				Computed:    true,
 				Description: "Azure DevOps repository URL.",
 			},
-			keySize: schema.Int64Attribute{
+			shared.KeySize: schema.Int64Attribute{
 				Computed:    true,
 				Description: "Repository size in bytes.",
 			},
 		},
 	}
 
-	if d.prefix == keyPolaris {
+	if d.prefix == shared.KeyPolaris {
 		res.Schema.DeprecationMessage = "use the `rubrik_azure_devops_repository` data source instead."
 	}
 }
@@ -144,7 +145,7 @@ func (d *azureDevOpsRepositoryDataSource) Configure(ctx context.Context, req dat
 	if req.ProviderData == nil {
 		return
 	}
-	d.client = req.ProviderData.(*client)
+	d.client = req.ProviderData.(*shared.Client)
 }
 
 func (d *azureDevOpsRepositoryDataSource) Read(ctx context.Context, req datasource.ReadRequest, res *datasource.ReadResponse) {
@@ -156,7 +157,7 @@ func (d *azureDevOpsRepositoryDataSource) Read(ctx context.Context, req datasour
 		return
 	}
 
-	polarisClient, err := d.client.polaris()
+	polarisClient, err := d.client.Polaris()
 	if err != nil {
 		res.Diagnostics.AddError("RSC client error", err.Error())
 		return

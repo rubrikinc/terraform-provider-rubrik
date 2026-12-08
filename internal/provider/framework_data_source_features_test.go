@@ -30,6 +30,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-testing/knownvalue"
 	"github.com/hashicorp/terraform-plugin-testing/statecheck"
 	"github.com/hashicorp/terraform-plugin-testing/tfjsonpath"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/shared"
 )
 
 // TestFeaturesDataSourceSchema verifies that the migrated data source keeps
@@ -78,7 +79,7 @@ func TestFeaturesDataSourceSchema(t *testing.T) {
 				t.Errorf("deprecation message = %q, want %q", res.Schema.DeprecationMessage, wantDeprecation)
 			}
 
-			computed := []string{keyID, keyFeatures}
+			computed := []string{shared.KeyID, shared.KeyFeatures}
 			if len(res.Schema.Attributes) != len(computed) {
 				t.Errorf("got %d attributes, want %d", len(res.Schema.Attributes), len(computed))
 			}
@@ -102,9 +103,9 @@ func TestAccFeaturesDataSource(t *testing.T) {
 				data "rubrik_features" "current" {}
 			`,
 			ConfigStateChecks: []statecheck.StateCheck{
-				statecheck.ExpectKnownValue("data.rubrik_features.current", tfjsonpath.New(keyID),
+				statecheck.ExpectKnownValue("data.rubrik_features.current", tfjsonpath.New(shared.KeyID),
 					knownvalue.StringRegexp(regexp.MustCompile(`^[0-9a-f]{64}$`))),
-				statecheck.ExpectKnownValue("data.rubrik_features.current", tfjsonpath.New(keyFeatures),
+				statecheck.ExpectKnownValue("data.rubrik_features.current", tfjsonpath.New(shared.KeyFeatures),
 					knownvalue.NotNull()),
 			},
 		}},
@@ -136,12 +137,12 @@ func TestAccFeaturesDataSource_FrameworkMigration(t *testing.T) {
 			`,
 			ConfigStateChecks: []statecheck.StateCheck{
 				statecheck.CompareValuePairs(
-					"data.rubrik_features.old", tfjsonpath.New(keyID),
-					"data.rubrik_features.new", tfjsonpath.New(keyID),
+					"data.rubrik_features.old", tfjsonpath.New(shared.KeyID),
+					"data.rubrik_features.new", tfjsonpath.New(shared.KeyID),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.rubrik_features.old", tfjsonpath.New(keyFeatures),
-					"data.rubrik_features.new", tfjsonpath.New(keyFeatures),
+					"data.rubrik_features.old", tfjsonpath.New(shared.KeyFeatures),
+					"data.rubrik_features.new", tfjsonpath.New(shared.KeyFeatures),
 					compare.ValuesSame()),
 			},
 		}},

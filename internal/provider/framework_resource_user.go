@@ -42,6 +42,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-log/tflog"
 	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/access"
 	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/graphql"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/shared"
 )
 
 const frameworkResourceUserDescription = `
@@ -64,7 +65,7 @@ var (
 )
 
 type userResource struct {
-	client *client
+	client *shared.Client
 	prefix string
 }
 
@@ -82,40 +83,40 @@ type userIdentityModel struct {
 }
 
 func newUserResource() resource.Resource {
-	return &userResource{prefix: keyRubrik}
+	return &userResource{prefix: shared.KeyRubrik}
 }
 
 func newPolarisUserResource() resource.Resource {
-	return &userResource{prefix: keyPolaris}
+	return &userResource{prefix: shared.KeyPolaris}
 }
 
 func (r *userResource) Metadata(ctx context.Context, req resource.MetadataRequest, res *resource.MetadataResponse) {
 	tflog.Trace(ctx, "userResource.Metadata")
 
-	res.TypeName = r.prefix + "_" + keyUser
+	res.TypeName = r.prefix + "_" + shared.KeyUser
 }
 
 func (r *userResource) Schema(ctx context.Context, _ resource.SchemaRequest, res *resource.SchemaResponse) {
 	tflog.Trace(ctx, "userResource.Schema")
 
 	res.Schema = schema.Schema{
-		Description: description(frameworkResourceUserDescription),
+		Description: shared.Description(frameworkResourceUserDescription),
 		Attributes: map[string]schema.Attribute{
-			keyID: schema.StringAttribute{
+			shared.KeyID: schema.StringAttribute{
 				Computed:    true,
 				Description: "User ID (UUID).",
 				PlanModifiers: []planmodifier.String{
 					stringplanmodifier.UseStateForUnknown(),
 				},
 			},
-			keyDomain: schema.StringAttribute{
+			shared.KeyDomain: schema.StringAttribute{
 				Computed:    true,
 				Description: "User domain. Possible values are `LOCAL` and `SSO`.",
 				PlanModifiers: []planmodifier.String{
 					stringplanmodifier.UseStateForUnknown(),
 				},
 			},
-			keyEmail: schema.StringAttribute{
+			shared.KeyEmail: schema.StringAttribute{
 				Required: true,
 				Description: "User email address. Note, all letters must be lower case. Changing this forces a new " +
 					"resource to be created.",
@@ -126,14 +127,14 @@ func (r *userResource) Schema(ctx context.Context, _ resource.SchemaRequest, res
 					stringvalidator.RegexMatches(regexp.MustCompile(`^[^A-Z]*$`), "letters must be lower case"),
 				},
 			},
-			keyIsAccountOwner: schema.BoolAttribute{
+			shared.KeyIsAccountOwner: schema.BoolAttribute{
 				Computed:    true,
 				Description: "True if the user is the account owner.",
 				PlanModifiers: []planmodifier.Bool{
 					boolplanmodifier.UseStateForUnknown(),
 				},
 			},
-			keyRoleIDs: schema.SetAttribute{
+			shared.KeyRoleIDs: schema.SetAttribute{
 				ElementType: types.StringType,
 				Required:    true,
 				Description: "Roles assigned to the user (UUIDs).",
@@ -141,7 +142,7 @@ func (r *userResource) Schema(ctx context.Context, _ resource.SchemaRequest, res
 					setvalidator.SizeAtLeast(1),
 				},
 			},
-			keyStatus: schema.StringAttribute{
+			shared.KeyStatus: schema.StringAttribute{
 				Computed:    true,
 				Description: "User status.",
 				PlanModifiers: []planmodifier.String{
@@ -152,7 +153,7 @@ func (r *userResource) Schema(ctx context.Context, _ resource.SchemaRequest, res
 		Version: 1,
 	}
 
-	if r.prefix == keyPolaris {
+	if r.prefix == shared.KeyPolaris {
 		res.Schema.DeprecationMessage = "use `rubrik_user` instead."
 	}
 }
@@ -162,7 +163,7 @@ func (r *userResource) IdentitySchema(ctx context.Context, _ resource.IdentitySc
 
 	res.IdentitySchema = identityschema.Schema{
 		Attributes: map[string]identityschema.Attribute{
-			keyID: identityschema.StringAttribute{
+			shared.KeyID: identityschema.StringAttribute{
 				RequiredForImport: true,
 				Description:       "User ID (UUID).",
 			},
@@ -176,7 +177,7 @@ func (r *userResource) Configure(ctx context.Context, req resource.ConfigureRequ
 	if req.ProviderData == nil {
 		return
 	}
-	r.client = req.ProviderData.(*client)
+	r.client = req.ProviderData.(*shared.Client)
 }
 
 func (r *userResource) Create(ctx context.Context, req resource.CreateRequest, res *resource.CreateResponse) {
@@ -188,7 +189,7 @@ func (r *userResource) Create(ctx context.Context, req resource.CreateRequest, r
 		return
 	}
 
-	polarisClient, err := r.client.polaris()
+	polarisClient, err := r.client.Polaris()
 	if err != nil {
 		res.Diagnostics.AddError("RSC client error", err.Error())
 		return
@@ -243,7 +244,7 @@ func (r *userResource) Read(ctx context.Context, req resource.ReadRequest, res *
 		return
 	}
 
-	polarisClient, err := r.client.polaris()
+	polarisClient, err := r.client.Polaris()
 	if err != nil {
 		res.Diagnostics.AddError("RSC client error", err.Error())
 		return
@@ -299,7 +300,7 @@ func (r *userResource) Update(ctx context.Context, req resource.UpdateRequest, r
 		return
 	}
 
-	polarisClient, err := r.client.polaris()
+	polarisClient, err := r.client.Polaris()
 	if err != nil {
 		res.Diagnostics.AddError("RSC client error", err.Error())
 		return
@@ -349,7 +350,7 @@ func (r *userResource) Delete(ctx context.Context, req resource.DeleteRequest, r
 		return
 	}
 
-	polarisClient, err := r.client.polaris()
+	polarisClient, err := r.client.Polaris()
 	if err != nil {
 		res.Diagnostics.AddError("RSC client error", err.Error())
 		return
@@ -367,7 +368,7 @@ func (r *userResource) Delete(ctx context.Context, req resource.DeleteRequest, r
 func (r *userResource) ImportState(ctx context.Context, req resource.ImportStateRequest, res *resource.ImportStateResponse) {
 	tflog.Trace(ctx, "userResource.ImportState")
 
-	resource.ImportStatePassthroughWithIdentity(ctx, path.Root(keyID), path.Root(keyID), req, res)
+	resource.ImportStatePassthroughWithIdentity(ctx, path.Root(shared.KeyID), path.Root(shared.KeyID), req, res)
 }
 
 // collectRoleIDs extracts role UUIDs from the model RoleIDs set.

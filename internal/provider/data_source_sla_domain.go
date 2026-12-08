@@ -30,6 +30,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/validation"
 	gqlsla "github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/graphql/sla"
 	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/sla"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/shared"
 )
 
 const dataSourceSLADomainDescription = `
@@ -46,12 +47,12 @@ func ltrConfigDataSourceSchema() *schema.Schema {
 	retentionElem := func() *schema.Resource {
 		return &schema.Resource{
 			Schema: map[string]*schema.Schema{
-				keyRetention: {
+				shared.KeyRetention: {
 					Type:        schema.TypeInt,
 					Computed:    true,
 					Description: "Retention value in the configured retention unit.",
 				},
-				keyRetentionUnit: {
+				shared.KeyRetentionUnit: {
 					Type:        schema.TypeString,
 					Computed:    true,
 					Description: "Unit for the retention value. One of DAYS, WEEKS, MONTHS or YEARS.",
@@ -65,35 +66,35 @@ func ltrConfigDataSourceSchema() *schema.Schema {
 		Description: "Long-term retention (LTR) configuration for a V1 (Azure-managed) Azure SQL SLA.",
 		Elem: &schema.Resource{
 			Schema: map[string]*schema.Schema{
-				keyWeeklyRetention: {
+				shared.KeyWeeklyRetention: {
 					Type:        schema.TypeList,
 					Computed:    true,
 					Elem:        retentionElem(),
 					Description: "The weekly Azure SQL long-term retention.",
 				},
-				keyMonthlyRetention: {
+				shared.KeyMonthlyRetention: {
 					Type:        schema.TypeList,
 					Computed:    true,
 					Elem:        retentionElem(),
 					Description: "The monthly Azure SQL long-term retention.",
 				},
-				keyYearlyRetention: {
+				shared.KeyYearlyRetention: {
 					Type:        schema.TypeList,
 					Computed:    true,
 					Description: "The yearly Azure SQL long-term retention.",
 					Elem: &schema.Resource{
 						Schema: map[string]*schema.Schema{
-							keyRetention: {
+							shared.KeyRetention: {
 								Type:        schema.TypeInt,
 								Computed:    true,
 								Description: "Retention value in the configured retention unit.",
 							},
-							keyRetentionUnit: {
+							shared.KeyRetentionUnit: {
 								Type:        schema.TypeString,
 								Computed:    true,
 								Description: "Unit for the retention value. One of DAYS, WEEKS, MONTHS or YEARS.",
 							},
-							keyWeekOfYear: {
+							shared.KeyWeekOfYear: {
 								Type:        schema.TypeInt,
 								Computed:    true,
 								Description: "The week of the year (1-52) retained as the yearly backup.",
@@ -110,28 +111,28 @@ func dataSourceSLADomain() *schema.Resource {
 	return &schema.Resource{
 		ReadContext: slaDomainRead,
 
-		Description: description(dataSourceSLADomainDescription),
+		Description: shared.Description(dataSourceSLADomainDescription),
 		Schema: map[string]*schema.Schema{
-			keyID: {
+			shared.KeyID: {
 				Type:         schema.TypeString,
 				Optional:     true,
-				ExactlyOneOf: []string{keyName},
+				ExactlyOneOf: []string{shared.KeyName},
 				Description:  "SLA domain ID (UUID).",
 				ValidateFunc: validation.IsUUID,
 			},
-			keyDescription: {
+			shared.KeyDescription: {
 				Type:        schema.TypeString,
 				Computed:    true,
 				Description: "SLA domain description.",
 			},
-			keyName: {
+			shared.KeyName: {
 				Type:         schema.TypeString,
 				Optional:     true,
-				ExactlyOneOf: []string{keyID},
+				ExactlyOneOf: []string{shared.KeyID},
 				Description:  "SLA domain name.",
 				ValidateFunc: validation.StringIsNotWhiteSpace,
 			},
-			keyObjectTypes: {
+			shared.KeyObjectTypes: {
 				Type: schema.TypeSet,
 				Elem: &schema.Schema{
 					Type: schema.TypeString,
@@ -139,45 +140,45 @@ func dataSourceSLADomain() *schema.Resource {
 				Computed:    true,
 				Description: "Object types which can be protected by the SLA domain.",
 			},
-			keyArchival: {
+			shared.KeyArchival: {
 				Type: schema.TypeList,
 				Elem: &schema.Resource{
 					Schema: map[string]*schema.Schema{
-						keyArchivalLocationID: {
+						shared.KeyArchivalLocationID: {
 							Type:        schema.TypeString,
 							Computed:    true,
 							Description: "Archival location ID (UUID).",
 						},
-						keyThreshold: {
+						shared.KeyThreshold: {
 							Type:        schema.TypeInt,
 							Computed:    true,
 							Description: "Threshold specifies the time before archiving the snapshots at the managing location.",
 						},
-						keyThresholdUnit: {
+						shared.KeyThresholdUnit: {
 							Type:        schema.TypeString,
 							Computed:    true,
 							Description: "Threshold unit specifies the unit of threshold.",
 						},
-						keyArchivalLocationToClusterMapping: {
+						shared.KeyArchivalLocationToClusterMapping: {
 							Type: schema.TypeList,
 							Elem: &schema.Resource{
 								Schema: map[string]*schema.Schema{
-									keyClusterID: {
+									shared.KeyClusterID: {
 										Type:        schema.TypeString,
 										Computed:    true,
 										Description: "Cluster ID (UUID).",
 									},
-									keyClusterName: {
+									shared.KeyClusterName: {
 										Type:        schema.TypeString,
 										Computed:    true,
 										Description: "Cluster name.",
 									},
-									keyArchivalLocationID: {
+									shared.KeyArchivalLocationID: {
 										Type:        schema.TypeString,
 										Computed:    true,
 										Description: "Archival location ID (UUID).",
 									},
-									keyName: {
+									shared.KeyName: {
 										Type:        schema.TypeString,
 										Computed:    true,
 										Description: "Archival location name.",
@@ -187,26 +188,26 @@ func dataSourceSLADomain() *schema.Resource {
 							Computed:    true,
 							Description: "Mapping between archival location and Rubrik cluster.",
 						},
-						keyArchivalTiering: {
+						shared.KeyArchivalTiering: {
 							Type: schema.TypeList,
 							Elem: &schema.Resource{
 								Schema: map[string]*schema.Schema{
-									keyInstantTiering: {
+									shared.KeyInstantTiering: {
 										Type:        schema.TypeBool,
 										Computed:    true,
 										Description: "Enable instant tiering to cold storage.",
 									},
-									keyMinAccessibleDurationInSeconds: {
+									shared.KeyMinAccessibleDurationInSeconds: {
 										Type:        schema.TypeInt,
 										Computed:    true,
 										Description: "Minimum duration in seconds that data must remain accessible before tiering.",
 									},
-									keyColdStorageClass: {
+									shared.KeyColdStorageClass: {
 										Type:        schema.TypeString,
 										Computed:    true,
 										Description: "Cold storage class for tiering.",
 									},
-									keyTierExistingSnapshots: {
+									shared.KeyTierExistingSnapshots: {
 										Type:        schema.TypeBool,
 										Computed:    true,
 										Description: "Whether to tier existing snapshots to cold storage.",
@@ -216,7 +217,7 @@ func dataSourceSLADomain() *schema.Resource {
 							Computed:    true,
 							Description: "Archival tiering specification for cold storage.",
 						},
-						keyFrequency: {
+						shared.KeyFrequency: {
 							Type: schema.TypeSet,
 							Elem: &schema.Schema{
 								Type: schema.TypeString,
@@ -229,11 +230,11 @@ func dataSourceSLADomain() *schema.Resource {
 				Computed:    true,
 				Description: "Archive snapshots to the specified archival location.",
 			},
-			keyAWSDynamoDBConfig: {
+			shared.KeyAWSDynamoDBConfig: {
 				Type: schema.TypeList,
 				Elem: &schema.Resource{
 					Schema: map[string]*schema.Schema{
-						keyKMSAlias: {
+						shared.KeyKMSAlias: {
 							Type:        schema.TypeString,
 							Computed:    true,
 							Description: "KMS alias for primary backup.",
@@ -243,16 +244,16 @@ func dataSourceSLADomain() *schema.Resource {
 				Computed:    true,
 				Description: "AWS DynamoDB configuration.",
 			},
-			keyAWSRDSConfig: {
+			shared.KeyAWSRDSConfig: {
 				Type: schema.TypeList,
 				Elem: &schema.Resource{
 					Schema: map[string]*schema.Schema{
-						keyLogRetention: {
+						shared.KeyLogRetention: {
 							Type:        schema.TypeInt,
 							Computed:    true,
 							Description: "Log retention specifies for how long the backups are kept.",
 						},
-						keyLogRetentionUnit: {
+						shared.KeyLogRetentionUnit: {
 							Type:        schema.TypeString,
 							Computed:    true,
 							Description: "Log retention unit specifies the unit of the log_retention field.",
@@ -262,11 +263,11 @@ func dataSourceSLADomain() *schema.Resource {
 				Computed:    true,
 				Description: "AWS RDS continuous backups for point-in-time recovery.",
 			},
-			keyAzureBlobConfig: {
+			shared.KeyAzureBlobConfig: {
 				Type: schema.TypeList,
 				Elem: &schema.Resource{
 					Schema: map[string]*schema.Schema{
-						keyArchivalLocationID: {
+						shared.KeyArchivalLocationID: {
 							Type:        schema.TypeString,
 							Computed:    true,
 							Description: "Archival location ID (UUID).",
@@ -276,11 +277,11 @@ func dataSourceSLADomain() *schema.Resource {
 				Computed:    true,
 				Description: "Azure Blob Storage backup location for scheduled snapshots.",
 			},
-			keyAzurePostgresFlexibleServerConfig: {
+			shared.KeyAzurePostgresFlexibleServerConfig: {
 				Type: schema.TypeList,
 				Elem: &schema.Resource{
 					Schema: map[string]*schema.Schema{
-						keyBackupRetentionInDays: {
+						shared.KeyBackupRetentionInDays: {
 							Type:     schema.TypeInt,
 							Computed: true,
 							Description: "Point-in-time restore retention, in days, enforced on the source " +
@@ -291,47 +292,47 @@ func dataSourceSLADomain() *schema.Resource {
 				Computed:    true,
 				Description: "Azure Postgres Flexible Server configuration.",
 			},
-			keyAzureSQLDatabaseConfig: {
+			shared.KeyAzureSQLDatabaseConfig: {
 				Type: schema.TypeList,
 				Elem: &schema.Resource{
 					Schema: map[string]*schema.Schema{
-						keyLogRetention: {
+						shared.KeyLogRetention: {
 							Type:        schema.TypeInt,
 							Computed:    true,
 							Description: "Log retention specifies for how long, in days, the continuous backups are kept.",
 						},
-						keyLTRConfig: ltrConfigDataSourceSchema(),
+						shared.KeyLTRConfig: ltrConfigDataSourceSchema(),
 					},
 				},
 				Computed:    true,
 				Description: "Azure SQL Database continuous backups for point-in-time recovery.",
 			},
-			keyAzureSQLManagedInstanceConfig: {
+			shared.KeyAzureSQLManagedInstanceConfig: {
 				Type: schema.TypeList,
 				Elem: &schema.Resource{
 					Schema: map[string]*schema.Schema{
-						keyLogRetention: {
+						shared.KeyLogRetention: {
 							Type:        schema.TypeInt,
 							Computed:    true,
 							Description: "Log retention specifies for how long, in days, the log backups are kept.",
 						},
-						keyLTRConfig: ltrConfigDataSourceSchema(),
+						shared.KeyLTRConfig: ltrConfigDataSourceSchema(),
 					},
 				},
 				Computed:    true,
 				Description: "Azure SQL MI log backups.",
 			},
-			keyBackupType: {
+			shared.KeyBackupType: {
 				Type:     schema.TypeString,
 				Computed: true,
 				Description: "Identifies which system manages the SLA's Azure SQL backups: `NATIVE` for a V1 " +
 					"(Azure-managed / long-term retention) SLA, or the Rubrik-managed value for a V2 SLA.",
 			},
-			keyVMwareVMConfig: {
+			shared.KeyVMwareVMConfig: {
 				Type: schema.TypeList,
 				Elem: &schema.Resource{
 					Schema: map[string]*schema.Schema{
-						keyLogRetention: {
+						shared.KeyLogRetention: {
 							Type:        schema.TypeInt,
 							Computed:    true,
 							Description: "Log retention specifies for how long, in seconds, the log backups are kept.",
@@ -341,60 +342,60 @@ func dataSourceSLADomain() *schema.Resource {
 				Computed:    true,
 				Description: "VMware vSphere VM log backups.",
 			},
-			keySapHanaConfig: {
+			shared.KeySapHanaConfig: {
 				Type: schema.TypeList,
 				Elem: &schema.Resource{
 					Schema: map[string]*schema.Schema{
-						keyIncrementalFrequency: {
+						shared.KeyIncrementalFrequency: {
 							Type:        schema.TypeInt,
 							Computed:    true,
 							Description: "Incremental backup frequency.",
 						},
-						keyIncrementalFrequencyUnit: {
+						shared.KeyIncrementalFrequencyUnit: {
 							Type:        schema.TypeString,
 							Computed:    true,
 							Description: "Incremental frequency unit.",
 						},
-						keyLogRetention: {
+						shared.KeyLogRetention: {
 							Type:        schema.TypeInt,
 							Computed:    true,
 							Description: "Log retention duration.",
 						},
-						keyLogRetentionUnit: {
+						shared.KeyLogRetentionUnit: {
 							Type:        schema.TypeString,
 							Computed:    true,
 							Description: "Log retention unit.",
 						},
-						keyDifferentialFrequency: {
+						shared.KeyDifferentialFrequency: {
 							Type:        schema.TypeInt,
 							Computed:    true,
 							Description: "Differential backup frequency.",
 						},
-						keyDifferentialFrequencyUnit: {
+						shared.KeyDifferentialFrequencyUnit: {
 							Type:        schema.TypeString,
 							Computed:    true,
 							Description: "Differential frequency unit.",
 						},
-						keyStorageSnapshotConfig: {
+						shared.KeyStorageSnapshotConfig: {
 							Type: schema.TypeList,
 							Elem: &schema.Resource{
 								Schema: map[string]*schema.Schema{
-									keyFrequency: {
+									shared.KeyFrequency: {
 										Type:        schema.TypeInt,
 										Computed:    true,
 										Description: "Storage snapshot frequency.",
 									},
-									keyFrequencyUnit: {
+									shared.KeyFrequencyUnit: {
 										Type:        schema.TypeString,
 										Computed:    true,
 										Description: "Frequency unit.",
 									},
-									keyRetention: {
+									shared.KeyRetention: {
 										Type:        schema.TypeInt,
 										Computed:    true,
 										Description: "Storage snapshot retention.",
 									},
-									keyRetentionUnit: {
+									shared.KeyRetentionUnit: {
 										Type:        schema.TypeString,
 										Computed:    true,
 										Description: "Retention unit.",
@@ -409,41 +410,41 @@ func dataSourceSLADomain() *schema.Resource {
 				Computed:    true,
 				Description: "SAP HANA database configuration.",
 			},
-			keyDB2Config: {
+			shared.KeyDB2Config: {
 				Type: schema.TypeList,
 				Elem: &schema.Resource{
 					Schema: map[string]*schema.Schema{
-						keyIncrementalFrequency: {
+						shared.KeyIncrementalFrequency: {
 							Type:        schema.TypeInt,
 							Computed:    true,
 							Description: "Incremental backup frequency.",
 						},
-						keyIncrementalFrequencyUnit: {
+						shared.KeyIncrementalFrequencyUnit: {
 							Type:        schema.TypeString,
 							Computed:    true,
 							Description: "Incremental frequency unit.",
 						},
-						keyLogRetention: {
+						shared.KeyLogRetention: {
 							Type:        schema.TypeInt,
 							Computed:    true,
 							Description: "Log retention duration.",
 						},
-						keyLogRetentionUnit: {
+						shared.KeyLogRetentionUnit: {
 							Type:        schema.TypeString,
 							Computed:    true,
 							Description: "Log retention unit.",
 						},
-						keyDifferentialFrequency: {
+						shared.KeyDifferentialFrequency: {
 							Type:        schema.TypeInt,
 							Computed:    true,
 							Description: "Differential backup frequency.",
 						},
-						keyDifferentialFrequencyUnit: {
+						shared.KeyDifferentialFrequencyUnit: {
 							Type:        schema.TypeString,
 							Computed:    true,
 							Description: "Differential frequency unit.",
 						},
-						keyLogArchivalMethod: {
+						shared.KeyLogArchivalMethod: {
 							Type:        schema.TypeString,
 							Computed:    true,
 							Description: "Log archival method.",
@@ -453,26 +454,26 @@ func dataSourceSLADomain() *schema.Resource {
 				Computed:    true,
 				Description: "Db2 database configuration.",
 			},
-			keyMSSQLConfig: {
+			shared.KeyMSSQLConfig: {
 				Type: schema.TypeList,
 				Elem: &schema.Resource{
 					Schema: map[string]*schema.Schema{
-						keyFrequency: {
+						shared.KeyFrequency: {
 							Type:        schema.TypeInt,
 							Computed:    true,
 							Description: "Log backup frequency.",
 						},
-						keyFrequencyUnit: {
+						shared.KeyFrequencyUnit: {
 							Type:        schema.TypeString,
 							Computed:    true,
 							Description: "Frequency unit.",
 						},
-						keyLogRetention: {
+						shared.KeyLogRetention: {
 							Type:        schema.TypeInt,
 							Computed:    true,
 							Description: "Log retention duration.",
 						},
-						keyLogRetentionUnit: {
+						shared.KeyLogRetentionUnit: {
 							Type:        schema.TypeString,
 							Computed:    true,
 							Description: "Log retention unit.",
@@ -482,36 +483,36 @@ func dataSourceSLADomain() *schema.Resource {
 				Computed:    true,
 				Description: "SQL Server database configuration.",
 			},
-			keyOracleConfig: {
+			shared.KeyOracleConfig: {
 				Type: schema.TypeList,
 				Elem: &schema.Resource{
 					Schema: map[string]*schema.Schema{
-						keyFrequency: {
+						shared.KeyFrequency: {
 							Type:        schema.TypeInt,
 							Computed:    true,
 							Description: "Log backup frequency.",
 						},
-						keyFrequencyUnit: {
+						shared.KeyFrequencyUnit: {
 							Type:        schema.TypeString,
 							Computed:    true,
 							Description: "Frequency unit.",
 						},
-						keyLogRetention: {
+						shared.KeyLogRetention: {
 							Type:        schema.TypeInt,
 							Computed:    true,
 							Description: "Log retention duration.",
 						},
-						keyLogRetentionUnit: {
+						shared.KeyLogRetentionUnit: {
 							Type:        schema.TypeString,
 							Computed:    true,
 							Description: "Log retention unit.",
 						},
-						keyHostLogRetention: {
+						shared.KeyHostLogRetention: {
 							Type:        schema.TypeInt,
 							Computed:    true,
 							Description: "Host log retention duration for archived redo logs.",
 						},
-						keyHostLogRetentionUnit: {
+						shared.KeyHostLogRetentionUnit: {
 							Type:        schema.TypeString,
 							Computed:    true,
 							Description: "Host log retention unit.",
@@ -521,26 +522,26 @@ func dataSourceSLADomain() *schema.Resource {
 				Computed:    true,
 				Description: "Oracle database configuration.",
 			},
-			keyMongoConfig: {
+			shared.KeyMongoConfig: {
 				Type: schema.TypeList,
 				Elem: &schema.Resource{
 					Schema: map[string]*schema.Schema{
-						keyFrequency: {
+						shared.KeyFrequency: {
 							Type:        schema.TypeInt,
 							Computed:    true,
 							Description: "Log backup frequency.",
 						},
-						keyFrequencyUnit: {
+						shared.KeyFrequencyUnit: {
 							Type:        schema.TypeString,
 							Computed:    true,
 							Description: "Frequency unit.",
 						},
-						keyRetention: {
+						shared.KeyRetention: {
 							Type:        schema.TypeInt,
 							Computed:    true,
 							Description: "Log retention duration.",
 						},
-						keyRetentionUnit: {
+						shared.KeyRetentionUnit: {
 							Type:        schema.TypeString,
 							Computed:    true,
 							Description: "Retention unit.",
@@ -550,16 +551,16 @@ func dataSourceSLADomain() *schema.Resource {
 				Computed:    true,
 				Description: "MongoDB database configuration.",
 			},
-			keyManagedVolumeConfig: {
+			shared.KeyManagedVolumeConfig: {
 				Type: schema.TypeList,
 				Elem: &schema.Resource{
 					Schema: map[string]*schema.Schema{
-						keyLogRetention: {
+						shared.KeyLogRetention: {
 							Type:        schema.TypeInt,
 							Computed:    true,
 							Description: "Log retention duration.",
 						},
-						keyLogRetentionUnit: {
+						shared.KeyLogRetentionUnit: {
 							Type:        schema.TypeString,
 							Computed:    true,
 							Description: "Log retention unit.",
@@ -569,16 +570,16 @@ func dataSourceSLADomain() *schema.Resource {
 				Computed:    true,
 				Description: "Managed Volume configuration.",
 			},
-			keyPostgresDBClusterConfig: {
+			shared.KeyPostgresDBClusterConfig: {
 				Type: schema.TypeList,
 				Elem: &schema.Resource{
 					Schema: map[string]*schema.Schema{
-						keyLogRetention: {
+						shared.KeyLogRetention: {
 							Type:        schema.TypeInt,
 							Computed:    true,
 							Description: "Log retention duration for Write-Ahead Logging (WAL) logs.",
 						},
-						keyLogRetentionUnit: {
+						shared.KeyLogRetentionUnit: {
 							Type:        schema.TypeString,
 							Computed:    true,
 							Description: "Log retention unit.",
@@ -588,26 +589,26 @@ func dataSourceSLADomain() *schema.Resource {
 				Computed:    true,
 				Description: "Postgres DB Cluster configuration.",
 			},
-			keyMySQLDBConfig: {
+			shared.KeyMySQLDBConfig: {
 				Type: schema.TypeList,
 				Elem: &schema.Resource{
 					Schema: map[string]*schema.Schema{
-						keyFrequency: {
+						shared.KeyFrequency: {
 							Type:        schema.TypeInt,
 							Computed:    true,
 							Description: "Log backup frequency.",
 						},
-						keyFrequencyUnit: {
+						shared.KeyFrequencyUnit: {
 							Type:        schema.TypeString,
 							Computed:    true,
 							Description: "Frequency unit.",
 						},
-						keyRetention: {
+						shared.KeyRetention: {
 							Type:        schema.TypeInt,
 							Computed:    true,
 							Description: "Log retention duration.",
 						},
-						keyRetentionUnit: {
+						shared.KeyRetentionUnit: {
 							Type:        schema.TypeString,
 							Computed:    true,
 							Description: "Retention unit.",
@@ -617,46 +618,46 @@ func dataSourceSLADomain() *schema.Resource {
 				Computed:    true,
 				Description: "MySQL database configuration.",
 			},
-			keyInformixConfig: {
+			shared.KeyInformixConfig: {
 				Type: schema.TypeList,
 				Elem: &schema.Resource{
 					Schema: map[string]*schema.Schema{
-						keyIncrementalFrequency: {
+						shared.KeyIncrementalFrequency: {
 							Type:        schema.TypeInt,
 							Computed:    true,
 							Description: "Incremental backup frequency.",
 						},
-						keyIncrementalFrequencyUnit: {
+						shared.KeyIncrementalFrequencyUnit: {
 							Type:        schema.TypeString,
 							Computed:    true,
 							Description: "Incremental frequency unit.",
 						},
-						keyIncrementalRetention: {
+						shared.KeyIncrementalRetention: {
 							Type:        schema.TypeInt,
 							Computed:    true,
 							Description: "Incremental backup retention duration.",
 						},
-						keyIncrementalRetentionUnit: {
+						shared.KeyIncrementalRetentionUnit: {
 							Type:        schema.TypeString,
 							Computed:    true,
 							Description: "Incremental retention unit.",
 						},
-						keyFrequency: {
+						shared.KeyFrequency: {
 							Type:        schema.TypeInt,
 							Computed:    true,
 							Description: "Log backup frequency.",
 						},
-						keyFrequencyUnit: {
+						shared.KeyFrequencyUnit: {
 							Type:        schema.TypeString,
 							Computed:    true,
 							Description: "Frequency unit.",
 						},
-						keyRetention: {
+						shared.KeyRetention: {
 							Type:        schema.TypeInt,
 							Computed:    true,
 							Description: "Log retention duration.",
 						},
-						keyRetentionUnit: {
+						shared.KeyRetentionUnit: {
 							Type:        schema.TypeString,
 							Computed:    true,
 							Description: "Retention unit.",
@@ -666,16 +667,16 @@ func dataSourceSLADomain() *schema.Resource {
 				Computed:    true,
 				Description: "Informix database configuration.",
 			},
-			keyGCPCloudSQLConfig: {
+			shared.KeyGCPCloudSQLConfig: {
 				Type: schema.TypeList,
 				Elem: &schema.Resource{
 					Schema: map[string]*schema.Schema{
-						keyLogRetention: {
+						shared.KeyLogRetention: {
 							Type:        schema.TypeInt,
 							Computed:    true,
 							Description: "Log retention duration.",
 						},
-						keyLogRetentionUnit: {
+						shared.KeyLogRetentionUnit: {
 							Type:        schema.TypeString,
 							Computed:    true,
 							Description: "Log retention unit.",
@@ -685,11 +686,11 @@ func dataSourceSLADomain() *schema.Resource {
 				Computed:    true,
 				Description: "GCP Cloud SQL configuration.",
 			},
-			keyNCDConfig: {
+			shared.KeyNCDConfig: {
 				Type: schema.TypeList,
 				Elem: &schema.Resource{
 					Schema: map[string]*schema.Schema{
-						keyMinutelyBackupLocations: {
+						shared.KeyMinutelyBackupLocations: {
 							Type: schema.TypeList,
 							Elem: &schema.Schema{
 								Type: schema.TypeString,
@@ -697,7 +698,7 @@ func dataSourceSLADomain() *schema.Resource {
 							Computed:    true,
 							Description: "Target location UUIDs for per-minute schedule backups.",
 						},
-						keyHourlyBackupLocations: {
+						shared.KeyHourlyBackupLocations: {
 							Type: schema.TypeList,
 							Elem: &schema.Schema{
 								Type: schema.TypeString,
@@ -705,7 +706,7 @@ func dataSourceSLADomain() *schema.Resource {
 							Computed:    true,
 							Description: "Target location UUIDs for hourly schedule backups.",
 						},
-						keyDailyBackupLocations: {
+						shared.KeyDailyBackupLocations: {
 							Type: schema.TypeList,
 							Elem: &schema.Schema{
 								Type: schema.TypeString,
@@ -713,7 +714,7 @@ func dataSourceSLADomain() *schema.Resource {
 							Computed:    true,
 							Description: "Target location UUIDs for daily schedule backups.",
 						},
-						keyWeeklyBackupLocations: {
+						shared.KeyWeeklyBackupLocations: {
 							Type: schema.TypeList,
 							Elem: &schema.Schema{
 								Type: schema.TypeString,
@@ -721,7 +722,7 @@ func dataSourceSLADomain() *schema.Resource {
 							Computed:    true,
 							Description: "Target location UUIDs for weekly schedule backups.",
 						},
-						keyMonthlyBackupLocations: {
+						shared.KeyMonthlyBackupLocations: {
 							Type: schema.TypeList,
 							Elem: &schema.Schema{
 								Type: schema.TypeString,
@@ -729,7 +730,7 @@ func dataSourceSLADomain() *schema.Resource {
 							Computed:    true,
 							Description: "Target location UUIDs for monthly schedule backups.",
 						},
-						keyQuarterlyBackupLocations: {
+						shared.KeyQuarterlyBackupLocations: {
 							Type: schema.TypeList,
 							Elem: &schema.Schema{
 								Type: schema.TypeString,
@@ -737,7 +738,7 @@ func dataSourceSLADomain() *schema.Resource {
 							Computed:    true,
 							Description: "Target location UUIDs for quarterly schedule backups.",
 						},
-						keyYearlyBackupLocations: {
+						shared.KeyYearlyBackupLocations: {
 							Type: schema.TypeList,
 							Elem: &schema.Schema{
 								Type: schema.TypeString,
@@ -750,11 +751,11 @@ func dataSourceSLADomain() *schema.Resource {
 				Computed:    true,
 				Description: "NAS Cloud Direct configuration.",
 			},
-			keyBackupLocation: {
+			shared.KeyBackupLocation: {
 				Type: schema.TypeList,
 				Elem: &schema.Resource{
 					Schema: map[string]*schema.Schema{
-						keyArchivalGroupID: {
+						shared.KeyArchivalGroupID: {
 							Type:        schema.TypeString,
 							Computed:    true,
 							Description: "Archival group ID (UUID).",
@@ -764,21 +765,21 @@ func dataSourceSLADomain() *schema.Resource {
 				Computed:    true,
 				Description: "Backup locations for AWS S3 object type.",
 			},
-			keyDailySchedule: {
+			shared.KeyDailySchedule: {
 				Type: schema.TypeList,
 				Elem: &schema.Resource{
 					Schema: map[string]*schema.Schema{
-						keyFrequency: {
+						shared.KeyFrequency: {
 							Type:        schema.TypeInt,
 							Computed:    true,
 							Description: "Frequency of snapshots (days).",
 						},
-						keyRetention: {
+						shared.KeyRetention: {
 							Type:        schema.TypeInt,
 							Computed:    true,
 							Description: "Retention of snapshots.",
 						},
-						keyRetentionUnit: {
+						shared.KeyRetentionUnit: {
 							Type:        schema.TypeString,
 							Computed:    true,
 							Description: "Retention unit.",
@@ -788,21 +789,21 @@ func dataSourceSLADomain() *schema.Resource {
 				Computed:    true,
 				Description: "Daily schedule of the SLA Domain.",
 			},
-			keyHourlySchedule: {
+			shared.KeyHourlySchedule: {
 				Type: schema.TypeList,
 				Elem: &schema.Resource{
 					Schema: map[string]*schema.Schema{
-						keyFrequency: {
+						shared.KeyFrequency: {
 							Type:        schema.TypeInt,
 							Computed:    true,
 							Description: "Frequency of snapshots (hours).",
 						},
-						keyRetention: {
+						shared.KeyRetention: {
 							Type:        schema.TypeInt,
 							Computed:    true,
 							Description: "Retention.",
 						},
-						keyRetentionUnit: {
+						shared.KeyRetentionUnit: {
 							Type:        schema.TypeString,
 							Computed:    true,
 							Description: "Retention unit.",
@@ -812,21 +813,21 @@ func dataSourceSLADomain() *schema.Resource {
 				Computed:    true,
 				Description: "Hourly schedule.",
 			},
-			keyMinuteSchedule: {
+			shared.KeyMinuteSchedule: {
 				Type: schema.TypeList,
 				Elem: &schema.Resource{
 					Schema: map[string]*schema.Schema{
-						keyFrequency: {
+						shared.KeyFrequency: {
 							Type:        schema.TypeInt,
 							Computed:    true,
 							Description: "Frequency (minutes).",
 						},
-						keyRetention: {
+						shared.KeyRetention: {
 							Type:        schema.TypeInt,
 							Computed:    true,
 							Description: "Retention.",
 						},
-						keyRetentionUnit: {
+						shared.KeyRetentionUnit: {
 							Type:        schema.TypeString,
 							Computed:    true,
 							Description: "Retention unit.",
@@ -836,26 +837,26 @@ func dataSourceSLADomain() *schema.Resource {
 				Computed:    true,
 				Description: "Minute schedule.",
 			},
-			keyMonthlySchedule: {
+			shared.KeyMonthlySchedule: {
 				Type: schema.TypeList,
 				Elem: &schema.Resource{
 					Schema: map[string]*schema.Schema{
-						keyFrequency: {
+						shared.KeyFrequency: {
 							Type:        schema.TypeInt,
 							Computed:    true,
 							Description: "Frequency (months).",
 						},
-						keyRetention: {
+						shared.KeyRetention: {
 							Type:        schema.TypeInt,
 							Computed:    true,
 							Description: "Retention.",
 						},
-						keyRetentionUnit: {
+						shared.KeyRetentionUnit: {
 							Type:        schema.TypeString,
 							Computed:    true,
 							Description: "Retention unit.",
 						},
-						keyDayOfMonth: {
+						shared.KeyDayOfMonth: {
 							Type:        schema.TypeString,
 							Computed:    true,
 							Description: "Day of month.",
@@ -865,31 +866,31 @@ func dataSourceSLADomain() *schema.Resource {
 				Computed:    true,
 				Description: "Monthly schedule.",
 			},
-			keyQuarterlySchedule: {
+			shared.KeyQuarterlySchedule: {
 				Type: schema.TypeList,
 				Elem: &schema.Resource{
 					Schema: map[string]*schema.Schema{
-						keyFrequency: {
+						shared.KeyFrequency: {
 							Type:        schema.TypeInt,
 							Computed:    true,
 							Description: "Frequency (quarters).",
 						},
-						keyRetention: {
+						shared.KeyRetention: {
 							Type:        schema.TypeInt,
 							Computed:    true,
 							Description: "Retention.",
 						},
-						keyRetentionUnit: {
+						shared.KeyRetentionUnit: {
 							Type:        schema.TypeString,
 							Computed:    true,
 							Description: "Retention unit.",
 						},
-						keyDayOfQuarter: {
+						shared.KeyDayOfQuarter: {
 							Type:        schema.TypeString,
 							Computed:    true,
 							Description: "Day of quarter.",
 						},
-						keyQuarterStartMonth: {
+						shared.KeyQuarterStartMonth: {
 							Type:        schema.TypeString,
 							Computed:    true,
 							Description: "Quarter start month.",
@@ -899,26 +900,26 @@ func dataSourceSLADomain() *schema.Resource {
 				Computed:    true,
 				Description: "Quarterly schedule.",
 			},
-			keyWeeklySchedule: {
+			shared.KeyWeeklySchedule: {
 				Type: schema.TypeList,
 				Elem: &schema.Resource{
 					Schema: map[string]*schema.Schema{
-						keyFrequency: {
+						shared.KeyFrequency: {
 							Type:        schema.TypeInt,
 							Computed:    true,
 							Description: "Frequency (weeks).",
 						},
-						keyRetention: {
+						shared.KeyRetention: {
 							Type:        schema.TypeInt,
 							Computed:    true,
 							Description: "Retention.",
 						},
-						keyRetentionUnit: {
+						shared.KeyRetentionUnit: {
 							Type:        schema.TypeString,
 							Computed:    true,
 							Description: "Retention unit.",
 						},
-						keyDayOfWeek: {
+						shared.KeyDayOfWeek: {
 							Type:        schema.TypeString,
 							Computed:    true,
 							Description: "Day of week.",
@@ -928,31 +929,31 @@ func dataSourceSLADomain() *schema.Resource {
 				Computed:    true,
 				Description: "Weekly schedule.",
 			},
-			keyYearlySchedule: {
+			shared.KeyYearlySchedule: {
 				Type: schema.TypeList,
 				Elem: &schema.Resource{
 					Schema: map[string]*schema.Schema{
-						keyFrequency: {
+						shared.KeyFrequency: {
 							Type:        schema.TypeInt,
 							Computed:    true,
 							Description: "Frequency (years).",
 						},
-						keyRetention: {
+						shared.KeyRetention: {
 							Type:        schema.TypeInt,
 							Computed:    true,
 							Description: "Retention.",
 						},
-						keyRetentionUnit: {
+						shared.KeyRetentionUnit: {
 							Type:        schema.TypeString,
 							Computed:    true,
 							Description: "Retention unit.",
 						},
-						keyDayOfYear: {
+						shared.KeyDayOfYear: {
 							Type:        schema.TypeString,
 							Computed:    true,
 							Description: "Day of year.",
 						},
-						keyYearStartMonth: {
+						shared.KeyYearStartMonth: {
 							Type:        schema.TypeString,
 							Computed:    true,
 							Description: "Year start month.",
@@ -962,16 +963,16 @@ func dataSourceSLADomain() *schema.Resource {
 				Computed:    true,
 				Description: "Yearly schedule.",
 			},
-			keyFirstFullSnapshot: {
+			shared.KeyFirstFullSnapshot: {
 				Type: schema.TypeList,
 				Elem: &schema.Resource{
 					Schema: map[string]*schema.Schema{
-						keyDuration: {
+						shared.KeyDuration: {
 							Type:        schema.TypeInt,
 							Computed:    true,
 							Description: "Duration of the first full snapshot window in hours.",
 						},
-						keyStartAt: {
+						shared.KeyStartAt: {
 							Type:        schema.TypeString,
 							Computed:    true,
 							Description: "Start time of the first full snapshot window.",
@@ -981,16 +982,16 @@ func dataSourceSLADomain() *schema.Resource {
 				Computed:    true,
 				Description: "First full snapshot window.",
 			},
-			keyLocalRetention: {
+			shared.KeyLocalRetention: {
 				Type: schema.TypeList,
 				Elem: &schema.Resource{
 					Schema: map[string]*schema.Schema{
-						keyRetention: {
+						shared.KeyRetention: {
 							Type:        schema.TypeInt,
 							Computed:    true,
 							Description: "Retention specifies for how long the snapshots are kept.",
 						},
-						keyRetentionUnit: {
+						shared.KeyRetentionUnit: {
 							Type:        schema.TypeString,
 							Computed:    true,
 							Description: "Retention unit specifies the unit of retention.",
@@ -1000,35 +1001,35 @@ func dataSourceSLADomain() *schema.Resource {
 				Computed:    true,
 				Description: "Local retention.",
 			},
-			keyReplicationSpec: {
+			shared.KeyReplicationSpec: {
 				Type: schema.TypeList,
 				Elem: &schema.Resource{
 					Schema: map[string]*schema.Schema{
-						keyAWSRegion: {
+						shared.KeyAWSRegion: {
 							Type:        schema.TypeString,
 							Computed:    true,
 							Description: "AWS region to replicate to.",
 						},
-						keyAWSCrossAccount: {
+						shared.KeyAWSCrossAccount: {
 							Type:        schema.TypeString,
 							Computed:    true,
 							Description: "Replication target (RSC cloud account ID) for cross account replication.",
 						},
-						keyAzureRegion: {
+						shared.KeyAzureRegion: {
 							Type:        schema.TypeString,
 							Computed:    true,
 							Description: "Azure region to replicate to.",
 						},
-						keyReplicationPair: {
+						shared.KeyReplicationPair: {
 							Type: schema.TypeList,
 							Elem: &schema.Resource{
 								Schema: map[string]*schema.Schema{
-									keySourceCluster: {
+									shared.KeySourceCluster: {
 										Type:        schema.TypeString,
 										Computed:    true,
 										Description: "Source cluster ID (UUID).",
 									},
-									keyTargetCluster: {
+									shared.KeyTargetCluster: {
 										Type:        schema.TypeString,
 										Computed:    true,
 										Description: "Target cluster ID (UUID).",
@@ -1038,26 +1039,26 @@ func dataSourceSLADomain() *schema.Resource {
 							Computed:    true,
 							Description: "Replication pairs specifying source and target clusters.",
 						},
-						keyRetention: {
+						shared.KeyRetention: {
 							Type:        schema.TypeInt,
 							Computed:    true,
 							Description: "Retention specifies for how long the snapshots are kept.",
 						},
-						keyRetentionUnit: {
+						shared.KeyRetentionUnit: {
 							Type:        schema.TypeString,
 							Computed:    true,
 							Description: "Retention unit specifies the unit of retention.",
 						},
-						keyLocalRetention: {
+						shared.KeyLocalRetention: {
 							Type: schema.TypeList,
 							Elem: &schema.Resource{
 								Schema: map[string]*schema.Schema{
-									keyRetention: {
+									shared.KeyRetention: {
 										Type:        schema.TypeInt,
 										Computed:    true,
 										Description: "Local retention on replication target specifies for how long the snapshots are kept on the replication target before being archived.",
 									},
-									keyRetentionUnit: {
+									shared.KeyRetentionUnit: {
 										Type:        schema.TypeString,
 										Computed:    true,
 										Description: "Local retention unit.",
@@ -1067,45 +1068,45 @@ func dataSourceSLADomain() *schema.Resource {
 							Computed:    true,
 							Description: "Local retention on replication target.",
 						},
-						keyCascadingArchival: {
+						shared.KeyCascadingArchival: {
 							Type: schema.TypeList,
 							Elem: &schema.Resource{
 								Schema: map[string]*schema.Schema{
-									keyArchivalLocationID: {
+									shared.KeyArchivalLocationID: {
 										Type:        schema.TypeString,
 										Computed:    true,
 										Description: "Archival location ID (UUID) for cascading archival.",
 									},
-									keyArchivalThreshold: {
+									shared.KeyArchivalThreshold: {
 										Type:        schema.TypeInt,
 										Computed:    true,
 										Description: "Archival threshold specifies when to archive replicated snapshots.",
 									},
-									keyArchivalThresholdUnit: {
+									shared.KeyArchivalThresholdUnit: {
 										Type:        schema.TypeString,
 										Computed:    true,
 										Description: "Archival threshold unit.",
 									},
-									keyArchivalTiering: {
+									shared.KeyArchivalTiering: {
 										Type: schema.TypeList,
 										Elem: &schema.Resource{
 											Schema: map[string]*schema.Schema{
-												keyInstantTiering: {
+												shared.KeyInstantTiering: {
 													Type:        schema.TypeBool,
 													Computed:    true,
 													Description: "Enable instant tiering to cold storage.",
 												},
-												keyMinAccessibleDurationInSeconds: {
+												shared.KeyMinAccessibleDurationInSeconds: {
 													Type:        schema.TypeInt,
 													Computed:    true,
 													Description: "Minimum duration in seconds that data must remain accessible before tiering.",
 												},
-												keyColdStorageClass: {
+												shared.KeyColdStorageClass: {
 													Type:        schema.TypeString,
 													Computed:    true,
 													Description: "Cold storage class for tiering.",
 												},
-												keyTierExistingSnapshots: {
+												shared.KeyTierExistingSnapshots: {
 													Type:        schema.TypeBool,
 													Computed:    true,
 													Description: "Whether to tier existing snapshots to cold storage.",
@@ -1115,7 +1116,7 @@ func dataSourceSLADomain() *schema.Resource {
 										Computed:    true,
 										Description: "Archival tiering specification for cold storage.",
 									},
-									keyFrequency: {
+									shared.KeyFrequency: {
 										Type: schema.TypeSet,
 										Elem: &schema.Schema{
 											Type: schema.TypeString,
@@ -1133,11 +1134,11 @@ func dataSourceSLADomain() *schema.Resource {
 				Computed:    true,
 				Description: "Replicate snapshots to the specified region.",
 			},
-			keyRetentionLock: {
+			shared.KeyRetentionLock: {
 				Type: schema.TypeList,
 				Elem: &schema.Resource{
 					Schema: map[string]*schema.Schema{
-						keyMode: {
+						shared.KeyMode: {
 							Type:        schema.TypeString,
 							Computed:    true,
 							Description: "Retention lock mode.",
@@ -1147,16 +1148,16 @@ func dataSourceSLADomain() *schema.Resource {
 				Computed:    true,
 				Description: "Retention lock.",
 			},
-			keySnapshotWindow: {
+			shared.KeySnapshotWindow: {
 				Type: schema.TypeList,
 				Elem: &schema.Resource{
 					Schema: map[string]*schema.Schema{
-						keyDuration: {
+						shared.KeyDuration: {
 							Type:        schema.TypeInt,
 							Computed:    true,
 							Description: "Duration of the snapshot window in hours.",
 						},
-						keyStartAt: {
+						shared.KeyStartAt: {
 							Type:        schema.TypeString,
 							Computed:    true,
 							Description: "Start time of the snapshot window.",
@@ -1173,13 +1174,13 @@ func dataSourceSLADomain() *schema.Resource {
 func slaDomainRead(ctx context.Context, d *schema.ResourceData, m any) diag.Diagnostics {
 	tflog.Trace(ctx, "slaDomainRead")
 
-	client, err := m.(*client).polaris()
+	client, err := m.(*shared.Client).Polaris()
 	if err != nil {
 		return diag.FromErr(err)
 	}
 
 	var slaDomain gqlsla.Domain
-	if id := d.Get(keyID).(string); id != "" {
+	if id := d.Get(shared.KeyID).(string); id != "" {
 		id, err := uuid.Parse(id)
 		if err != nil {
 			return diag.FromErr(err)
@@ -1189,16 +1190,16 @@ func slaDomainRead(ctx context.Context, d *schema.ResourceData, m any) diag.Diag
 			return diag.FromErr(err)
 		}
 	} else {
-		slaDomain, err = sla.Wrap(client).DomainByName(ctx, d.Get(keyName).(string))
+		slaDomain, err = sla.Wrap(client).DomainByName(ctx, d.Get(shared.KeyName).(string))
 		if err != nil {
 			return diag.FromErr(err)
 		}
 	}
 
-	if err := d.Set(keyName, slaDomain.Name); err != nil {
+	if err := d.Set(shared.KeyName, slaDomain.Name); err != nil {
 		return diag.FromErr(err)
 	}
-	if err := d.Set(keyDescription, slaDomain.Description); err != nil {
+	if err := d.Set(shared.KeyDescription, slaDomain.Description); err != nil {
 		return diag.FromErr(err)
 	}
 
@@ -1206,47 +1207,47 @@ func slaDomainRead(ctx context.Context, d *schema.ResourceData, m any) diag.Diag
 	for _, objectType := range slaDomain.ObjectTypes {
 		objectTypes.Add(string(objectType))
 	}
-	if err := d.Set(keyObjectTypes, objectTypes); err != nil {
+	if err := d.Set(shared.KeyObjectTypes, objectTypes); err != nil {
 		return diag.FromErr(err)
 	}
 
 	// Set snapshot schedules
-	if err := d.Set(keyDailySchedule, toDailySchedule(slaDomain)); err != nil {
+	if err := d.Set(shared.KeyDailySchedule, toDailySchedule(slaDomain)); err != nil {
 		return diag.FromErr(err)
 	}
-	if err := d.Set(keyHourlySchedule, toHourlySchedule(slaDomain)); err != nil {
+	if err := d.Set(shared.KeyHourlySchedule, toHourlySchedule(slaDomain)); err != nil {
 		return diag.FromErr(err)
 	}
-	if err := d.Set(keyMinuteSchedule, toMinuteSchedule(slaDomain)); err != nil {
+	if err := d.Set(shared.KeyMinuteSchedule, toMinuteSchedule(slaDomain)); err != nil {
 		return diag.FromErr(err)
 	}
-	if err := d.Set(keyMonthlySchedule, toMonthlySchedule(slaDomain)); err != nil {
+	if err := d.Set(shared.KeyMonthlySchedule, toMonthlySchedule(slaDomain)); err != nil {
 		return diag.FromErr(err)
 	}
-	if err := d.Set(keyQuarterlySchedule, toQuarterlySchedule(slaDomain)); err != nil {
+	if err := d.Set(shared.KeyQuarterlySchedule, toQuarterlySchedule(slaDomain)); err != nil {
 		return diag.FromErr(err)
 	}
-	if err := d.Set(keyWeeklySchedule, toWeeklySchedule(slaDomain)); err != nil {
+	if err := d.Set(shared.KeyWeeklySchedule, toWeeklySchedule(slaDomain)); err != nil {
 		return diag.FromErr(err)
 	}
-	if err := d.Set(keyYearlySchedule, toYearlySchedule(slaDomain)); err != nil {
+	if err := d.Set(shared.KeyYearlySchedule, toYearlySchedule(slaDomain)); err != nil {
 		return diag.FromErr(err)
 	}
 
 	// Set archival configuration
-	archival, err := toArchival(slaDomain, d.Get(keyArchival).([]any))
+	archival, err := toArchival(slaDomain, d.Get(shared.KeyArchival).([]any))
 	if err != nil {
 		return diag.FromErr(err)
 	}
-	if err := d.Set(keyArchival, archival); err != nil {
+	if err := d.Set(shared.KeyArchival, archival); err != nil {
 		return diag.FromErr(err)
 	}
 
 	// Set cloud-specific configurations
-	if err := d.Set(keyAWSDynamoDBConfig, toAWSDynamoDBConfig(slaDomain.ObjectSpecificConfigs.AWSDynamoDBConfig)); err != nil {
+	if err := d.Set(shared.KeyAWSDynamoDBConfig, toAWSDynamoDBConfig(slaDomain.ObjectSpecificConfigs.AWSDynamoDBConfig)); err != nil {
 		return diag.FromErr(err)
 	}
-	if err := d.Set(keyAWSRDSConfig, toAWSRDSConfig(slaDomain.ObjectSpecificConfigs.AWSRDSConfig)); err != nil {
+	if err := d.Set(shared.KeyAWSRDSConfig, toAWSRDSConfig(slaDomain.ObjectSpecificConfigs.AWSRDSConfig)); err != nil {
 		return diag.FromErr(err)
 	}
 
@@ -1254,36 +1255,36 @@ func slaDomainRead(ctx context.Context, d *schema.ResourceData, m any) diag.Diag
 	var azureBlobConfig []any
 	if slaDomain.ObjectSpecificConfigs.AzureBlobConfig != nil {
 		azureBlobConfig = []any{map[string]any{
-			keyArchivalLocationID: slaDomain.ObjectSpecificConfigs.AzureBlobConfig.BackupLocationID.String(),
+			shared.KeyArchivalLocationID: slaDomain.ObjectSpecificConfigs.AzureBlobConfig.BackupLocationID.String(),
 		}}
 	}
-	if err := d.Set(keyAzureBlobConfig, azureBlobConfig); err != nil {
+	if err := d.Set(shared.KeyAzureBlobConfig, azureBlobConfig); err != nil {
 		return diag.FromErr(err)
 	}
 
-	if err := d.Set(keyAzurePostgresFlexibleServerConfig,
+	if err := d.Set(shared.KeyAzurePostgresFlexibleServerConfig,
 		toAzurePostgresFlexibleServerConfig(slaDomain.ObjectSpecificConfigs.AzurePostgresFlexibleServerConfig)); err != nil {
 		return diag.FromErr(err)
 	}
-	if err := d.Set(keyAzureSQLDatabaseConfig, toAzureSQLConfig(slaDomain.ObjectSpecificConfigs.AzureSQLDatabaseDBConfig)); err != nil {
+	if err := d.Set(shared.KeyAzureSQLDatabaseConfig, toAzureSQLConfig(slaDomain.ObjectSpecificConfigs.AzureSQLDatabaseDBConfig)); err != nil {
 		return diag.FromErr(err)
 	}
-	if err := d.Set(keyBackupType, string(slaDomain.BackupType)); err != nil {
+	if err := d.Set(shared.KeyBackupType, string(slaDomain.BackupType)); err != nil {
 		return diag.FromErr(err)
 	}
-	if err := d.Set(keyAzureSQLManagedInstanceConfig, toAzureSQLConfig(slaDomain.ObjectSpecificConfigs.AzureSQLManagedInstanceDBConfig)); err != nil {
+	if err := d.Set(shared.KeyAzureSQLManagedInstanceConfig, toAzureSQLConfig(slaDomain.ObjectSpecificConfigs.AzureSQLManagedInstanceDBConfig)); err != nil {
 		return diag.FromErr(err)
 	}
-	if err := d.Set(keyVMwareVMConfig, toVMwareVMConfig(slaDomain.ObjectSpecificConfigs.VMwareVMConfig)); err != nil {
+	if err := d.Set(shared.KeyVMwareVMConfig, toVMwareVMConfig(slaDomain.ObjectSpecificConfigs.VMwareVMConfig)); err != nil {
 		return diag.FromErr(err)
 	}
 
 	// Set backup locations
-	backupLocations, err := toBackupLocations(slaDomain, d.Get(keyBackupLocation).([]any))
+	backupLocations, err := toBackupLocations(slaDomain, d.Get(shared.KeyBackupLocation).([]any))
 	if err != nil {
 		return diag.FromErr(err)
 	}
-	if err := d.Set(keyBackupLocation, backupLocations); err != nil {
+	if err := d.Set(shared.KeyBackupLocation, backupLocations); err != nil {
 		return diag.FromErr(err)
 	}
 
@@ -1292,7 +1293,7 @@ func slaDomainRead(ctx context.Context, d *schema.ResourceData, m any) diag.Diag
 	if err != nil {
 		return diag.FromErr(err)
 	}
-	if err := d.Set(keySnapshotWindow, snapshotWindow); err != nil {
+	if err := d.Set(shared.KeySnapshotWindow, snapshotWindow); err != nil {
 		return diag.FromErr(err)
 	}
 
@@ -1301,7 +1302,7 @@ func slaDomainRead(ctx context.Context, d *schema.ResourceData, m any) diag.Diag
 	if err != nil {
 		return diag.FromErr(err)
 	}
-	if err := d.Set(keyFirstFullSnapshot, firstFullSnapshot); err != nil {
+	if err := d.Set(shared.KeyFirstFullSnapshot, firstFullSnapshot); err != nil {
 		return diag.FromErr(err)
 	}
 
@@ -1327,13 +1328,13 @@ func slaDomainRead(ctx context.Context, d *schema.ResourceData, m any) diag.Diag
 			ReplicationPairs: replicationPairs,
 		})
 	}
-	if err := d.Set(keyReplicationSpec, toReplicationSpec(replicationSpecs)); err != nil {
+	if err := d.Set(shared.KeyReplicationSpec, toReplicationSpec(replicationSpecs)); err != nil {
 		return diag.FromErr(err)
 	}
 
 	// Set local retention
 	if slaDomain.LocalRetentionLimit != nil {
-		if err := d.Set(keyLocalRetention, toLocalRetention(&gqlsla.RetentionDuration{
+		if err := d.Set(shared.KeyLocalRetention, toLocalRetention(&gqlsla.RetentionDuration{
 			Duration: slaDomain.LocalRetentionLimit.Duration,
 			Unit:     slaDomain.LocalRetentionLimit.Unit,
 		})); err != nil {

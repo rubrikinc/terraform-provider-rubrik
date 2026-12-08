@@ -21,9 +21,7 @@
 package provider
 
 import (
-	"bytes"
 	"context"
-	"encoding/base64"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -34,39 +32,13 @@ import (
 	"strings"
 	"time"
 
-	"github.com/google/uuid"
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/graphql/core"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/shared"
 )
-
-// isUUID returns a validator that checks if a string value is a valid UUID.
-func isUUID() validator.String {
-	return isUUIDValidator{}
-}
-
-type isUUIDValidator struct{}
-
-func (v isUUIDValidator) Description(_ context.Context) string {
-	return "value must be a valid UUID"
-}
-
-func (v isUUIDValidator) MarkdownDescription(ctx context.Context) string {
-	return v.Description(ctx)
-}
-
-func (v isUUIDValidator) ValidateString(_ context.Context, req validator.StringRequest, res *validator.StringResponse) {
-	if req.ConfigValue.IsNull() || req.ConfigValue.IsUnknown() {
-		return
-	}
-
-	if _, err := uuid.Parse(req.ConfigValue.ValueString()); err != nil {
-		res.Diagnostics.AddAttributeError(req.Path, "Invalid UUID",
-			fmt.Sprintf("%q is not a valid UUID: %s", req.ConfigValue.ValueString(), err))
-	}
-}
 
 // isRFC3339 returns a validator that checks if a string value is an RFC 3339
 // timestamp, e.g. 2025-01-01T00:00:00Z.
@@ -127,53 +99,6 @@ func (v isExistingFileValidator) ValidateString(_ context.Context, req validator
 	}
 }
 
-// aesKeySize is the only AES key size RSC accepts, in bytes.
-const aesKeySize = 32
-
-// isAESKey returns a validator that checks if a string value is a base64
-// encoded AES-256 key. It mirrors the RSC server-side check, so a bad key is
-// caught at plan time rather than rejected on apply.
-func isAESKey() validator.String {
-	return isAESKeyValidator{}
-}
-
-type isAESKeyValidator struct{}
-
-func (v isAESKeyValidator) Description(_ context.Context) string {
-	return "value must be a base64 encoded AES-256 key"
-}
-
-func (v isAESKeyValidator) MarkdownDescription(ctx context.Context) string {
-	return v.Description(ctx)
-}
-
-func (v isAESKeyValidator) ValidateString(_ context.Context, req validator.StringRequest, res *validator.StringResponse) {
-	if req.ConfigValue.IsNull() || req.ConfigValue.IsUnknown() {
-		return
-	}
-
-	key, err := base64.StdEncoding.DecodeString(req.ConfigValue.ValueString())
-	if err != nil {
-		res.Diagnostics.AddAttributeError(req.Path, "Invalid AES key",
-			fmt.Sprintf("the key is not valid base64: %s. Generate one with "+
-				"`openssl rand -base64 32`.", err))
-		return
-	}
-
-	if len(key) != aesKeySize {
-		res.Diagnostics.AddAttributeError(req.Path, "Invalid AES key",
-			fmt.Sprintf("the key decodes to %d bytes, RSC requires exactly %d. Note that RSC calls "+
-				"this field `encryptionKeyInDer`, but it takes a base64 encoded AES-256 key, not a "+
-				"DER encoded key. Generate one with `openssl rand -base64 32`.", len(key), aesKeySize))
-		return
-	}
-
-	if bytes.Equal(key, make([]byte, len(key))) {
-		res.Diagnostics.AddAttributeError(req.Path, "Invalid AES key",
-			"the key is all zero bytes, which RSC rejects as too weak.")
-	}
-}
-
 // isInt64 returns a validator that checks if a string value is a base 10
 // integer which fits in an int64, as strconv.ParseInt requires.
 func isInt64() validator.String {
@@ -228,33 +153,6 @@ func (v isIPAddressValidator) ValidateString(_ context.Context, req validator.St
 	}
 }
 
-// isNotWhiteSpace returns a validator that checks if a string value is not
-// empty or contains only whitespace.
-func isNotWhiteSpace() validator.String {
-	return isNotWhiteSpaceValidator{}
-}
-
-type isNotWhiteSpaceValidator struct{}
-
-func (v isNotWhiteSpaceValidator) Description(_ context.Context) string {
-	return "value must not be empty or contain only whitespace"
-}
-
-func (v isNotWhiteSpaceValidator) MarkdownDescription(ctx context.Context) string {
-	return v.Description(ctx)
-}
-
-func (v isNotWhiteSpaceValidator) ValidateString(_ context.Context, req validator.StringRequest, res *validator.StringResponse) {
-	if req.ConfigValue.IsNull() || req.ConfigValue.IsUnknown() {
-		return
-	}
-
-	if strings.TrimSpace(req.ConfigValue.ValueString()) == "" {
-		res.Diagnostics.AddAttributeError(req.Path, "Invalid Value",
-			"value must not be empty or contain only whitespace")
-	}
-}
-
 // isFilterTypeFor returns a validator that checks a data security policy filter
 // type belongs to one of the given resource types. RSC requires every condition
 // in a group to cover the same resource type, so this keeps a misplaced
@@ -301,9 +199,9 @@ func (v isFilterTypeForValidator) ValidateString(_ context.Context, req validato
 		}
 	}
 
-	blockName := keyObjectFilter
+	blockName := shared.KeyObjectFilter
 	if resourceType == filterResourceTypeIdentity {
-		blockName = keyIdentityFilter
+		blockName = shared.KeyIdentityFilter
 	}
 	res.Diagnostics.AddAttributeError(req.Path, "Filter type in the wrong block", fmt.Sprintf(
 		"%q is an %s condition and cannot be used here. Move it to a %s block.",
@@ -321,61 +219,6 @@ func permissionGroupValidator(features []core.Feature, name string, extraGroups 
 	}
 
 	return stringvalidator.OneOf(groups...)
-}
-
-// featurePermissionGroupsValidator returns a validator that checks that the
-// permission groups of a feature object are supported by the feature. The
-// object must have name and permission_groups attributes. An empty set of
-// permission groups, and the extra permission groups, are accepted for any
-// feature. A null or unknown object, name or set passes (nothing to validate
-// yet), as does a name which isn't found in the features, since the validator
-// of the name attribute reports it.
-func featurePermissionGroupsValidator(features []core.Feature, extraGroups ...core.PermissionGroup) validator.Object {
-	return featurePermissionGroupsObjectValidator{features: features, extraGroups: extraGroups}
-}
-
-type featurePermissionGroupsObjectValidator struct {
-	features    []core.Feature
-	extraGroups []core.PermissionGroup
-}
-
-func (v featurePermissionGroupsObjectValidator) Description(_ context.Context) string {
-	return "permission groups must be supported by the feature"
-}
-
-func (v featurePermissionGroupsObjectValidator) MarkdownDescription(ctx context.Context) string {
-	return v.Description(ctx)
-}
-
-func (v featurePermissionGroupsObjectValidator) ValidateObject(_ context.Context, req validator.ObjectRequest, res *validator.ObjectResponse) {
-	if req.ConfigValue.IsNull() || req.ConfigValue.IsUnknown() {
-		return
-	}
-
-	attrs := req.ConfigValue.Attributes()
-	name, ok := attrs[keyName].(types.String)
-	if !ok || name.IsNull() || name.IsUnknown() {
-		return
-	}
-	if _, ok := core.LookupFeatureName(v.features, name.ValueString()); !ok {
-		return
-	}
-	groupSet, ok := attrs[keyPermissionGroups].(types.Set)
-	if !ok || groupSet.IsNull() || groupSet.IsUnknown() {
-		return
-	}
-
-	var groups []string
-	for _, elem := range groupSet.Elements() {
-		group, ok := elem.(types.String)
-		if !ok || group.IsNull() || group.IsUnknown() || slices.Contains(v.extraGroups, core.PermissionGroup(group.ValueString())) {
-			continue
-		}
-		groups = append(groups, group.ValueString())
-	}
-	if err := checkFeaturePermissionGroups(v.features, name.ValueString(), groups); err != nil {
-		res.Diagnostics.AddAttributeError(req.Path, "Invalid permission group", err.Error())
-	}
 }
 
 // azureManagementGroupDiscoveryValidator requires CLOUD_DISCOVERY with only
@@ -405,7 +248,7 @@ func (v azureManagementGroupDiscoveryValidator) ValidateSet(ctx context.Context,
 			unknown = true
 			continue
 		}
-		name, ok := feature.Attributes()[keyName].(types.String)
+		name, ok := feature.Attributes()[shared.KeyName].(types.String)
 		if !ok {
 			continue
 		}
@@ -417,7 +260,7 @@ func (v azureManagementGroupDiscoveryValidator) ValidateSet(ctx context.Context,
 			continue
 		}
 
-		groups, ok := feature.Attributes()[keyPermissionGroups].(types.Set)
+		groups, ok := feature.Attributes()[shared.KeyPermissionGroups].(types.Set)
 		elements := groups.Elements()
 		if ok && (groups.IsUnknown() || slices.ContainsFunc(elements, attr.Value.IsUnknown)) {
 			return
@@ -430,43 +273,4 @@ func (v azureManagementGroupDiscoveryValidator) ValidateSet(ctx context.Context,
 	if !unknown {
 		res.Diagnostics.AddAttributeError(req.Path, "Cloud Discovery is required", v.Description(ctx))
 	}
-}
-
-// setMustContain returns a validator that checks a set of strings contains the
-// given value. A null or unknown set passes (nothing to validate yet).
-func setMustContain(value string) validator.Set {
-	return setMustContainValidator{value: value}
-}
-
-type setMustContainValidator struct {
-	value string
-}
-
-func (v setMustContainValidator) Description(_ context.Context) string {
-	return fmt.Sprintf("set must contain %q", v.value)
-}
-
-func (v setMustContainValidator) MarkdownDescription(ctx context.Context) string {
-	return v.Description(ctx)
-}
-
-func (v setMustContainValidator) ValidateSet(ctx context.Context, req validator.SetRequest, res *validator.SetResponse) {
-	if req.ConfigValue.IsNull() || req.ConfigValue.IsUnknown() {
-		return
-	}
-
-	var values []string
-	res.Diagnostics.Append(req.ConfigValue.ElementsAs(ctx, &values, false)...)
-	if res.Diagnostics.HasError() {
-		return
-	}
-
-	for _, value := range values {
-		if value == v.value {
-			return
-		}
-	}
-
-	res.Diagnostics.AddAttributeError(req.Path, "Missing required value",
-		fmt.Sprintf("%q must be included in the set", v.value))
 }

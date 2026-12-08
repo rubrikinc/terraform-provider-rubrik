@@ -28,10 +28,12 @@ import (
 	"github.com/hashicorp/terraform-plugin-testing/knownvalue"
 	"github.com/hashicorp/terraform-plugin-testing/querycheck"
 	"github.com/hashicorp/terraform-plugin-testing/tfversion"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/acctest"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/shared"
 )
 
 func TestAccUserListResource(t *testing.T) {
-	userID := createTestUser(t, testUserEmail(t), createTestRole(t, "Test Search User Role"))
+	userID := acctest.CreateUser(t, acctest.UserEmail(t), acctest.CreateRole(t, "Test Search User Role"))
 
 	resource.Test(t, resource.TestCase{
 		TerraformVersionChecks: []tfversion.TerraformVersionCheck{
@@ -49,7 +51,7 @@ func TestAccUserListResource(t *testing.T) {
 			`,
 			QueryResultChecks: []querycheck.QueryResultCheck{
 				querycheck.ExpectIdentity("rubrik_user.all", map[string]knownvalue.Check{
-					keyID: knownvalue.StringExact(userID),
+					shared.KeyID: knownvalue.StringExact(userID),
 				}),
 			},
 		}, {
@@ -70,11 +72,11 @@ func TestAccUserListResource(t *testing.T) {
 				}
 			`,
 			ConfigVariables: config.Variables{
-				"user_email": config.StringVariable(testUserEmail(t)),
+				"user_email": config.StringVariable(acctest.UserEmail(t)),
 			},
 			QueryResultChecks: []querycheck.QueryResultCheck{
 				querycheck.ExpectIdentity("rubrik_user.filtered", map[string]knownvalue.Check{
-					keyID: knownvalue.StringExact(userID),
+					shared.KeyID: knownvalue.StringExact(userID),
 				}),
 				querycheck.ExpectLength("rubrik_user.filtered", 1),
 			},

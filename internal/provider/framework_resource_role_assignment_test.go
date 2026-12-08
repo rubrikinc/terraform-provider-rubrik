@@ -31,18 +31,20 @@ import (
 	"github.com/hashicorp/terraform-plugin-testing/statecheck"
 	"github.com/hashicorp/terraform-plugin-testing/tfjsonpath"
 	"github.com/hashicorp/terraform-plugin-testing/tfversion"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/acctest"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/shared"
 )
 
 func TestAccRoleAssignmentResource(t *testing.T) {
-	createTestUser(t, testUserEmail(t), createTestRoleWithUniqueName(t))
+	acctest.CreateUser(t, acctest.UserEmail(t), acctest.CreateRoleWithUniqueName(t))
 
 	vars := config.Variables{
-		"user_email": config.StringVariable(testUserEmail(t)),
+		"user_email": config.StringVariable(acctest.UserEmail(t)),
 	}
 
 	resource.Test(t, resource.TestCase{
 		ProtoV6ProviderFactories: protoV6ProviderFactories,
-		CheckDestroy:             roleAssignmentCheckDestroy(t),
+		CheckDestroy:             acctest.RoleAssignmentCheckDestroy(t),
 		Steps: []resource.TestStep{{
 			// Verify that the resource can be created.
 			Config: `
@@ -84,18 +86,18 @@ func TestAccRoleAssignmentResource(t *testing.T) {
 			ConfigVariables: vars,
 			ConfigStateChecks: []statecheck.StateCheck{
 				statecheck.CompareValuePairs(
-					"rubrik_role_assignment.auditor", tfjsonpath.New(keyID),
-					"data.rubrik_user.user", tfjsonpath.New(keyID),
+					"rubrik_role_assignment.auditor", tfjsonpath.New(shared.KeyID),
+					"data.rubrik_user.user", tfjsonpath.New(shared.KeyID),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"rubrik_role_assignment.auditor", tfjsonpath.New(keyUserID),
-					"data.rubrik_user.user", tfjsonpath.New(keyID),
+					"rubrik_role_assignment.auditor", tfjsonpath.New(shared.KeyUserID),
+					"data.rubrik_user.user", tfjsonpath.New(shared.KeyID),
 					compare.ValuesSame()),
-				statecheck.ExpectKnownValue("rubrik_role_assignment.auditor", tfjsonpath.New(keyRoleIDs),
+				statecheck.ExpectKnownValue("rubrik_role_assignment.auditor", tfjsonpath.New(shared.KeyRoleIDs),
 					knownvalue.SetSizeExact(1)),
 				statecheck.CompareValueCollection(
-					"rubrik_role_assignment.auditor", []tfjsonpath.Path{tfjsonpath.New(keyRoleIDs)},
-					"rubrik_custom_role.auditor", tfjsonpath.New(keyID),
+					"rubrik_role_assignment.auditor", []tfjsonpath.Path{tfjsonpath.New(shared.KeyRoleIDs)},
+					"rubrik_custom_role.auditor", tfjsonpath.New(shared.KeyID),
 					compare.ValuesSame()),
 			},
 		}, {
@@ -161,22 +163,22 @@ func TestAccRoleAssignmentResource(t *testing.T) {
 			ConfigVariables: vars,
 			ConfigStateChecks: []statecheck.StateCheck{
 				statecheck.CompareValuePairs(
-					"rubrik_role_assignment.auditor", tfjsonpath.New(keyID),
-					"data.rubrik_user.user", tfjsonpath.New(keyID),
+					"rubrik_role_assignment.auditor", tfjsonpath.New(shared.KeyID),
+					"data.rubrik_user.user", tfjsonpath.New(shared.KeyID),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"rubrik_role_assignment.auditor", tfjsonpath.New(keyUserID),
-					"data.rubrik_user.user", tfjsonpath.New(keyID),
+					"rubrik_role_assignment.auditor", tfjsonpath.New(shared.KeyUserID),
+					"data.rubrik_user.user", tfjsonpath.New(shared.KeyID),
 					compare.ValuesSame()),
-				statecheck.ExpectKnownValue("rubrik_role_assignment.auditor", tfjsonpath.New(keyRoleIDs),
+				statecheck.ExpectKnownValue("rubrik_role_assignment.auditor", tfjsonpath.New(shared.KeyRoleIDs),
 					knownvalue.SetSizeExact(2)),
 				statecheck.CompareValueCollection(
-					"rubrik_role_assignment.auditor", []tfjsonpath.Path{tfjsonpath.New(keyRoleIDs)},
-					"rubrik_custom_role.auditor", tfjsonpath.New(keyID),
+					"rubrik_role_assignment.auditor", []tfjsonpath.Path{tfjsonpath.New(shared.KeyRoleIDs)},
+					"rubrik_custom_role.auditor", tfjsonpath.New(shared.KeyID),
 					compare.ValuesSame()),
 				statecheck.CompareValueCollection(
-					"rubrik_role_assignment.auditor", []tfjsonpath.Path{tfjsonpath.New(keyRoleIDs)},
-					"rubrik_custom_role.cluster_viewer", tfjsonpath.New(keyID),
+					"rubrik_role_assignment.auditor", []tfjsonpath.Path{tfjsonpath.New(shared.KeyRoleIDs)},
+					"rubrik_custom_role.cluster_viewer", tfjsonpath.New(shared.KeyID),
 					compare.ValuesSame()),
 			},
 		}, {
@@ -189,7 +191,7 @@ func TestAccRoleAssignmentResource(t *testing.T) {
 			ImportStateKind:         resource.ImportCommandWithID,
 			ImportState:             true,
 			ImportStateVerify:       true,
-			ImportStateVerifyIgnore: []string{keyUserEmail, keyRoleIDs},
+			ImportStateVerifyIgnore: []string{shared.KeyUserEmail, shared.KeyRoleIDs},
 			ConfigVariables:         vars,
 		}},
 	})
@@ -199,11 +201,11 @@ func TestAccRoleAssignmentResource(t *testing.T) {
 // created by the SDKv2 provider (v1.5.0) can be read by the Framework
 // provider without drift.
 func TestAccRoleAssignmentResource_FrameworkMigration(t *testing.T) {
-	createTestUser(t, testUserEmail(t), createTestRoleWithUniqueName(t))
+	acctest.CreateUser(t, acctest.UserEmail(t), acctest.CreateRoleWithUniqueName(t))
 
 	vars := config.Variables{
-		"credentials": config.StringVariable(testCredentials(t)),
-		"user_email":  config.StringVariable(testUserEmail(t)),
+		"credentials": config.StringVariable(acctest.Credentials(t)),
+		"user_email":  config.StringVariable(acctest.UserEmail(t)),
 	}
 
 	// Test 1: Modern fields (user_id + role_ids).
@@ -253,7 +255,7 @@ func TestAccRoleAssignmentResource_FrameworkMigration(t *testing.T) {
 	`
 
 	resource.Test(t, resource.TestCase{
-		CheckDestroy: roleAssignmentCheckDestroy(t),
+		CheckDestroy: acctest.RoleAssignmentCheckDestroy(t),
 		Steps: []resource.TestStep{{
 			ExternalProviders: map[string]resource.ExternalProvider{
 				"polaris": {
@@ -311,7 +313,7 @@ func TestAccRoleAssignmentResource_FrameworkMigration(t *testing.T) {
 	`
 
 	resource.Test(t, resource.TestCase{
-		CheckDestroy: roleAssignmentCheckDestroy(t),
+		CheckDestroy: acctest.RoleAssignmentCheckDestroy(t),
 		Steps: []resource.TestStep{{
 			ExternalProviders: map[string]resource.ExternalProvider{
 				"polaris": {
@@ -334,18 +336,18 @@ func TestAccRoleAssignmentResource_FrameworkMigration(t *testing.T) {
 // polaris_role_assignment resource created by the rubrikinc/polaris provider can
 // be moved to a rubrik_role_assignment resource using the moved {} block.
 func TestAccRoleAssignmentResource_MoveState(t *testing.T) {
-	createTestUser(t, testUserEmail(t), createTestRoleWithUniqueName(t))
+	acctest.CreateUser(t, acctest.UserEmail(t), acctest.CreateRoleWithUniqueName(t))
 
 	vars := config.Variables{
-		"credentials": config.StringVariable(testCredentials(t)),
-		"user_email":  config.StringVariable(testUserEmail(t)),
+		"credentials": config.StringVariable(acctest.Credentials(t)),
+		"user_email":  config.StringVariable(acctest.UserEmail(t)),
 	}
 
 	resource.Test(t, resource.TestCase{
 		TerraformVersionChecks: []tfversion.TerraformVersionCheck{
 			tfversion.SkipBelow(tfversion.Version1_8_0),
 		},
-		CheckDestroy: roleAssignmentCheckDestroy(t),
+		CheckDestroy: acctest.RoleAssignmentCheckDestroy(t),
 		Steps: []resource.TestStep{{
 			ExternalProviders: map[string]resource.ExternalProvider{
 				"polaris": {
@@ -399,7 +401,7 @@ func TestAccRoleAssignmentResource_MoveState(t *testing.T) {
 			`,
 			ConfigVariables: vars,
 			ConfigStateChecks: []statecheck.StateCheck{
-				statecheck.ExpectKnownValue("polaris_role_assignment.auditor", tfjsonpath.New(keyID),
+				statecheck.ExpectKnownValue("polaris_role_assignment.auditor", tfjsonpath.New(shared.KeyID),
 					knownvalue.NotNull()),
 			},
 		}, {

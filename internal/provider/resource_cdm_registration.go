@@ -29,6 +29,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/validation"
 	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/cdm"
 	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/graphql/core"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/shared"
 )
 
 const resourceCDMRegistrationDescription = `
@@ -46,14 +47,14 @@ func resourceCDMRegistration() *schema.Resource {
 		ReadContext:   resourceCDMRegistrationRead,
 		DeleteContext: resourceCDMRegistrationDelete,
 
-		Description: description(resourceCDMRegistrationDescription),
+		Description: shared.Description(resourceCDMRegistrationDescription),
 		Schema: map[string]*schema.Schema{
-			keyID: {
+			shared.KeyID: {
 				Type:        schema.TypeString,
 				Computed:    true,
 				Description: "Cluster name.",
 			},
-			keyAdminPassword: {
+			shared.KeyAdminPassword: {
 				Type:         schema.TypeString,
 				Required:     true,
 				ForceNew:     true,
@@ -61,21 +62,21 @@ func resourceCDMRegistration() *schema.Resource {
 				Description:  "Password for the cluster admin account.",
 				ValidateFunc: validation.StringIsNotWhiteSpace,
 			},
-			keyClusterNodeIPAddress: {
+			shared.KeyClusterNodeIPAddress: {
 				Type:         schema.TypeString,
 				Required:     true,
 				ForceNew:     true,
 				Description:  "The IP address of the cluster node to connect to.",
 				ValidateFunc: validation.IsIPAddress,
 			},
-			keyClusterName: {
+			shared.KeyClusterName: {
 				Type:         schema.TypeString,
 				Required:     true,
 				ForceNew:     true,
 				Description:  "Cluster name.",
 				ValidateFunc: validation.StringIsNotWhiteSpace,
 			},
-			keyRegistrationMode: {
+			shared.KeyRegistrationMode: {
 				Type:        schema.TypeString,
 				Computed:    true,
 				Description: "Cluster registration mode.",
@@ -87,14 +88,14 @@ func resourceCDMRegistration() *schema.Resource {
 func resourceCDMRegistrationCreate(ctx context.Context, d *schema.ResourceData, m interface{}) diag.Diagnostics {
 	tflog.Trace(ctx, "resourceCDMRegistrationCreate")
 
-	adminPassword := d.Get(keyAdminPassword).(string)
-	nodeIP := d.Get(keyClusterNodeIPAddress).(string)
+	adminPassword := d.Get(shared.KeyAdminPassword).(string)
+	nodeIP := d.Get(shared.KeyClusterNodeIPAddress).(string)
 	cdmClient, err := cdm.NewClientFromCredentials(nodeIP, "admin", adminPassword, true)
 	if err != nil {
 		return diag.FromErr(err)
 	}
 
-	polarisClient, err := m.(*client).polaris()
+	polarisClient, err := m.(*shared.Client).Polaris()
 	if err != nil {
 		return diag.FromErr(err)
 	}
@@ -118,8 +119,8 @@ func resourceCDMRegistrationCreate(ctx context.Context, d *schema.ResourceData, 
 		return diag.FromErr(err)
 	}
 
-	d.SetId(d.Get(keyClusterName).(string))
-	if err := d.Set(keyRegistrationMode, mode); err != nil {
+	d.SetId(d.Get(shared.KeyClusterName).(string))
+	if err := d.Set(shared.KeyRegistrationMode, mode); err != nil {
 		return diag.FromErr(err)
 	}
 

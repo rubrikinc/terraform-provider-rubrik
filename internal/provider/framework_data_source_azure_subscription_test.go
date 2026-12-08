@@ -29,6 +29,8 @@ import (
 	"github.com/hashicorp/terraform-plugin-testing/knownvalue"
 	"github.com/hashicorp/terraform-plugin-testing/statecheck"
 	"github.com/hashicorp/terraform-plugin-testing/tfjsonpath"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/acctest"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/shared"
 )
 
 // TestAccAzureSubscriptionDataSource onboards the Azure subscription with the
@@ -38,7 +40,7 @@ import (
 func TestAccAzureSubscriptionDataSource(t *testing.T) {
 	resource.Test(t, resource.TestCase{
 		ProtoV6ProviderFactories: protoV6ProviderFactories,
-		CheckDestroy:             azureSubscriptionCheckDestroy(t),
+		CheckDestroy:             acctest.AzureSubscriptionCheckDestroy(t),
 		Steps: []resource.TestStep{{
 			// Verify that the data source can look up the subscription by ID,
 			// by subscription ID, by name, and by name and tenant domain, and
@@ -107,101 +109,101 @@ func TestAccAzureSubscriptionDataSource(t *testing.T) {
 				}
 			`,
 			ConfigVariables: config.Variables{
-				"azure_credentials":     config.StringVariable(testAzureCredentials(t)),
-				"tenant_domain":         config.StringVariable(testAzureTenantDomain(t)),
-				"subscription_id":       config.StringVariable(testAzureSubscriptionID(t)),
-				"subscription_name":     config.StringVariable(testAzureSubscriptionName(t)),
-				"resource_group_name":   config.StringVariable(testAzureResourceGroupName(t)),
-				"resource_group_region": config.StringVariable(testAzureResourceGroupRegion(t)),
+				"azure_credentials":     config.StringVariable(acctest.AzureCredentials(t)),
+				"tenant_domain":         config.StringVariable(acctest.AzureTenantDomain(t)),
+				"subscription_id":       config.StringVariable(acctest.AzureSubscriptionID(t)),
+				"subscription_name":     config.StringVariable(acctest.AzureSubscriptionName(t)),
+				"resource_group_name":   config.StringVariable(acctest.AzureResourceGroupName(t)),
+				"resource_group_region": config.StringVariable(acctest.AzureResourceGroupRegion(t)),
 			},
 			ConfigStateChecks: []statecheck.StateCheck{
 				// By ID.
 				statecheck.CompareValuePairs(
-					"rubrik_azure_subscription.subscription", tfjsonpath.New(keyID),
-					"data.rubrik_azure_subscription.by_id", tfjsonpath.New(keyID),
+					"rubrik_azure_subscription.subscription", tfjsonpath.New(shared.KeyID),
+					"data.rubrik_azure_subscription.by_id", tfjsonpath.New(shared.KeyID),
 					compare.ValuesSame()),
-				statecheck.ExpectKnownValue("data.rubrik_azure_subscription.by_id", tfjsonpath.New(keyName),
-					knownvalue.StringExact(testAzureSubscriptionName(t))),
-				statecheck.ExpectKnownValue("data.rubrik_azure_subscription.by_id", tfjsonpath.New(keySubscriptionID),
-					knownvalue.StringExact(testAzureSubscriptionID(t))),
-				statecheck.ExpectKnownValue("data.rubrik_azure_subscription.by_id", tfjsonpath.New(keyTenantDomain),
-					knownvalue.StringExact(testAzureTenantDomain(t))),
-				statecheck.ExpectKnownValue("data.rubrik_azure_subscription.by_id", tfjsonpath.New(keyFeature),
+				statecheck.ExpectKnownValue("data.rubrik_azure_subscription.by_id", tfjsonpath.New(shared.KeyName),
+					knownvalue.StringExact(acctest.AzureSubscriptionName(t))),
+				statecheck.ExpectKnownValue("data.rubrik_azure_subscription.by_id", tfjsonpath.New(shared.KeySubscriptionID),
+					knownvalue.StringExact(acctest.AzureSubscriptionID(t))),
+				statecheck.ExpectKnownValue("data.rubrik_azure_subscription.by_id", tfjsonpath.New(shared.KeyTenantDomain),
+					knownvalue.StringExact(acctest.AzureTenantDomain(t))),
+				statecheck.ExpectKnownValue("data.rubrik_azure_subscription.by_id", tfjsonpath.New(shared.KeyFeature),
 					knownvalue.SetExact([]knownvalue.Check{
 						knownvalue.ObjectPartial(map[string]knownvalue.Check{
-							keyName:              knownvalue.StringExact("CLOUD_DISCOVERY"),
-							keyStatus:            knownvalue.StringExact("CONNECTED"),
-							keyResourceGroupName: knownvalue.Null(),
+							shared.KeyName:              knownvalue.StringExact("CLOUD_DISCOVERY"),
+							shared.KeyStatus:            knownvalue.StringExact("CONNECTED"),
+							shared.KeyResourceGroupName: knownvalue.Null(),
 						}),
 						knownvalue.ObjectPartial(map[string]knownvalue.Check{
-							keyName:                knownvalue.StringExact("CLOUD_NATIVE_PROTECTION"),
-							keyStatus:              knownvalue.StringExact("CONNECTED"),
-							keyResourceGroupName:   knownvalue.StringExact(testAzureResourceGroupName(t)),
-							keyResourceGroupRegion: knownvalue.StringExact(testAzureResourceGroupRegion(t)),
+							shared.KeyName:                knownvalue.StringExact("CLOUD_NATIVE_PROTECTION"),
+							shared.KeyStatus:              knownvalue.StringExact("CONNECTED"),
+							shared.KeyResourceGroupName:   knownvalue.StringExact(acctest.AzureResourceGroupName(t)),
+							shared.KeyResourceGroupRegion: knownvalue.StringExact(acctest.AzureResourceGroupRegion(t)),
 						}),
 					})),
 				// By subscription ID.
 				statecheck.CompareValuePairs(
-					"data.rubrik_azure_subscription.by_id", tfjsonpath.New(keyID),
-					"data.rubrik_azure_subscription.by_subscription_id", tfjsonpath.New(keyID),
+					"data.rubrik_azure_subscription.by_id", tfjsonpath.New(shared.KeyID),
+					"data.rubrik_azure_subscription.by_subscription_id", tfjsonpath.New(shared.KeyID),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.rubrik_azure_subscription.by_id", tfjsonpath.New(keyName),
-					"data.rubrik_azure_subscription.by_subscription_id", tfjsonpath.New(keyName),
+					"data.rubrik_azure_subscription.by_id", tfjsonpath.New(shared.KeyName),
+					"data.rubrik_azure_subscription.by_subscription_id", tfjsonpath.New(shared.KeyName),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.rubrik_azure_subscription.by_id", tfjsonpath.New(keySubscriptionID),
-					"data.rubrik_azure_subscription.by_subscription_id", tfjsonpath.New(keySubscriptionID),
+					"data.rubrik_azure_subscription.by_id", tfjsonpath.New(shared.KeySubscriptionID),
+					"data.rubrik_azure_subscription.by_subscription_id", tfjsonpath.New(shared.KeySubscriptionID),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.rubrik_azure_subscription.by_id", tfjsonpath.New(keyTenantDomain),
-					"data.rubrik_azure_subscription.by_subscription_id", tfjsonpath.New(keyTenantDomain),
+					"data.rubrik_azure_subscription.by_id", tfjsonpath.New(shared.KeyTenantDomain),
+					"data.rubrik_azure_subscription.by_subscription_id", tfjsonpath.New(shared.KeyTenantDomain),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.rubrik_azure_subscription.by_id", tfjsonpath.New(keyFeature),
-					"data.rubrik_azure_subscription.by_subscription_id", tfjsonpath.New(keyFeature),
+					"data.rubrik_azure_subscription.by_id", tfjsonpath.New(shared.KeyFeature),
+					"data.rubrik_azure_subscription.by_subscription_id", tfjsonpath.New(shared.KeyFeature),
 					compare.ValuesSame()),
 				// By name.
 				statecheck.CompareValuePairs(
-					"data.rubrik_azure_subscription.by_id", tfjsonpath.New(keyID),
-					"data.rubrik_azure_subscription.by_name", tfjsonpath.New(keyID),
+					"data.rubrik_azure_subscription.by_id", tfjsonpath.New(shared.KeyID),
+					"data.rubrik_azure_subscription.by_name", tfjsonpath.New(shared.KeyID),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.rubrik_azure_subscription.by_id", tfjsonpath.New(keyName),
-					"data.rubrik_azure_subscription.by_name", tfjsonpath.New(keyName),
+					"data.rubrik_azure_subscription.by_id", tfjsonpath.New(shared.KeyName),
+					"data.rubrik_azure_subscription.by_name", tfjsonpath.New(shared.KeyName),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.rubrik_azure_subscription.by_id", tfjsonpath.New(keySubscriptionID),
-					"data.rubrik_azure_subscription.by_name", tfjsonpath.New(keySubscriptionID),
+					"data.rubrik_azure_subscription.by_id", tfjsonpath.New(shared.KeySubscriptionID),
+					"data.rubrik_azure_subscription.by_name", tfjsonpath.New(shared.KeySubscriptionID),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.rubrik_azure_subscription.by_id", tfjsonpath.New(keyTenantDomain),
-					"data.rubrik_azure_subscription.by_name", tfjsonpath.New(keyTenantDomain),
+					"data.rubrik_azure_subscription.by_id", tfjsonpath.New(shared.KeyTenantDomain),
+					"data.rubrik_azure_subscription.by_name", tfjsonpath.New(shared.KeyTenantDomain),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.rubrik_azure_subscription.by_id", tfjsonpath.New(keyFeature),
-					"data.rubrik_azure_subscription.by_name", tfjsonpath.New(keyFeature),
+					"data.rubrik_azure_subscription.by_id", tfjsonpath.New(shared.KeyFeature),
+					"data.rubrik_azure_subscription.by_name", tfjsonpath.New(shared.KeyFeature),
 					compare.ValuesSame()),
 				// By name and tenant domain.
 				statecheck.CompareValuePairs(
-					"data.rubrik_azure_subscription.by_id", tfjsonpath.New(keyID),
-					"data.rubrik_azure_subscription.by_name_and_tenant_domain", tfjsonpath.New(keyID),
+					"data.rubrik_azure_subscription.by_id", tfjsonpath.New(shared.KeyID),
+					"data.rubrik_azure_subscription.by_name_and_tenant_domain", tfjsonpath.New(shared.KeyID),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.rubrik_azure_subscription.by_id", tfjsonpath.New(keyName),
-					"data.rubrik_azure_subscription.by_name_and_tenant_domain", tfjsonpath.New(keyName),
+					"data.rubrik_azure_subscription.by_id", tfjsonpath.New(shared.KeyName),
+					"data.rubrik_azure_subscription.by_name_and_tenant_domain", tfjsonpath.New(shared.KeyName),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.rubrik_azure_subscription.by_id", tfjsonpath.New(keySubscriptionID),
-					"data.rubrik_azure_subscription.by_name_and_tenant_domain", tfjsonpath.New(keySubscriptionID),
+					"data.rubrik_azure_subscription.by_id", tfjsonpath.New(shared.KeySubscriptionID),
+					"data.rubrik_azure_subscription.by_name_and_tenant_domain", tfjsonpath.New(shared.KeySubscriptionID),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.rubrik_azure_subscription.by_id", tfjsonpath.New(keyTenantDomain),
-					"data.rubrik_azure_subscription.by_name_and_tenant_domain", tfjsonpath.New(keyTenantDomain),
+					"data.rubrik_azure_subscription.by_id", tfjsonpath.New(shared.KeyTenantDomain),
+					"data.rubrik_azure_subscription.by_name_and_tenant_domain", tfjsonpath.New(shared.KeyTenantDomain),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.rubrik_azure_subscription.by_id", tfjsonpath.New(keyFeature),
-					"data.rubrik_azure_subscription.by_name_and_tenant_domain", tfjsonpath.New(keyFeature),
+					"data.rubrik_azure_subscription.by_id", tfjsonpath.New(shared.KeyFeature),
+					"data.rubrik_azure_subscription.by_name_and_tenant_domain", tfjsonpath.New(shared.KeyFeature),
 					compare.ValuesSame()),
 			},
 		}},
@@ -220,7 +222,7 @@ func TestAccAzureSubscriptionDataSource_FrameworkMigration(t *testing.T) {
 			},
 		},
 		ProtoV6ProviderFactories: protoV6ProviderFactories,
-		CheckDestroy:             azureSubscriptionCheckDestroy(t),
+		CheckDestroy:             acctest.AzureSubscriptionCheckDestroy(t),
 		Steps: []resource.TestStep{{
 			// Verify that the two data sources are equal.
 			Config: `
@@ -282,33 +284,33 @@ func TestAccAzureSubscriptionDataSource_FrameworkMigration(t *testing.T) {
 				}
 			`,
 			ConfigVariables: config.Variables{
-				"azure_credentials":     config.StringVariable(testAzureCredentials(t)),
-				"tenant_domain":         config.StringVariable(testAzureTenantDomain(t)),
-				"subscription_id":       config.StringVariable(testAzureSubscriptionID(t)),
-				"subscription_name":     config.StringVariable(testAzureSubscriptionName(t)),
-				"resource_group_name":   config.StringVariable(testAzureResourceGroupName(t)),
-				"resource_group_region": config.StringVariable(testAzureResourceGroupRegion(t)),
+				"azure_credentials":     config.StringVariable(acctest.AzureCredentials(t)),
+				"tenant_domain":         config.StringVariable(acctest.AzureTenantDomain(t)),
+				"subscription_id":       config.StringVariable(acctest.AzureSubscriptionID(t)),
+				"subscription_name":     config.StringVariable(acctest.AzureSubscriptionName(t)),
+				"resource_group_name":   config.StringVariable(acctest.AzureResourceGroupName(t)),
+				"resource_group_region": config.StringVariable(acctest.AzureResourceGroupRegion(t)),
 			},
 			ConfigStateChecks: []statecheck.StateCheck{
 				statecheck.CompareValuePairs(
-					"rubrik_azure_subscription.subscription", tfjsonpath.New(keyID),
-					"data.rubrik_azure_subscription.new", tfjsonpath.New(keyID),
+					"rubrik_azure_subscription.subscription", tfjsonpath.New(shared.KeyID),
+					"data.rubrik_azure_subscription.new", tfjsonpath.New(shared.KeyID),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.rubrik_azure_subscription.old", tfjsonpath.New(keyID),
-					"data.rubrik_azure_subscription.new", tfjsonpath.New(keyID),
+					"data.rubrik_azure_subscription.old", tfjsonpath.New(shared.KeyID),
+					"data.rubrik_azure_subscription.new", tfjsonpath.New(shared.KeyID),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.rubrik_azure_subscription.old", tfjsonpath.New(keyName),
-					"data.rubrik_azure_subscription.new", tfjsonpath.New(keyName),
+					"data.rubrik_azure_subscription.old", tfjsonpath.New(shared.KeyName),
+					"data.rubrik_azure_subscription.new", tfjsonpath.New(shared.KeyName),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.rubrik_azure_subscription.old", tfjsonpath.New(keySubscriptionID),
-					"data.rubrik_azure_subscription.new", tfjsonpath.New(keySubscriptionID),
+					"data.rubrik_azure_subscription.old", tfjsonpath.New(shared.KeySubscriptionID),
+					"data.rubrik_azure_subscription.new", tfjsonpath.New(shared.KeySubscriptionID),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.rubrik_azure_subscription.old", tfjsonpath.New(keyTenantDomain),
-					"data.rubrik_azure_subscription.new", tfjsonpath.New(keyTenantDomain),
+					"data.rubrik_azure_subscription.old", tfjsonpath.New(shared.KeyTenantDomain),
+					"data.rubrik_azure_subscription.new", tfjsonpath.New(shared.KeyTenantDomain),
 					compare.ValuesSame()),
 			},
 		}},

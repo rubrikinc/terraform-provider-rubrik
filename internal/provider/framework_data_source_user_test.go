@@ -29,11 +29,13 @@ import (
 	"github.com/hashicorp/terraform-plugin-testing/knownvalue"
 	"github.com/hashicorp/terraform-plugin-testing/statecheck"
 	"github.com/hashicorp/terraform-plugin-testing/tfjsonpath"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/acctest"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/shared"
 )
 
 func TestAccUserDataSource(t *testing.T) {
-	roleID := createTestRoleWithUniqueName(t)
-	userID := createTestUser(t, testUserEmail(t), roleID)
+	roleID := acctest.CreateRoleWithUniqueName(t)
+	userID := acctest.CreateUser(t, acctest.UserEmail(t), roleID)
 
 	resource.Test(t, resource.TestCase{
 		ProtoV6ProviderFactories: protoV6ProviderFactories,
@@ -54,56 +56,56 @@ func TestAccUserDataSource(t *testing.T) {
 				}
 			`,
 			ConfigVariables: config.Variables{
-				"user_email": config.StringVariable(testUserEmail(t)),
+				"user_email": config.StringVariable(acctest.UserEmail(t)),
 			},
 			ConfigStateChecks: []statecheck.StateCheck{
 				// By Email.
-				statecheck.ExpectKnownValue("data.rubrik_user.by_email", tfjsonpath.New(keyID),
+				statecheck.ExpectKnownValue("data.rubrik_user.by_email", tfjsonpath.New(shared.KeyID),
 					knownvalue.StringExact(userID)),
 				statecheck.CompareValuePairs(
-					"data.rubrik_user.by_email", tfjsonpath.New(keyID),
-					"data.rubrik_user.by_email", tfjsonpath.New(keyUserID),
+					"data.rubrik_user.by_email", tfjsonpath.New(shared.KeyID),
+					"data.rubrik_user.by_email", tfjsonpath.New(shared.KeyUserID),
 					compare.ValuesSame()),
-				statecheck.ExpectKnownValue("data.rubrik_user.by_email", tfjsonpath.New(keyDomain),
+				statecheck.ExpectKnownValue("data.rubrik_user.by_email", tfjsonpath.New(shared.KeyDomain),
 					knownvalue.StringExact("LOCAL")),
-				statecheck.ExpectKnownValue("data.rubrik_user.by_email", tfjsonpath.New(keyIsAccountOwner),
+				statecheck.ExpectKnownValue("data.rubrik_user.by_email", tfjsonpath.New(shared.KeyIsAccountOwner),
 					knownvalue.Bool(false)),
-				statecheck.ExpectKnownValue("data.rubrik_user.by_email", tfjsonpath.New(keyStatus),
+				statecheck.ExpectKnownValue("data.rubrik_user.by_email", tfjsonpath.New(shared.KeyStatus),
 					knownvalue.StringExact("ACTIVE")),
-				statecheck.ExpectKnownValue("data.rubrik_user.by_email", tfjsonpath.New(keyRoles),
+				statecheck.ExpectKnownValue("data.rubrik_user.by_email", tfjsonpath.New(shared.KeyRoles),
 					knownvalue.SetExact([]knownvalue.Check{
 						knownvalue.ObjectPartial(map[string]knownvalue.Check{
-							keyID: knownvalue.StringExact(roleID.String()),
+							shared.KeyID: knownvalue.StringExact(roleID.String()),
 						}),
 					})),
 				// By ID.
 				statecheck.CompareValuePairs(
-					"data.rubrik_user.by_email", tfjsonpath.New(keyID),
-					"data.rubrik_user.by_id", tfjsonpath.New(keyID),
+					"data.rubrik_user.by_email", tfjsonpath.New(shared.KeyID),
+					"data.rubrik_user.by_id", tfjsonpath.New(shared.KeyID),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.rubrik_user.by_email", tfjsonpath.New(keyUserID),
-					"data.rubrik_user.by_id", tfjsonpath.New(keyUserID),
+					"data.rubrik_user.by_email", tfjsonpath.New(shared.KeyUserID),
+					"data.rubrik_user.by_id", tfjsonpath.New(shared.KeyUserID),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.rubrik_user.by_email", tfjsonpath.New(keyEmail),
-					"data.rubrik_user.by_id", tfjsonpath.New(keyEmail),
+					"data.rubrik_user.by_email", tfjsonpath.New(shared.KeyEmail),
+					"data.rubrik_user.by_id", tfjsonpath.New(shared.KeyEmail),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.rubrik_user.by_email", tfjsonpath.New(keyDomain),
-					"data.rubrik_user.by_id", tfjsonpath.New(keyDomain),
+					"data.rubrik_user.by_email", tfjsonpath.New(shared.KeyDomain),
+					"data.rubrik_user.by_id", tfjsonpath.New(shared.KeyDomain),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.rubrik_user.by_email", tfjsonpath.New(keyIsAccountOwner),
-					"data.rubrik_user.by_id", tfjsonpath.New(keyIsAccountOwner),
+					"data.rubrik_user.by_email", tfjsonpath.New(shared.KeyIsAccountOwner),
+					"data.rubrik_user.by_id", tfjsonpath.New(shared.KeyIsAccountOwner),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.rubrik_user.by_email", tfjsonpath.New(keyRoles),
-					"data.rubrik_user.by_id", tfjsonpath.New(keyRoles),
+					"data.rubrik_user.by_email", tfjsonpath.New(shared.KeyRoles),
+					"data.rubrik_user.by_id", tfjsonpath.New(shared.KeyRoles),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.rubrik_user.by_email", tfjsonpath.New(keyStatus),
-					"data.rubrik_user.by_id", tfjsonpath.New(keyStatus),
+					"data.rubrik_user.by_email", tfjsonpath.New(shared.KeyStatus),
+					"data.rubrik_user.by_id", tfjsonpath.New(shared.KeyStatus),
 					compare.ValuesSame()),
 			},
 		}},
@@ -113,7 +115,7 @@ func TestAccUserDataSource(t *testing.T) {
 // TestAccUserDataSource_FrameworkMigration verifies that the migrated user data
 // source is backwards compatible with the SDKv2 provider.
 func TestAccUserDataSource_FrameworkMigration(t *testing.T) {
-	userID := createTestUser(t, testUserEmail(t), createTestRoleWithUniqueName(t))
+	userID := acctest.CreateUser(t, acctest.UserEmail(t), acctest.CreateRoleWithUniqueName(t))
 
 	resource.Test(t, resource.TestCase{
 		ExternalProviders: map[string]resource.ExternalProvider{
@@ -151,39 +153,39 @@ func TestAccUserDataSource_FrameworkMigration(t *testing.T) {
 				}
 			`,
 			ConfigVariables: config.Variables{
-				"credentials": config.StringVariable(testCredentials(t)),
-				"user_email":  config.StringVariable(testUserEmail(t)),
+				"credentials": config.StringVariable(acctest.Credentials(t)),
+				"user_email":  config.StringVariable(acctest.UserEmail(t)),
 			},
 			ConfigStateChecks: []statecheck.StateCheck{
-				statecheck.ExpectKnownValue("data.polaris_user.new", tfjsonpath.New(keyID),
+				statecheck.ExpectKnownValue("data.polaris_user.new", tfjsonpath.New(shared.KeyID),
 					knownvalue.StringExact(userID)),
 				statecheck.CompareValuePairs(
-					"data.polaris_user.old", tfjsonpath.New(keyID),
-					"data.polaris_user.new", tfjsonpath.New(keyID),
+					"data.polaris_user.old", tfjsonpath.New(shared.KeyID),
+					"data.polaris_user.new", tfjsonpath.New(shared.KeyID),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.polaris_user.old", tfjsonpath.New(keyUserID),
-					"data.polaris_user.new", tfjsonpath.New(keyUserID),
+					"data.polaris_user.old", tfjsonpath.New(shared.KeyUserID),
+					"data.polaris_user.new", tfjsonpath.New(shared.KeyUserID),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.polaris_user.old", tfjsonpath.New(keyEmail),
-					"data.polaris_user.new", tfjsonpath.New(keyEmail),
+					"data.polaris_user.old", tfjsonpath.New(shared.KeyEmail),
+					"data.polaris_user.new", tfjsonpath.New(shared.KeyEmail),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.polaris_user.old", tfjsonpath.New(keyDomain),
-					"data.polaris_user.new", tfjsonpath.New(keyDomain),
+					"data.polaris_user.old", tfjsonpath.New(shared.KeyDomain),
+					"data.polaris_user.new", tfjsonpath.New(shared.KeyDomain),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.polaris_user.old", tfjsonpath.New(keyIsAccountOwner),
-					"data.polaris_user.new", tfjsonpath.New(keyIsAccountOwner),
+					"data.polaris_user.old", tfjsonpath.New(shared.KeyIsAccountOwner),
+					"data.polaris_user.new", tfjsonpath.New(shared.KeyIsAccountOwner),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.polaris_user.old", tfjsonpath.New(keyRoles),
-					"data.polaris_user.new", tfjsonpath.New(keyRoles),
+					"data.polaris_user.old", tfjsonpath.New(shared.KeyRoles),
+					"data.polaris_user.new", tfjsonpath.New(shared.KeyRoles),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"data.polaris_user.old", tfjsonpath.New(keyStatus),
-					"data.polaris_user.new", tfjsonpath.New(keyStatus),
+					"data.polaris_user.old", tfjsonpath.New(shared.KeyStatus),
+					"data.polaris_user.new", tfjsonpath.New(shared.KeyStatus),
 					compare.ValuesSame()),
 			},
 		}},

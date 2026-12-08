@@ -37,6 +37,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-log/tflog"
 	gqlazure "github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/graphql/azure"
 	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/graphql/core"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/shared"
 )
 
 const dataSourceAzurePermissionGroupsDescription = `
@@ -74,7 +75,7 @@ To look up multiple features at once, use ´for_each´ on the data source.
 var _ datasource.DataSource = &azurePermissionGroupsDataSource{}
 
 type azurePermissionGroupsDataSource struct {
-	client *client
+	client *shared.Client
 	prefix string
 }
 
@@ -85,11 +86,11 @@ type azurePermissionGroupsModel struct {
 }
 
 func newAzurePermissionGroupsDataSource() datasource.DataSource {
-	return &azurePermissionGroupsDataSource{prefix: keyRubrik}
+	return &azurePermissionGroupsDataSource{prefix: shared.KeyRubrik}
 }
 
 func newPolarisAzurePermissionGroupsDataSource() datasource.DataSource {
-	return &azurePermissionGroupsDataSource{prefix: keyPolaris}
+	return &azurePermissionGroupsDataSource{prefix: shared.KeyPolaris}
 }
 
 func (d *azurePermissionGroupsDataSource) Metadata(ctx context.Context, req datasource.MetadataRequest, res *datasource.MetadataResponse) {
@@ -102,54 +103,54 @@ func (d *azurePermissionGroupsDataSource) Schema(ctx context.Context, _ datasour
 	tflog.Trace(ctx, "azurePermissionGroupsDataSource.Schema")
 
 	res.Schema = schema.Schema{
-		Description: description(dataSourceAzurePermissionGroupsDescription),
+		Description: shared.Description(dataSourceAzurePermissionGroupsDescription),
 		Attributes: map[string]schema.Attribute{
-			keyID: schema.StringAttribute{
+			shared.KeyID: schema.StringAttribute{
 				Computed:    true,
 				Description: "SHA-256 hash of the permission groups and statements returned.",
 			},
-			keyFeature: schema.StringAttribute{
+			shared.KeyFeature: schema.StringAttribute{
 				Required: true,
 				Description: fmt.Sprintf("RSC feature to look up permission groups for. %s.",
-					possibleValues(core.CloudVendorFeatureNames(core.CloudVendorAzure))),
+					shared.PossibleValues(core.CloudVendorFeatureNames(core.CloudVendorAzure))),
 				Validators: []validator.String{
 					stringvalidator.OneOf(core.CloudVendorFeatureNames(core.CloudVendorAzure)...),
 				},
 			},
-			keyPermissionGroups: schema.SetNestedAttribute{
+			shared.KeyPermissionGroups: schema.SetNestedAttribute{
 				Computed:    true,
 				Description: "Permission groups available for the feature.",
 				NestedObject: schema.NestedAttributeObject{
 					Attributes: map[string]schema.Attribute{
-						keyName: schema.StringAttribute{
+						shared.KeyName: schema.StringAttribute{
 							Computed:    true,
 							Description: "Permission group name.",
 						},
-						keyVersion: schema.Int64Attribute{
+						shared.KeyVersion: schema.Int64Attribute{
 							Computed:    true,
 							Description: "Permission group version.",
 						},
-						keyStatements: schema.SetNestedAttribute{
+						shared.KeyStatements: schema.SetNestedAttribute{
 							Computed: true,
 							Description: "Azure RBAC permissions required by this permission group, one " +
 								"entry per `(scope, kind, permission, use_case)` tuple.",
 							NestedObject: schema.NestedAttributeObject{
 								Attributes: map[string]schema.Attribute{
-									keyScope: schema.StringAttribute{
+									shared.KeyScope: schema.StringAttribute{
 										Computed: true,
 										Description: "Azure RBAC scope at which the permission applies. " +
 											"One of `subscription` or `resource_group`.",
 									},
-									keyKind: schema.StringAttribute{
+									shared.KeyKind: schema.StringAttribute{
 										Computed: true,
 										Description: "Azure RBAC permission kind. One of `action` " +
 											"(management plane) or `data_action` (data plane).",
 									},
-									keyPermission: schema.StringAttribute{
+									shared.KeyPermission: schema.StringAttribute{
 										Computed:    true,
 										Description: "Azure RBAC permission string (e.g. `Microsoft.Compute/virtualMachines/read`).",
 									},
-									keyUseCase: schema.StringAttribute{
+									shared.KeyUseCase: schema.StringAttribute{
 										Computed:    true,
 										Description: "Use case the permission is required for. May be empty.",
 									},
@@ -162,7 +163,7 @@ func (d *azurePermissionGroupsDataSource) Schema(ctx context.Context, _ datasour
 		},
 	}
 
-	if d.prefix == keyPolaris {
+	if d.prefix == shared.KeyPolaris {
 		res.Schema.DeprecationMessage = "use the `rubrik_azure_permission_groups` data source instead."
 	}
 }
@@ -173,7 +174,7 @@ func (d *azurePermissionGroupsDataSource) Configure(ctx context.Context, req dat
 	if req.ProviderData == nil {
 		return
 	}
-	d.client = req.ProviderData.(*client)
+	d.client = req.ProviderData.(*shared.Client)
 }
 
 func (d *azurePermissionGroupsDataSource) Read(ctx context.Context, req datasource.ReadRequest, res *datasource.ReadResponse) {
@@ -185,7 +186,7 @@ func (d *azurePermissionGroupsDataSource) Read(ctx context.Context, req datasour
 		return
 	}
 
-	polarisClient, err := d.client.polaris()
+	polarisClient, err := d.client.Polaris()
 	if err != nil {
 		res.Diagnostics.AddError("RSC client error", err.Error())
 		return
@@ -278,15 +279,15 @@ func (d *azurePermissionGroupsDataSource) Read(ctx context.Context, req datasour
 		collect := func(scope string, scopePerms []gqlazure.ScopePermissions) {
 			for _, sp := range scopePerms {
 				for _, act := range sp.IncludedActionsWithUseCase {
-					stmtSet[stmtKey{scope: scope, kind: keyAction, permission: act.Permission, useCase: act.UseCase}] = struct{}{}
+					stmtSet[stmtKey{scope: scope, kind: shared.KeyAction, permission: act.Permission, useCase: act.UseCase}] = struct{}{}
 				}
 				for _, act := range sp.IncludedDataActionsWithUseCase {
-					stmtSet[stmtKey{scope: scope, kind: keyDataAction, permission: act.Permission, useCase: act.UseCase}] = struct{}{}
+					stmtSet[stmtKey{scope: scope, kind: shared.KeyDataAction, permission: act.Permission, useCase: act.UseCase}] = struct{}{}
 				}
 			}
 		}
-		collect(keySubscription, pg.SubscriptionPermissions)
-		collect(keyResourceGroup, pg.ResourceGroupPermissions)
+		collect(shared.KeySubscription, pg.SubscriptionPermissions)
+		collect(shared.KeyResourceGroup, pg.ResourceGroupPermissions)
 
 		stmts := make([]stmtKey, 0, len(stmtSet))
 		for k := range stmtSet {
@@ -313,10 +314,10 @@ func (d *azurePermissionGroupsDataSource) Read(ctx context.Context, req datasour
 			hash.Write([]byte(s.useCase))
 
 			stmtValue, diags := types.ObjectValue(azureStatementAttrTypes(), map[string]attr.Value{
-				keyScope:      types.StringValue(s.scope),
-				keyKind:       types.StringValue(s.kind),
-				keyPermission: types.StringValue(s.permission),
-				keyUseCase:    types.StringValue(s.useCase),
+				shared.KeyScope:      types.StringValue(s.scope),
+				shared.KeyKind:       types.StringValue(s.kind),
+				shared.KeyPermission: types.StringValue(s.permission),
+				shared.KeyUseCase:    types.StringValue(s.useCase),
 			})
 			res.Diagnostics.Append(diags...)
 			if res.Diagnostics.HasError() {
@@ -332,9 +333,9 @@ func (d *azurePermissionGroupsDataSource) Read(ctx context.Context, req datasour
 		}
 
 		groupValue, diags := types.ObjectValue(azurePermissionGroupAttrTypes(), map[string]attr.Value{
-			keyName:       types.StringValue(string(pg.PermissionGroup)),
-			keyVersion:    types.Int64Value(int64(pg.Version)),
-			keyStatements: stmtsSet,
+			shared.KeyName:       types.StringValue(string(pg.PermissionGroup)),
+			shared.KeyVersion:    types.Int64Value(int64(pg.Version)),
+			shared.KeyStatements: stmtsSet,
 		})
 		res.Diagnostics.Append(diags...)
 		if res.Diagnostics.HasError() {
@@ -360,17 +361,17 @@ func (d *azurePermissionGroupsDataSource) Read(ctx context.Context, req datasour
 
 func azureStatementAttrTypes() map[string]attr.Type {
 	return map[string]attr.Type{
-		keyScope:      types.StringType,
-		keyKind:       types.StringType,
-		keyPermission: types.StringType,
-		keyUseCase:    types.StringType,
+		shared.KeyScope:      types.StringType,
+		shared.KeyKind:       types.StringType,
+		shared.KeyPermission: types.StringType,
+		shared.KeyUseCase:    types.StringType,
 	}
 }
 
 func azurePermissionGroupAttrTypes() map[string]attr.Type {
 	return map[string]attr.Type{
-		keyName:       types.StringType,
-		keyVersion:    types.Int64Type,
-		keyStatements: types.SetType{ElemType: types.ObjectType{AttrTypes: azureStatementAttrTypes()}},
+		shared.KeyName:       types.StringType,
+		shared.KeyVersion:    types.Int64Type,
+		shared.KeyStatements: types.SetType{ElemType: types.ObjectType{AttrTypes: azureStatementAttrTypes()}},
 	}
 }

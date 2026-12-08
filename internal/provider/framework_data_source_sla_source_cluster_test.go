@@ -24,6 +24,7 @@ import (
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/shared"
 )
 
 // TestSLASourceClusterDataSourceSchema verifies that the migrated data source
@@ -75,10 +76,10 @@ func TestSLASourceClusterDataSourceSchema(t *testing.T) {
 				t.Errorf("got %d attributes, want 3", len(res.Schema.Attributes))
 			}
 
-			if attr, ok := res.Schema.Attributes[keyName]; !ok || !attr.IsRequired() || attr.IsComputed() {
-				t.Errorf("attribute %q must be required and not computed", keyName)
+			if attr, ok := res.Schema.Attributes[shared.KeyName]; !ok || !attr.IsRequired() || attr.IsComputed() {
+				t.Errorf("attribute %q must be required and not computed", shared.KeyName)
 			}
-			for _, key := range []string{keyID, keyVersion} {
+			for _, key := range []string{shared.KeyID, shared.KeyVersion} {
 				attr, ok := res.Schema.Attributes[key]
 				if !ok || !attr.IsComputed() || attr.IsRequired() || attr.IsOptional() {
 					t.Errorf("attribute %q must be computed only", key)

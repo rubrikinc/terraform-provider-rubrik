@@ -38,6 +38,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-log/tflog"
 	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/gcp"
 	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/graphql/core"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/shared"
 )
 
 const dataSourceGCPPermissionsDescription = `
@@ -63,7 +64,7 @@ var (
 )
 
 type gcpPermissionsDataSource struct {
-	client *client
+	client *shared.Client
 	prefix string
 }
 
@@ -81,56 +82,56 @@ type gcpPermissionsModel struct {
 }
 
 func newGcpPermissionsDataSource() datasource.DataSource {
-	return &gcpPermissionsDataSource{prefix: keyRubrik}
+	return &gcpPermissionsDataSource{prefix: shared.KeyRubrik}
 }
 
 func newPolarisGcpPermissionsDataSource() datasource.DataSource {
-	return &gcpPermissionsDataSource{prefix: keyPolaris}
+	return &gcpPermissionsDataSource{prefix: shared.KeyPolaris}
 }
 
 func (d *gcpPermissionsDataSource) Metadata(ctx context.Context, req datasource.MetadataRequest, res *datasource.MetadataResponse) {
 	tflog.Trace(ctx, "gcpPermissionsDataSource.Metadata")
 
-	res.TypeName = d.prefix + "_" + keyGCPPermissions
+	res.TypeName = d.prefix + "_" + shared.KeyGCPPermissions
 }
 
 func (d *gcpPermissionsDataSource) Schema(ctx context.Context, _ datasource.SchemaRequest, res *datasource.SchemaResponse) {
 	tflog.Trace(ctx, "gcpPermissionsDataSource.Schema")
 
 	res.Schema = schema.Schema{
-		Description: description(dataSourceGCPPermissionsDescription),
+		Description: shared.Description(dataSourceGCPPermissionsDescription),
 		Attributes: map[string]schema.Attribute{
-			keyID: schema.StringAttribute{
+			shared.KeyID: schema.StringAttribute{
 				Computed: true,
 				Description: "SHA-256 hash of the required permissions, will be updated as the required permissions " +
 					"changes.",
 			},
-			keyConditions: schema.SetAttribute{
+			shared.KeyConditions: schema.SetAttribute{
 				ElementType: types.StringType,
 				Computed:    true,
 				Description: "Conditions for the permissions with conditions.",
 			},
-			keyFeature: schema.StringAttribute{
+			shared.KeyFeature: schema.StringAttribute{
 				Optional: true,
 				Description: fmt.Sprintf("RSC feature to look up permissions for. %s.",
-					possibleValues(core.GCPProjectFeatureNames())),
+					shared.PossibleValues(core.GCPProjectFeatureNames())),
 				Validators: []validator.String{
-					stringvalidator.ExactlyOneOf(path.MatchRoot(keyFeature), path.MatchRoot(keyFeatures)),
+					stringvalidator.ExactlyOneOf(path.MatchRoot(shared.KeyFeature), path.MatchRoot(shared.KeyFeatures)),
 					stringvalidator.OneOf(core.GCPProjectFeatureNames()...),
 				},
 			},
-			keyFeatures: schema.SetAttribute{
+			shared.KeyFeatures: schema.SetAttribute{
 				ElementType: types.StringType,
 				Optional:    true,
 				Description: fmt.Sprintf("RSC features. %s. **Deprecated:** use `feature` instead.",
-					possibleValues(core.GCPProjectFeatureNames())),
+					shared.PossibleValues(core.GCPProjectFeatureNames())),
 				DeprecationMessage: "Use `feature` instead",
 				Validators: []validator.Set{
 					setvalidator.SizeAtLeast(1),
 					setvalidator.ValueStringsAre(stringvalidator.OneOf(core.GCPProjectFeatureNames()...)),
 				},
 			},
-			keyHash: schema.StringAttribute{
+			shared.KeyHash: schema.StringAttribute{
 				Computed: true,
 				Description: "SHA-256 hash of the permissions, can be used to detect changes to the permissions. " +
 					"**Deprecated:** use `id` instead.",
@@ -139,36 +140,36 @@ func (d *gcpPermissionsDataSource) Schema(ctx context.Context, _ datasource.Sche
 			// Optional and computed, since the permission groups are read back
 			// from RSC when they are not specified. The SDKv2 implementation
 			// did the same, but SDKv2 allowed setting optional attributes.
-			keyPermissionGroups: schema.SetAttribute{
+			shared.KeyPermissionGroups: schema.SetAttribute{
 				ElementType: types.StringType,
 				Optional:    true,
 				Computed:    true,
 				Description: fmt.Sprintf("Permission groups for the RSC feature. %s.",
-					possibleValues(core.GCPProjectPermissionGroupNames())),
+					shared.PossibleValues(core.GCPProjectPermissionGroupNames())),
 				Validators: []validator.Set{
-					setvalidator.ConflictsWith(path.MatchRoot(keyFeatures)),
-					setvalidator.AlsoRequires(path.MatchRoot(keyFeature)),
+					setvalidator.ConflictsWith(path.MatchRoot(shared.KeyFeatures)),
+					setvalidator.AlsoRequires(path.MatchRoot(shared.KeyFeature)),
 					setvalidator.ValueStringsAre(stringvalidator.OneOf(core.GCPProjectPermissionGroupNames()...)),
 				},
 			},
-			keyPermissions: schema.ListAttribute{
+			shared.KeyPermissions: schema.ListAttribute{
 				ElementType: types.StringType,
 				Computed:    true,
 				Description: "Permissions required for the set of RSC features. Includes permissions with " +
 					"conditions. **Deprecated:** use `with_conditions` and `without_conditions` instead.",
 				DeprecationMessage: "use: `with_conditions` and `without_conditions` instead.",
 			},
-			keyServices: schema.SetAttribute{
+			shared.KeyServices: schema.SetAttribute{
 				ElementType: types.StringType,
 				Computed:    true,
 				Description: "GCP services required for the RSC feature.",
 			},
-			keyWithConditions: schema.SetAttribute{
+			shared.KeyWithConditions: schema.SetAttribute{
 				ElementType: types.StringType,
 				Computed:    true,
 				Description: "Permissions with conditions required for the RSC feature.",
 			},
-			keyWithoutConditions: schema.SetAttribute{
+			shared.KeyWithoutConditions: schema.SetAttribute{
 				ElementType: types.StringType,
 				Computed:    true,
 				Description: "Permissions without conditions required for the RSC feature.",
@@ -176,7 +177,7 @@ func (d *gcpPermissionsDataSource) Schema(ctx context.Context, _ datasource.Sche
 		},
 	}
 
-	if d.prefix == keyPolaris {
+	if d.prefix == shared.KeyPolaris {
 		res.Schema.DeprecationMessage = "use the `rubrik_gcp_permissions` data source instead."
 	}
 }
@@ -187,7 +188,7 @@ func (d *gcpPermissionsDataSource) Configure(ctx context.Context, req datasource
 	if req.ProviderData == nil {
 		return
 	}
-	d.client = req.ProviderData.(*client)
+	d.client = req.ProviderData.(*shared.Client)
 }
 
 func (d *gcpPermissionsDataSource) Read(ctx context.Context, req datasource.ReadRequest, res *datasource.ReadResponse) {
@@ -199,7 +200,7 @@ func (d *gcpPermissionsDataSource) Read(ctx context.Context, req datasource.Read
 		return
 	}
 
-	polarisClient, err := d.client.polaris()
+	polarisClient, err := d.client.Polaris()
 	if err != nil {
 		res.Diagnostics.AddError("RSC client error", err.Error())
 		return
@@ -215,7 +216,7 @@ func (d *gcpPermissionsDataSource) Read(ctx context.Context, req datasource.Read
 				return
 			}
 		}
-		if err := checkFeaturePermissionGroups(core.GCPProjectFeatures(), config.Feature.ValueString(), groups); err != nil {
+		if err := shared.CheckFeaturePermissionGroups(core.GCPProjectFeatures(), config.Feature.ValueString(), groups); err != nil {
 			res.Diagnostics.AddError("Invalid permission group", err.Error())
 			return
 		}

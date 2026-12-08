@@ -41,6 +41,7 @@ import (
 	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/exocompute"
 	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/graphql"
 	gqlgcp "github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/graphql/regions/gcp"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/shared"
 )
 
 const resourceGCPExocomputeDescription = `
@@ -71,7 +72,7 @@ var (
 )
 
 type gcpExocomputeResource struct {
-	client *client
+	client *shared.Client
 	prefix string
 }
 
@@ -93,11 +94,11 @@ type gcpExocomputeRegionalConfigModel struct {
 // gcpExocomputeRegionalConfigType is the element type of the regional_config
 // block.
 var gcpExocomputeRegionalConfigType = types.ObjectType{AttrTypes: map[string]attr.Type{
-	keyHostProjectID:      types.StringType,
-	keyRegion:             types.StringType,
-	keySecondaryRangeName: types.StringType,
-	keySubnetName:         types.StringType,
-	keyVPCName:            types.StringType,
+	shared.KeyHostProjectID:      types.StringType,
+	shared.KeyRegion:             types.StringType,
+	shared.KeySecondaryRangeName: types.StringType,
+	shared.KeySubnetName:         types.StringType,
+	shared.KeyVPCName:            types.StringType,
 }}
 
 type gcpExocomputeIdentityModel struct {
@@ -105,33 +106,33 @@ type gcpExocomputeIdentityModel struct {
 }
 
 func newGcpExocomputeResource() resource.Resource {
-	return &gcpExocomputeResource{prefix: keyRubrik}
+	return &gcpExocomputeResource{prefix: shared.KeyRubrik}
 }
 
 func newPolarisGcpExocomputeResource() resource.Resource {
-	return &gcpExocomputeResource{prefix: keyPolaris}
+	return &gcpExocomputeResource{prefix: shared.KeyPolaris}
 }
 
 func (r *gcpExocomputeResource) Metadata(ctx context.Context, _ resource.MetadataRequest, res *resource.MetadataResponse) {
 	tflog.Trace(ctx, "gcpExocomputeResource.Metadata")
 
-	res.TypeName = r.prefix + "_" + keyGCPExocompute
+	res.TypeName = r.prefix + "_" + shared.KeyGCPExocompute
 }
 
 func (r *gcpExocomputeResource) Schema(ctx context.Context, _ resource.SchemaRequest, res *resource.SchemaResponse) {
 	tflog.Trace(ctx, "gcpExocomputeResource.Schema")
 
 	res.Schema = schema.Schema{
-		Description: description(resourceGCPExocomputeDescription),
+		Description: shared.Description(resourceGCPExocomputeDescription),
 		Attributes: map[string]schema.Attribute{
-			keyID: schema.StringAttribute{
+			shared.KeyID: schema.StringAttribute{
 				Computed:    true,
 				Description: "RSC Cloud Account ID (UUID).",
 				PlanModifiers: []planmodifier.String{
 					stringplanmodifier.UseStateForUnknown(),
 				},
 			},
-			keyCloudAccountID: schema.StringAttribute{
+			shared.KeyCloudAccountID: schema.StringAttribute{
 				Required: true,
 				Description: "RSC cloud account ID. This is the ID of the `rubrik_gcp_project` resource for " +
 					"which the Exocompute service runs. Changing this forces a new resource to be created.",
@@ -139,16 +140,16 @@ func (r *gcpExocomputeResource) Schema(ctx context.Context, _ resource.SchemaReq
 					stringplanmodifier.RequiresReplace(),
 				},
 				Validators: []validator.String{
-					isUUID(),
+					shared.IsUUID(),
 				},
 			},
-			keyTriggerHealthCheck: schema.BoolAttribute{
+			shared.KeyTriggerHealthCheck: schema.BoolAttribute{
 				Optional:    true,
 				Description: "Trigger a health check for the Exocompute configuration. Defaults to `false`.",
 			},
 		},
 		Blocks: map[string]schema.Block{
-			keyRegionalConfig: schema.SetNestedBlock{
+			shared.KeyRegionalConfig: schema.SetNestedBlock{
 				Description: "Regional configuration for the Exocompute service. At least one block must be " +
 					"specified.",
 				Validators: []validator.Set{
@@ -157,17 +158,17 @@ func (r *gcpExocomputeResource) Schema(ctx context.Context, _ resource.SchemaReq
 				},
 				NestedObject: schema.NestedBlockObject{
 					Attributes: map[string]schema.Attribute{
-						keyHostProjectID: schema.StringAttribute{
+						shared.KeyHostProjectID: schema.StringAttribute{
 							Optional: true,
 							Description: "GCP project ID of the project hosting the VPC network. Only needed " +
 								"when the VPC network is a Shared VPC. When omitted, the VPC network is assumed " +
 								"to belong to the same GCP project as the Exocompute cluster. Note, this is the " +
 								"GCP project ID, e.g. `my-host-project`, and not the RSC cloud account ID.",
 							Validators: []validator.String{
-								isNotWhiteSpace(),
+								shared.IsNotWhiteSpace(),
 							},
 						},
-						keyRegion: schema.StringAttribute{
+						shared.KeyRegion: schema.StringAttribute{
 							Optional: true,
 							Description: "GCP region to run the exocompute service in. Should be specified in " +
 								"the standard GCP style, e.g. `us-east1`.",
@@ -175,28 +176,28 @@ func (r *gcpExocomputeResource) Schema(ctx context.Context, _ resource.SchemaReq
 								stringvalidator.OneOf(gqlgcp.AllRegionNames()...),
 							},
 						},
-						keySecondaryRangeName: schema.StringAttribute{
+						shared.KeySecondaryRangeName: schema.StringAttribute{
 							Optional: true,
 							Computed: true,
 							Default:  stringdefault.StaticString(gcpDefaultSecondaryRangeName),
 							Description: "Name of the GKE pods secondary IP range on the subnet. Defaults to " +
 								"`pods-cidr-range`.",
 							Validators: []validator.String{
-								isNotWhiteSpace(),
+								shared.IsNotWhiteSpace(),
 							},
 						},
-						keySubnetName: schema.StringAttribute{
+						shared.KeySubnetName: schema.StringAttribute{
 							Optional:    true,
 							Description: "Name of the GCP subnet to run the exocompute service in.",
 							Validators: []validator.String{
-								isNotWhiteSpace(),
+								shared.IsNotWhiteSpace(),
 							},
 						},
-						keyVPCName: schema.StringAttribute{
+						shared.KeyVPCName: schema.StringAttribute{
 							Optional:    true,
 							Description: "Name of the GCP VPC to run the exocompute service in.",
 							Validators: []validator.String{
-								isNotWhiteSpace(),
+								shared.IsNotWhiteSpace(),
 							},
 						},
 					},
@@ -205,7 +206,7 @@ func (r *gcpExocomputeResource) Schema(ctx context.Context, _ resource.SchemaReq
 		},
 	}
 
-	if r.prefix == keyPolaris {
+	if r.prefix == shared.KeyPolaris {
 		res.Schema.DeprecationMessage = "use `rubrik_gcp_exocompute` instead."
 	}
 }
@@ -215,7 +216,7 @@ func (r *gcpExocomputeResource) IdentitySchema(ctx context.Context, _ resource.I
 
 	res.IdentitySchema = identityschema.Schema{
 		Attributes: map[string]identityschema.Attribute{
-			keyID: identityschema.StringAttribute{
+			shared.KeyID: identityschema.StringAttribute{
 				RequiredForImport: true,
 				Description:       "RSC Cloud Account ID (UUID).",
 			},
@@ -229,7 +230,7 @@ func (r *gcpExocomputeResource) Configure(ctx context.Context, req resource.Conf
 	if req.ProviderData == nil {
 		return
 	}
-	r.client = req.ProviderData.(*client)
+	r.client = req.ProviderData.(*shared.Client)
 }
 
 func (r *gcpExocomputeResource) Create(ctx context.Context, req resource.CreateRequest, res *resource.CreateResponse) {
@@ -241,7 +242,7 @@ func (r *gcpExocomputeResource) Create(ctx context.Context, req resource.CreateR
 		return
 	}
 
-	polarisClient, err := r.client.polaris()
+	polarisClient, err := r.client.Polaris()
 	if err != nil {
 		res.Diagnostics.AddError("RSC client error", err.Error())
 		return
@@ -249,7 +250,7 @@ func (r *gcpExocomputeResource) Create(ctx context.Context, req resource.CreateR
 
 	cloudAccountID, err := uuid.Parse(plan.CloudAccountID.ValueString())
 	if err != nil {
-		res.Diagnostics.AddAttributeError(path.Root(keyCloudAccountID), "Invalid cloud account ID", err.Error())
+		res.Diagnostics.AddAttributeError(path.Root(shared.KeyCloudAccountID), "Invalid cloud account ID", err.Error())
 		return
 	}
 
@@ -295,7 +296,7 @@ func (r *gcpExocomputeResource) Read(ctx context.Context, req resource.ReadReque
 		return
 	}
 
-	polarisClient, err := r.client.polaris()
+	polarisClient, err := r.client.Polaris()
 	if err != nil {
 		res.Diagnostics.AddError("RSC client error", err.Error())
 		return
@@ -378,7 +379,7 @@ func (r *gcpExocomputeResource) Update(ctx context.Context, req resource.UpdateR
 		return
 	}
 
-	polarisClient, err := r.client.polaris()
+	polarisClient, err := r.client.Polaris()
 	if err != nil {
 		res.Diagnostics.AddError("RSC client error", err.Error())
 		return
@@ -386,7 +387,7 @@ func (r *gcpExocomputeResource) Update(ctx context.Context, req resource.UpdateR
 
 	cloudAccountID, err := uuid.Parse(plan.CloudAccountID.ValueString())
 	if err != nil {
-		res.Diagnostics.AddAttributeError(path.Root(keyCloudAccountID), "Invalid cloud account ID", err.Error())
+		res.Diagnostics.AddAttributeError(path.Root(shared.KeyCloudAccountID), "Invalid cloud account ID", err.Error())
 		return
 	}
 
@@ -433,7 +434,7 @@ func (r *gcpExocomputeResource) Delete(ctx context.Context, req resource.DeleteR
 		return
 	}
 
-	polarisClient, err := r.client.polaris()
+	polarisClient, err := r.client.Polaris()
 	if err != nil {
 		res.Diagnostics.AddError("RSC client error", err.Error())
 		return
@@ -455,5 +456,5 @@ func (r *gcpExocomputeResource) Delete(ctx context.Context, req resource.DeleteR
 func (r *gcpExocomputeResource) ImportState(ctx context.Context, req resource.ImportStateRequest, res *resource.ImportStateResponse) {
 	tflog.Trace(ctx, "gcpExocomputeResource.ImportState")
 
-	resource.ImportStatePassthroughWithIdentity(ctx, path.Root(keyID), path.Root(keyID), req, res)
+	resource.ImportStatePassthroughWithIdentity(ctx, path.Root(shared.KeyID), path.Root(shared.KeyID), req, res)
 }

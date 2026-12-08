@@ -47,6 +47,7 @@ import (
 	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/gcp"
 	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/graphql"
 	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/graphql/core"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/shared"
 )
 
 const resourceGCPProjectDescription = `
@@ -70,7 +71,7 @@ var (
 )
 
 type gcpProjectResource struct {
-	client *client
+	client *shared.Client
 	prefix string
 }
 
@@ -100,16 +101,16 @@ type gcpProjectCloudNativeProtectionModel struct {
 
 // gcpProjectFeatureType is the element type of the feature block.
 var gcpProjectFeatureType = types.ObjectType{AttrTypes: map[string]attr.Type{
-	keyName:             types.StringType,
-	keyPermissionGroups: types.SetType{ElemType: types.StringType},
-	keyPermissions:      types.StringType,
-	keyStatus:           types.StringType,
+	shared.KeyName:             types.StringType,
+	shared.KeyPermissionGroups: types.SetType{ElemType: types.StringType},
+	shared.KeyPermissions:      types.StringType,
+	shared.KeyStatus:           types.StringType,
 }}
 
 // gcpProjectCloudNativeProtectionType is the element type of the
 // cloud_native_protection block.
 var gcpProjectCloudNativeProtectionType = types.ObjectType{AttrTypes: map[string]attr.Type{
-	keyStatus: types.StringType,
+	shared.KeyStatus: types.StringType,
 }}
 
 type gcpProjectIdentityModel struct {
@@ -117,79 +118,79 @@ type gcpProjectIdentityModel struct {
 }
 
 func newGcpProjectResource() resource.Resource {
-	return &gcpProjectResource{prefix: keyRubrik}
+	return &gcpProjectResource{prefix: shared.KeyRubrik}
 }
 
 func newPolarisGcpProjectResource() resource.Resource {
-	return &gcpProjectResource{prefix: keyPolaris}
+	return &gcpProjectResource{prefix: shared.KeyPolaris}
 }
 
 func (r *gcpProjectResource) Metadata(ctx context.Context, _ resource.MetadataRequest, res *resource.MetadataResponse) {
 	tflog.Trace(ctx, "gcpProjectResource.Metadata")
 
-	res.TypeName = r.prefix + "_" + keyGCPProject
+	res.TypeName = r.prefix + "_" + shared.KeyGCPProject
 }
 
 func (r *gcpProjectResource) Schema(ctx context.Context, _ resource.SchemaRequest, res *resource.SchemaResponse) {
 	tflog.Trace(ctx, "gcpProjectResource.Schema")
 
 	res.Schema = schema.Schema{
-		Description: description(resourceGCPProjectDescription),
+		Description: shared.Description(resourceGCPProjectDescription),
 		Version:     3,
 		Attributes: map[string]schema.Attribute{
-			keyID: schema.StringAttribute{
+			shared.KeyID: schema.StringAttribute{
 				Computed:    true,
 				Description: "RSC cloud account ID (UUID).",
 				PlanModifiers: []planmodifier.String{
 					stringplanmodifier.UseStateForUnknown(),
 				},
 			},
-			keyCredentials: schema.StringAttribute{
+			shared.KeyCredentials: schema.StringAttribute{
 				Optional:  true,
 				Sensitive: true,
 				Description: "Base64 encoded GCP service account private key or path to GCP service account key " +
 					"file.",
 				Validators: []validator.String{
-					isNotWhiteSpace(),
+					shared.IsNotWhiteSpace(),
 				},
 			},
-			keyDeleteSnapshotsOnDestroy: schema.BoolAttribute{
+			shared.KeyDeleteSnapshotsOnDestroy: schema.BoolAttribute{
 				Optional:    true,
 				Computed:    true,
 				Default:     booldefault.StaticBool(false),
 				Description: "Should snapshots be deleted when the resource is destroyed. Default value is `false`.",
 			},
-			keyOrganizationName: schema.StringAttribute{
+			shared.KeyOrganizationName: schema.StringAttribute{
 				Optional:    true,
 				Description: "GCP organization name.",
 			},
-			keyPermissionsHash: schema.StringAttribute{
+			shared.KeyPermissionsHash: schema.StringAttribute{
 				Optional: true,
 				Description: "Signals that the permissions has been updated. **Deprecated:** use the " +
 					"`permissions` field of `feature` instead.",
 				DeprecationMessage: "Use the `permissions` field of `feature` instead.",
 				Validators: []validator.String{
-					isNotWhiteSpace(),
+					shared.IsNotWhiteSpace(),
 				},
 			},
-			keyProject: schema.StringAttribute{
+			shared.KeyProject: schema.StringAttribute{
 				Required:    true,
 				Description: "GCP project ID.",
 				PlanModifiers: []planmodifier.String{
 					stringplanmodifier.RequiresReplace(),
 				},
 				Validators: []validator.String{
-					isNotWhiteSpace(),
+					shared.IsNotWhiteSpace(),
 				},
 			},
-			keyProjectName: schema.StringAttribute{
+			shared.KeyProjectName: schema.StringAttribute{
 				Required:    true,
 				Description: "GCP project name.",
 				Validators: []validator.String{
-					isNotWhiteSpace(),
+					shared.IsNotWhiteSpace(),
 				},
 			},
-			keyProjectNumber: schema.StringAttribute{
+			shared.KeyProjectNumber: schema.StringAttribute{
 				Required:    true,
 				Description: "GCP project number.",
 				PlanModifiers: []planmodifier.String{
@@ -201,7 +202,7 @@ func (r *gcpProjectResource) Schema(ctx context.Context, _ resource.SchemaReques
 			},
 		},
 		Blocks: map[string]schema.Block{
-			keyCloudNativeProtection: schema.ListNestedBlock{
+			shared.KeyCloudNativeProtection: schema.ListNestedBlock{
 				Description: "Enable the Cloud Native Protection feature for the GCP project. **Deprecated:** " +
 					"use `feature` instead.",
 				DeprecationMessage: "Use `feature` instead.",
@@ -210,7 +211,7 @@ func (r *gcpProjectResource) Schema(ctx context.Context, _ resource.SchemaReques
 				},
 				NestedObject: schema.NestedBlockObject{
 					Attributes: map[string]schema.Attribute{
-						keyStatus: schema.StringAttribute{
+						shared.KeyStatus: schema.StringAttribute{
 							Optional:    true,
 							Computed:    true,
 							Description: "Status of the Cloud Native Protection feature.",
@@ -224,41 +225,41 @@ func (r *gcpProjectResource) Schema(ctx context.Context, _ resource.SchemaReques
 					},
 				},
 			},
-			keyFeature: schema.SetNestedBlock{
+			shared.KeyFeature: schema.SetNestedBlock{
 				Description: "RSC feature to enable for the GCP project.",
 				NestedObject: schema.NestedBlockObject{
 					Validators: []validator.Object{
-						featurePermissionGroupsValidator(core.GCPProjectFeatures()),
+						shared.FeaturePermissionGroupsValidator(core.GCPProjectFeatures()),
 					},
 					Attributes: map[string]schema.Attribute{
-						keyName: schema.StringAttribute{
+						shared.KeyName: schema.StringAttribute{
 							Required: true,
 							Description: fmt.Sprintf("RSC feature name. %s.",
-								possibleValues(core.GCPProjectFeatureNames())),
+								shared.PossibleValues(core.GCPProjectFeatureNames())),
 							Validators: []validator.String{
 								stringvalidator.OneOf(core.GCPProjectFeatureNames()...),
 							},
 						},
-						keyPermissionGroups: schema.SetAttribute{
+						shared.KeyPermissionGroups: schema.SetAttribute{
 							ElementType: types.StringType,
 							Required:    true,
 							Description: fmt.Sprintf("Permission groups for the RSC feature. %s.",
-								possibleValues(core.GCPProjectPermissionGroupNames())),
+								shared.PossibleValues(core.GCPProjectPermissionGroupNames())),
 							Validators: []validator.Set{
 								setvalidator.ValueStringsAre(
 									stringvalidator.OneOf(core.GCPProjectPermissionGroupNames()...)),
 							},
 						},
-						keyPermissions: schema.StringAttribute{
+						shared.KeyPermissions: schema.StringAttribute{
 							Optional: true,
 							Description: "Permissions updated signal. When this field changes, the provider will " +
 								"notify RSC that the permissions for the feature has been updated. Use this " +
 								"field with the `rubrik_gcp_permissions` data source.",
 							Validators: []validator.String{
-								isNotWhiteSpace(),
+								shared.IsNotWhiteSpace(),
 							},
 						},
-						keyStatus: schema.StringAttribute{
+						shared.KeyStatus: schema.StringAttribute{
 							Computed:    true,
 							Description: "Status of the feature.",
 						},
@@ -268,7 +269,7 @@ func (r *gcpProjectResource) Schema(ctx context.Context, _ resource.SchemaReques
 		},
 	}
 
-	if r.prefix == keyPolaris {
+	if r.prefix == shared.KeyPolaris {
 		res.Schema.DeprecationMessage = "use `rubrik_gcp_project` instead."
 	}
 }
@@ -278,7 +279,7 @@ func (r *gcpProjectResource) IdentitySchema(ctx context.Context, _ resource.Iden
 
 	res.IdentitySchema = identityschema.Schema{
 		Attributes: map[string]identityschema.Attribute{
-			keyID: identityschema.StringAttribute{
+			shared.KeyID: identityschema.StringAttribute{
 				RequiredForImport: true,
 				Description:       "RSC cloud account ID (UUID).",
 			},
@@ -293,9 +294,9 @@ func (r *gcpProjectResource) ValidateConfig(ctx context.Context, req resource.Va
 	tflog.Trace(ctx, "gcpProjectResource.ValidateConfig")
 
 	var features types.Set
-	res.Diagnostics.Append(req.Config.GetAttribute(ctx, path.Root(keyFeature), &features)...)
+	res.Diagnostics.Append(req.Config.GetAttribute(ctx, path.Root(shared.KeyFeature), &features)...)
 	var cnp types.List
-	res.Diagnostics.Append(req.Config.GetAttribute(ctx, path.Root(keyCloudNativeProtection), &cnp)...)
+	res.Diagnostics.Append(req.Config.GetAttribute(ctx, path.Root(shared.KeyCloudNativeProtection), &cnp)...)
 	if res.Diagnostics.HasError() || features.IsUnknown() || cnp.IsUnknown() {
 		return
 	}
@@ -303,7 +304,7 @@ func (r *gcpProjectResource) ValidateConfig(ctx context.Context, req resource.Va
 	hasFeature := len(features.Elements()) > 0
 	hasCNP := len(cnp.Elements()) > 0
 	if hasFeature == hasCNP {
-		res.Diagnostics.AddAttributeError(path.Root(keyFeature), "Invalid block combination",
+		res.Diagnostics.AddAttributeError(path.Root(shared.KeyFeature), "Invalid block combination",
 			"Exactly one of feature and cloud_native_protection must be specified.")
 	}
 }
@@ -326,8 +327,8 @@ func (r *gcpProjectResource) ModifyPlan(ctx context.Context, req resource.Modify
 	}
 
 	var stateFeatures, planFeatures types.Set
-	res.Diagnostics.Append(req.State.GetAttribute(ctx, path.Root(keyFeature), &stateFeatures)...)
-	res.Diagnostics.Append(req.Plan.GetAttribute(ctx, path.Root(keyFeature), &planFeatures)...)
+	res.Diagnostics.Append(req.State.GetAttribute(ctx, path.Root(shared.KeyFeature), &stateFeatures)...)
+	res.Diagnostics.Append(req.Plan.GetAttribute(ctx, path.Root(shared.KeyFeature), &planFeatures)...)
 	if res.Diagnostics.HasError() || planFeatures.IsUnknown() {
 		return
 	}
@@ -361,20 +362,20 @@ func (r *gcpProjectResource) ModifyPlan(ctx context.Context, req resource.Modify
 		// Without an RSC client, e.g. when the provider configuration isn't
 		// known yet, Update still checks the removal against RSC.
 		if r.client == nil {
-			res.Diagnostics.AddAttributeWarning(path.Root(keyFeature), "Unable to read GCP project features",
+			res.Diagnostics.AddAttributeWarning(path.Root(shared.KeyFeature), "Unable to read GCP project features",
 				"The provider isn't configured, the features in RSC not in the configuration will be removed "+
 					"on apply.")
 			return
 		}
-		polarisClient, err := r.client.polaris()
+		polarisClient, err := r.client.Polaris()
 		if err != nil {
-			res.Diagnostics.AddAttributeWarning(path.Root(keyFeature), "Unable to read GCP project features",
+			res.Diagnostics.AddAttributeWarning(path.Root(shared.KeyFeature), "Unable to read GCP project features",
 				fmt.Sprintf("RSC client error, the features in RSC not in the configuration will be removed "+
 					"on apply: %s", err))
 			return
 		}
 		var id types.String
-		res.Diagnostics.Append(req.State.GetAttribute(ctx, path.Root(keyID), &id)...)
+		res.Diagnostics.Append(req.State.GetAttribute(ctx, path.Root(shared.KeyID), &id)...)
 		if res.Diagnostics.HasError() {
 			return
 		}
@@ -398,7 +399,7 @@ func (r *gcpProjectResource) ModifyPlan(ctx context.Context, req resource.Modify
 		}
 		if len(removed) > 0 {
 			var deleteSnapshots types.Bool
-			res.Diagnostics.Append(req.Plan.GetAttribute(ctx, path.Root(keyDeleteSnapshotsOnDestroy), &deleteSnapshots)...)
+			res.Diagnostics.Append(req.Plan.GetAttribute(ctx, path.Root(shared.KeyDeleteSnapshotsOnDestroy), &deleteSnapshots)...)
 			if res.Diagnostics.HasError() {
 				return
 			}
@@ -406,7 +407,7 @@ func (r *gcpProjectResource) ModifyPlan(ctx context.Context, req resource.Modify
 			if deleteSnapshots.ValueBool() {
 				snapshots = "Their snapshots are deleted, since delete_snapshots_on_destroy is true."
 			}
-			res.Diagnostics.AddAttributeWarning(path.Root(keyFeature), "GCP project features will be removed",
+			res.Diagnostics.AddAttributeWarning(path.Root(shared.KeyFeature), "GCP project features will be removed",
 				fmt.Sprintf("The state uses the deprecated cloud_native_protection block and holds no features. "+
 					"Switching to feature blocks removes the features enabled in RSC which aren't configured: "+
 					"%s. %s", strings.Join(removed, ", "), snapshots))
@@ -414,7 +415,7 @@ func (r *gcpProjectResource) ModifyPlan(ctx context.Context, req resource.Modify
 	}
 
 	if err := gcpCheckCloudDiscoveryRemoval(oldNames, newNames); err != nil {
-		res.Diagnostics.AddAttributeError(path.Root(keyFeature), "Invalid feature removal", err.Error())
+		res.Diagnostics.AddAttributeError(path.Root(shared.KeyFeature), "Invalid feature removal", err.Error())
 	}
 }
 
@@ -424,7 +425,7 @@ func (r *gcpProjectResource) Configure(ctx context.Context, req resource.Configu
 	if req.ProviderData == nil {
 		return
 	}
-	r.client = req.ProviderData.(*client)
+	r.client = req.ProviderData.(*shared.Client)
 }
 
 func (r *gcpProjectResource) Create(ctx context.Context, req resource.CreateRequest, res *resource.CreateResponse) {
@@ -436,7 +437,7 @@ func (r *gcpProjectResource) Create(ctx context.Context, req resource.CreateRequ
 		return
 	}
 
-	polarisClient, err := r.client.polaris()
+	polarisClient, err := r.client.Polaris()
 	if err != nil {
 		res.Diagnostics.AddError("RSC client error", err.Error())
 		return
@@ -444,7 +445,7 @@ func (r *gcpProjectResource) Create(ctx context.Context, req resource.CreateRequ
 
 	projectNumber, err := strconv.ParseInt(plan.ProjectNumber.ValueString(), 10, 64)
 	if err != nil {
-		res.Diagnostics.AddAttributeError(path.Root(keyProjectNumber), "Invalid project number", err.Error())
+		res.Diagnostics.AddAttributeError(path.Root(shared.KeyProjectNumber), "Invalid project number", err.Error())
 		return
 	}
 	project := gcp.Project(plan.Project.ValueString(), projectNumber)
@@ -526,7 +527,7 @@ func (r *gcpProjectResource) Read(ctx context.Context, req resource.ReadRequest,
 		return
 	}
 
-	polarisClient, err := r.client.polaris()
+	polarisClient, err := r.client.Polaris()
 	if err != nil {
 		res.Diagnostics.AddError("RSC client error", err.Error())
 		return
@@ -574,7 +575,7 @@ func (r *gcpProjectResource) Update(ctx context.Context, req resource.UpdateRequ
 		return
 	}
 
-	polarisClient, err := r.client.polaris()
+	polarisClient, err := r.client.Polaris()
 	if err != nil {
 		res.Diagnostics.AddError("RSC client error", err.Error())
 		return
@@ -618,7 +619,7 @@ func (r *gcpProjectResource) Update(ctx context.Context, req resource.UpdateRequ
 			newNames = append(newNames, feature.Name)
 		}
 		if err := gcpCheckCloudDiscoveryRemoval(oldNames, newNames); err != nil {
-			res.Diagnostics.AddAttributeError(path.Root(keyFeature), "Invalid feature removal", err.Error())
+			res.Diagnostics.AddAttributeError(path.Root(shared.KeyFeature), "Invalid feature removal", err.Error())
 			return
 		}
 	}
@@ -660,7 +661,7 @@ func (r *gcpProjectResource) Update(ctx context.Context, req resource.UpdateRequ
 		if len(addFeatures) > 0 {
 			projectNumber, err := strconv.ParseInt(plan.ProjectNumber.ValueString(), 10, 64)
 			if err != nil {
-				res.Diagnostics.AddAttributeError(path.Root(keyProjectNumber), "Invalid project number", err.Error())
+				res.Diagnostics.AddAttributeError(path.Root(shared.KeyProjectNumber), "Invalid project number", err.Error())
 				return
 			}
 			project := gcp.Project(plan.Project.ValueString(), projectNumber)
@@ -725,7 +726,7 @@ func (r *gcpProjectResource) Delete(ctx context.Context, req resource.DeleteRequ
 		return
 	}
 
-	polarisClient, err := r.client.polaris()
+	polarisClient, err := r.client.Polaris()
 	if err != nil {
 		res.Diagnostics.AddError("RSC client error", err.Error())
 		return
@@ -764,13 +765,13 @@ func (r *gcpProjectResource) Delete(ctx context.Context, req resource.DeleteRequ
 func (r *gcpProjectResource) ImportState(ctx context.Context, req resource.ImportStateRequest, res *resource.ImportStateResponse) {
 	tflog.Trace(ctx, "gcpProjectResource.ImportState")
 
-	resource.ImportStatePassthroughWithIdentity(ctx, path.Root(keyID), path.Root(keyID), req, res)
+	resource.ImportStatePassthroughWithIdentity(ctx, path.Root(shared.KeyID), path.Root(shared.KeyID), req, res)
 	if res.Diagnostics.HasError() {
 		return
 	}
 
 	// The default isn't applied to imported state, Read keeps the value.
-	res.Diagnostics.Append(res.State.SetAttribute(ctx, path.Root(keyDeleteSnapshotsOnDestroy), false)...)
+	res.Diagnostics.Append(res.State.SetAttribute(ctx, path.Root(shared.KeyDeleteSnapshotsOnDestroy), false)...)
 }
 
 // gcpCheckCloudDiscoveryRemoval returns an error if the CLOUD_DISCOVERY feature

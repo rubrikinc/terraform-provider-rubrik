@@ -36,6 +36,7 @@ import (
 	gqlazure "github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/graphql/azure"
 	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/graphql/core"
 	gqlgcp "github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/graphql/gcp"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/shared"
 )
 
 const dataSourceAccountDescription = `
@@ -48,7 +49,7 @@ The ´rubrik_account´ data source is used to access information about the RSC a
 var _ datasource.DataSource = &accountDataSource{}
 
 type accountDataSource struct {
-	client *client
+	client *shared.Client
 	prefix string
 }
 
@@ -78,17 +79,17 @@ type accountFeatureModel struct {
 }
 
 func newAccountDataSource() datasource.DataSource {
-	return &accountDataSource{prefix: keyRubrik}
+	return &accountDataSource{prefix: shared.KeyRubrik}
 }
 
 func newPolarisAccountDataSource() datasource.DataSource {
-	return &accountDataSource{prefix: keyPolaris}
+	return &accountDataSource{prefix: shared.KeyPolaris}
 }
 
 func (d *accountDataSource) Metadata(ctx context.Context, req datasource.MetadataRequest, res *datasource.MetadataResponse) {
 	tflog.Trace(ctx, "accountDataSource.Metadata")
 
-	res.TypeName = d.prefix + "_" + keyAccount
+	res.TypeName = d.prefix + "_" + shared.KeyAccount
 }
 
 func (d *accountDataSource) Schema(ctx context.Context, _ datasource.SchemaRequest, res *datasource.SchemaResponse) {
@@ -102,16 +103,16 @@ func (d *accountDataSource) Schema(ctx context.Context, _ datasource.SchemaReque
 				"groups.",
 			NestedObject: schema.NestedAttributeObject{
 				Attributes: map[string]schema.Attribute{
-					keyFeatures: schema.ListNestedAttribute{
+					shared.KeyFeatures: schema.ListNestedAttribute{
 						Computed:    true,
 						Description: "Features supported for this cloud vendor with their permission groups.",
 						NestedObject: schema.NestedAttributeObject{
 							Attributes: map[string]schema.Attribute{
-								keyName: schema.StringAttribute{
+								shared.KeyName: schema.StringAttribute{
 									Computed:    true,
 									Description: "RSC feature name.",
 								},
-								keyPermissionGroups: schema.ListAttribute{
+								shared.KeyPermissionGroups: schema.ListAttribute{
 									ElementType: types.StringType,
 									Computed:    true,
 									Description: "Permission groups available for the feature.",
@@ -125,34 +126,34 @@ func (d *accountDataSource) Schema(ctx context.Context, _ datasource.SchemaReque
 	}
 
 	res.Schema = schema.Schema{
-		Description: description(dataSourceAccountDescription),
+		Description: shared.Description(dataSourceAccountDescription),
 		Attributes: map[string]schema.Attribute{
-			keyID: schema.StringAttribute{
+			shared.KeyID: schema.StringAttribute{
 				Computed:    true,
 				Description: "SHA-256 hash of the features, the fully qualified domain name and the name.",
 			},
-			keyAws:   cloudFeatures("AWS"),
-			keyAzure: cloudFeatures("Azure"),
-			keyFeatures: schema.SetAttribute{
+			shared.KeyAws:   cloudFeatures("AWS"),
+			shared.KeyAzure: cloudFeatures("Azure"),
+			shared.KeyFeatures: schema.SetAttribute{
 				ElementType: types.StringType,
 				Computed:    true,
 				Description: "Features enabled for the RSC account.",
 			},
-			keyFQDN: schema.StringAttribute{
+			shared.KeyFQDN: schema.StringAttribute{
 				Computed:    true,
 				Description: "Fully qualified domain name of the RSC account.",
 			},
-			keyGcp: cloudFeatures("GCP"),
-			keyName: schema.StringAttribute{
+			shared.KeyGcp: cloudFeatures("GCP"),
+			shared.KeyName: schema.StringAttribute{
 				Computed:    true,
 				Description: "RSC account name.",
 			},
-			keyOperations: schema.ListAttribute{
+			shared.KeyOperations: schema.ListAttribute{
 				ElementType: types.StringType,
 				Computed:    true,
 				Description: "Valid operations that can be performed by the RSC account.",
 			},
-			keyWorkloads: schema.ListAttribute{
+			shared.KeyWorkloads: schema.ListAttribute{
 				ElementType: types.StringType,
 				Computed:    true,
 				Description: "Valid workload hierarchy types (snappable types) that can be used in the RSC account.",
@@ -160,7 +161,7 @@ func (d *accountDataSource) Schema(ctx context.Context, _ datasource.SchemaReque
 		},
 	}
 
-	if d.prefix == keyPolaris {
+	if d.prefix == shared.KeyPolaris {
 		res.Schema.DeprecationMessage = "use the `rubrik_account` data source instead."
 	}
 }
@@ -171,13 +172,13 @@ func (d *accountDataSource) Configure(ctx context.Context, req datasource.Config
 	if req.ProviderData == nil {
 		return
 	}
-	d.client = req.ProviderData.(*client)
+	d.client = req.ProviderData.(*shared.Client)
 }
 
 func (d *accountDataSource) Read(ctx context.Context, req datasource.ReadRequest, res *datasource.ReadResponse) {
 	tflog.Trace(ctx, "accountDataSource.Read")
 
-	polarisClient, err := d.client.polaris()
+	polarisClient, err := d.client.Polaris()
 	if err != nil {
 		res.Diagnostics.AddError("RSC client error", err.Error())
 		return

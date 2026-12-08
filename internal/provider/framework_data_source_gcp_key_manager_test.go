@@ -29,16 +29,18 @@ import (
 	"github.com/hashicorp/terraform-plugin-testing/knownvalue"
 	"github.com/hashicorp/terraform-plugin-testing/statecheck"
 	"github.com/hashicorp/terraform-plugin-testing/tfjsonpath"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/acctest"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/shared"
 )
 
 // TestAccGCPKeyManagerDataSource onboards the GCP project with the UEM key
 // management feature, registers a key manager and reads it with the data
 // source by ID and by name.
 func TestAccGCPKeyManagerDataSource(t *testing.T) {
-	skipUnlessGCPKMSDefined(t)
-	skipUnlessFeatureEnabled(t, FeatureFlagUnifiedEncryptionManagement)
+	acctest.SkipUnlessGCPKMSDefined(t)
+	acctest.SkipUnlessFeatureEnabled(t, shared.FeatureFlagUnifiedEncryptionManagement)
 
-	name := testUniqueName(t)
+	name := acctest.UniqueName(t)
 
 	const conf = `
 		variable "credentials" {
@@ -101,54 +103,54 @@ func TestAccGCPKeyManagerDataSource(t *testing.T) {
 	resource.Test(t, resource.TestCase{
 		ProtoV6ProviderFactories: protoV6ProviderFactories,
 		CheckDestroy: resource.ComposeAggregateTestCheckFunc(
-			gcpKeyManagerCheckDestroy(t),
-			gcpProjectCheckDestroy(t),
+			acctest.GCPKeyManagerCheckDestroy(t),
+			acctest.GCPProjectCheckDestroy(t),
 		),
 		Steps: []resource.TestStep{{
 			// Verify that the data source reads the key manager by ID and by
 			// name.
 			Config: conf,
 			ConfigVariables: config.Variables{
-				"credentials":    config.StringVariable(testGCPCredentials(t)),
-				"project_id":     config.StringVariable(testGCPProjectID(t)),
-				"project_name":   config.StringVariable(testGCPProjectName(t)),
-				"project_number": config.StringVariable(testGCPProjectNumber(t)),
-				"kms_region":     config.StringVariable(testGCPKMSRegion(t)),
-				"key_ring":       config.StringVariable(testGCPKMSKeyRing(t)),
+				"credentials":    config.StringVariable(acctest.GCPCredentials(t)),
+				"project_id":     config.StringVariable(acctest.GCPProjectID(t)),
+				"project_name":   config.StringVariable(acctest.GCPProjectName(t)),
+				"project_number": config.StringVariable(acctest.GCPProjectNumber(t)),
+				"kms_region":     config.StringVariable(acctest.GCPKMSRegion(t)),
+				"key_ring":       config.StringVariable(acctest.GCPKMSKeyRing(t)),
 				"name":           config.StringVariable(name),
 			},
 			ConfigStateChecks: []statecheck.StateCheck{
 				// By ID.
 				statecheck.CompareValuePairs(
-					"rubrik_gcp_key_manager.key_manager", tfjsonpath.New(keyID),
-					"data.rubrik_gcp_key_manager.by_id", tfjsonpath.New(keyID),
+					"rubrik_gcp_key_manager.key_manager", tfjsonpath.New(shared.KeyID),
+					"data.rubrik_gcp_key_manager.by_id", tfjsonpath.New(shared.KeyID),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"rubrik_gcp_key_manager.key_manager", tfjsonpath.New(keyName),
-					"data.rubrik_gcp_key_manager.by_id", tfjsonpath.New(keyName),
+					"rubrik_gcp_key_manager.key_manager", tfjsonpath.New(shared.KeyName),
+					"data.rubrik_gcp_key_manager.by_id", tfjsonpath.New(shared.KeyName),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"rubrik_gcp_key_manager.key_manager", tfjsonpath.New(keyDescription),
-					"data.rubrik_gcp_key_manager.by_id", tfjsonpath.New(keyDescription),
+					"rubrik_gcp_key_manager.key_manager", tfjsonpath.New(shared.KeyDescription),
+					"data.rubrik_gcp_key_manager.by_id", tfjsonpath.New(shared.KeyDescription),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"rubrik_gcp_key_manager.key_manager", tfjsonpath.New(keyCloudAccountID),
-					"data.rubrik_gcp_key_manager.by_id", tfjsonpath.New(keyCloudAccountID),
+					"rubrik_gcp_key_manager.key_manager", tfjsonpath.New(shared.KeyCloudAccountID),
+					"data.rubrik_gcp_key_manager.by_id", tfjsonpath.New(shared.KeyCloudAccountID),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"rubrik_gcp_key_manager.key_manager", tfjsonpath.New(keyRegion),
-					"data.rubrik_gcp_key_manager.by_id", tfjsonpath.New(keyRegion),
+					"rubrik_gcp_key_manager.key_manager", tfjsonpath.New(shared.KeyRegion),
+					"data.rubrik_gcp_key_manager.by_id", tfjsonpath.New(shared.KeyRegion),
 					compare.ValuesSame()),
 				statecheck.CompareValuePairs(
-					"rubrik_gcp_key_manager.key_manager", tfjsonpath.New(keyKeyRing),
-					"data.rubrik_gcp_key_manager.by_id", tfjsonpath.New(keyKeyRing),
+					"rubrik_gcp_key_manager.key_manager", tfjsonpath.New(shared.KeyKeyRing),
+					"data.rubrik_gcp_key_manager.by_id", tfjsonpath.New(shared.KeyKeyRing),
 					compare.ValuesSame()),
 				statecheck.ExpectKnownValue("data.rubrik_gcp_key_manager.by_id",
-					tfjsonpath.New(keyProvisioningMethod), knownvalue.StringExact("CLOUD_ACCOUNT_PROVISION")),
+					tfjsonpath.New(shared.KeyProvisioningMethod), knownvalue.StringExact("CLOUD_ACCOUNT_PROVISION")),
 				// By name.
 				statecheck.CompareValuePairs(
-					"rubrik_gcp_key_manager.key_manager", tfjsonpath.New(keyID),
-					"data.rubrik_gcp_key_manager.by_name", tfjsonpath.New(keyID),
+					"rubrik_gcp_key_manager.key_manager", tfjsonpath.New(shared.KeyID),
+					"data.rubrik_gcp_key_manager.by_name", tfjsonpath.New(shared.KeyID),
 					compare.ValuesSame()),
 			},
 		}},

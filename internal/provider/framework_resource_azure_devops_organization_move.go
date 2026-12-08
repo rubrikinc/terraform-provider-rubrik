@@ -28,6 +28,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-log/tflog"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/shared"
 )
 
 func (r *azureDevOpsOrganizationResource) MoveState(ctx context.Context) []resource.StateMover {
@@ -46,59 +47,59 @@ func (r *azureDevOpsOrganizationResource) moveStateV0() resource.StateMover {
 	return resource.StateMover{
 		SourceSchema: &schema.Schema{
 			Attributes: map[string]schema.Attribute{
-				keyID: schema.StringAttribute{
+				shared.KeyID: schema.StringAttribute{
 					Computed: true,
 				},
-				keyNativeID: schema.StringAttribute{
+				shared.KeyNativeID: schema.StringAttribute{
 					Required: true,
 				},
-				keyTenantDomain: schema.StringAttribute{
+				shared.KeyTenantDomain: schema.StringAttribute{
 					Required: true,
 				},
-				keyCloud: schema.StringAttribute{
+				shared.KeyCloud: schema.StringAttribute{
 					Optional: true,
 					Computed: true,
 				},
-				keyExocomputeHostType: schema.StringAttribute{
+				shared.KeyExocomputeHostType: schema.StringAttribute{
 					Required: true,
 				},
-				keyStorageType: schema.StringAttribute{
+				shared.KeyStorageType: schema.StringAttribute{
 					Required: true,
 				},
-				keyArchivalLocationID: schema.StringAttribute{
+				shared.KeyArchivalLocationID: schema.StringAttribute{
 					Optional: true,
 				},
-				keyExocomputeHostCloudAccountID: schema.StringAttribute{
+				shared.KeyExocomputeHostCloudAccountID: schema.StringAttribute{
 					Optional: true,
 				},
-				keyExocomputeRegion: schema.StringAttribute{
+				shared.KeyExocomputeRegion: schema.StringAttribute{
 					Optional: true,
 				},
-				keyDeleteSnapshotsOnDestroy: schema.BoolAttribute{
+				shared.KeyDeleteSnapshotsOnDestroy: schema.BoolAttribute{
 					Optional: true,
 					Computed: true,
 				},
-				keyConnectionStatus: schema.StringAttribute{
+				shared.KeyConnectionStatus: schema.StringAttribute{
 					Computed: true,
 				},
-				keyProjectCount: schema.Int64Attribute{
+				shared.KeyProjectCount: schema.Int64Attribute{
 					Computed: true,
 				},
-				keyRepoCount: schema.Int64Attribute{
+				shared.KeyRepoCount: schema.Int64Attribute{
 					Computed: true,
 				},
-				keyLastRefreshTime: schema.StringAttribute{
+				shared.KeyLastRefreshTime: schema.StringAttribute{
 					Computed: true,
 				},
 			},
 			Blocks: map[string]schema.Block{
-				keyFeature: schema.SetNestedBlock{
+				shared.KeyFeature: schema.SetNestedBlock{
 					NestedObject: schema.NestedBlockObject{
 						Attributes: map[string]schema.Attribute{
-							keyName: schema.StringAttribute{
+							shared.KeyName: schema.StringAttribute{
 								Required: true,
 							},
-							keyPermissionGroups: schema.SetAttribute{
+							shared.KeyPermissionGroups: schema.SetAttribute{
 								Optional:    true,
 								ElementType: types.StringType,
 							},
@@ -114,7 +115,7 @@ func (r *azureDevOpsOrganizationResource) moveStateV0() resource.StateMover {
 				!strings.HasSuffix(req.SourceProviderAddress, "rubrikinc/rubrik") {
 				return
 			}
-			if req.SourceTypeName != keyPolaris+"_"+keyAzureDevOpsOrganization {
+			if req.SourceTypeName != shared.KeyPolaris+"_"+shared.KeyAzureDevOpsOrganization {
 				return
 			}
 			if req.SourceSchemaVersion != 0 {

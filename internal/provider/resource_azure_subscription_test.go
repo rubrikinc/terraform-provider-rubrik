@@ -29,6 +29,8 @@ import (
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/graphql/core"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/acctest"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/shared"
 )
 
 const azureSubscriptionOneRegionTmpl = `
@@ -191,13 +193,13 @@ resource "polaris_azure_subscription" "default" {
 // resource group. The test therefore skips unless the postgresFlexibleServer
 // section is present in TEST_AZURESUBSCRIPTION_FILE.
 func TestAccPolarisAzureSubscription_postgresFlexibleServer(t *testing.T) {
-	config, subscription := loadAzureTestConfig(t)
+	config, subscription := acctest.LoadAzureConfig(t)
 	if subscription.PostgresFlexibleServer.ResourceGroupName == "" ||
 		subscription.PostgresFlexibleServer.ManagedIdentityName == "" {
 		t.Skip("skipping, postgresFlexibleServer is not configured in TEST_AZURESUBSCRIPTION_FILE")
 	}
 
-	subscriptionPostgres, err := makeTerraformConfig(config, azureSubscriptionPostgresTmpl)
+	subscriptionPostgres, err := acctest.MakeTerraformConfig(config, azureSubscriptionPostgresTmpl)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -260,13 +262,13 @@ func TestAccPolarisAzureSubscription_postgresFlexibleServer(t *testing.T) {
 }
 
 func TestAccPolarisAzureSubscription_entraGroupID(t *testing.T) {
-	config, subscription := loadAzureTestConfig(t)
-	entraID1Config, err := makeTerraformConfig(config, azureSubscriptionEntraID1Tmpl)
+	config, subscription := acctest.LoadAzureConfig(t)
+	entraID1Config, err := acctest.MakeTerraformConfig(config, azureSubscriptionEntraID1Tmpl)
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	entraID2Config, err := makeTerraformConfig(config, azureSubscriptionEntraID2Tmpl)
+	entraID2Config, err := acctest.MakeTerraformConfig(config, azureSubscriptionEntraID2Tmpl)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -292,13 +294,13 @@ func TestAccPolarisAzureSubscription_entraGroupID(t *testing.T) {
 }
 
 func TestAccPolarisAzureSubscription_basic(t *testing.T) {
-	config, subscription := loadAzureTestConfig(t)
-	subscriptionOneRegion, err := makeTerraformConfig(config, azureSubscriptionOneRegionTmpl)
+	config, subscription := acctest.LoadAzureConfig(t)
+	subscriptionOneRegion, err := acctest.MakeTerraformConfig(config, azureSubscriptionOneRegionTmpl)
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	subscriptionTwoRegions, err := makeTerraformConfig(config, azureSubscriptionTwoRegionsTmpl)
+	subscriptionTwoRegions, err := acctest.MakeTerraformConfig(config, azureSubscriptionTwoRegionsTmpl)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -367,10 +369,10 @@ func TestAccPolarisAzureSubscription_basic(t *testing.T) {
 func TestDiffAzureUserAssignedManagedIdentity(t *testing.T) {
 	block := func(name, principalID, region, rgName string) map[string]any {
 		return map[string]any{
-			keyUserAssignedManagedIdentityName:              name,
-			keyUserAssignedManagedIdentityPrincipalID:       principalID,
-			keyUserAssignedManagedIdentityRegion:            region,
-			keyUserAssignedManagedIdentityResourceGroupName: rgName,
+			shared.KeyUserAssignedManagedIdentityName:              name,
+			shared.KeyUserAssignedManagedIdentityPrincipalID:       principalID,
+			shared.KeyUserAssignedManagedIdentityRegion:            region,
+			shared.KeyUserAssignedManagedIdentityResourceGroupName: rgName,
 		}
 	}
 
@@ -385,8 +387,8 @@ func TestDiffAzureUserAssignedManagedIdentity(t *testing.T) {
 		new:  map[string]any{},
 	}, {
 		name: "NoManagedIdentityKeys",
-		old:  map[string]any{keyResourceGroupName: "rg"},
-		new:  map[string]any{keyResourceGroupName: "rg"},
+		old:  map[string]any{shared.KeyResourceGroupName: "rg"},
+		new:  map[string]any{shared.KeyResourceGroupName: "rg"},
 	}, {
 		name: "Identical",
 		old:  block("mi", "principal-id", "eastus", "rg"),
@@ -441,11 +443,11 @@ func TestAzureFeatureBlockPermissionGroups(t *testing.T) {
 		if !ok {
 			continue
 		}
-		groups, ok := block.Schema[keyPermissionGroups]
+		groups, ok := block.Schema[shared.KeyPermissionGroups]
 		if !ok {
 			continue
 		}
-		if strings.Contains(groups.Description, possibleValues([]string{})) {
+		if strings.Contains(groups.Description, shared.PossibleValues([]string{})) {
 			t.Errorf("feature block %s has no possible permission groups", key)
 		}
 	}

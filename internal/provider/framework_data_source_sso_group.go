@@ -34,6 +34,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-log/tflog"
 	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/access"
 	gqlaccess "github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/graphql/access"
+	"github.com/rubrikinc/terraform-provider-rubrik/internal/provider/shared"
 )
 
 const dataSourceSSOGroupDescription = `
@@ -44,7 +45,7 @@ group in RSC. An SSO group is looked up using either the ID or the name.
 var _ datasource.DataSource = &ssoGroupDataSource{}
 
 type ssoGroupDataSource struct {
-	client *client
+	client *shared.Client
 	prefix string
 }
 
@@ -58,74 +59,74 @@ type ssoGroupModel struct {
 }
 
 func newSSOGroupDataSource() datasource.DataSource {
-	return &ssoGroupDataSource{prefix: keyRubrik}
+	return &ssoGroupDataSource{prefix: shared.KeyRubrik}
 }
 
 func newPolarisSSOGroupDataSource() datasource.DataSource {
-	return &ssoGroupDataSource{prefix: keyPolaris}
+	return &ssoGroupDataSource{prefix: shared.KeyPolaris}
 }
 
 func (d *ssoGroupDataSource) Metadata(ctx context.Context, req datasource.MetadataRequest, res *datasource.MetadataResponse) {
 	tflog.Trace(ctx, "ssoGroupDataSource.Metadata")
 
-	res.TypeName = d.prefix + "_" + keySSOGroup
+	res.TypeName = d.prefix + "_" + shared.KeySSOGroup
 }
 
 func (d *ssoGroupDataSource) Schema(ctx context.Context, _ datasource.SchemaRequest, res *datasource.SchemaResponse) {
 	tflog.Trace(ctx, "ssoGroupDataSource.Schema")
 
 	res.Schema = schema.Schema{
-		Description: description(dataSourceSSOGroupDescription),
+		Description: shared.Description(dataSourceSSOGroupDescription),
 		Attributes: map[string]schema.Attribute{
-			keyID: schema.StringAttribute{
+			shared.KeyID: schema.StringAttribute{
 				Computed:    true,
 				Description: "SSO group ID.",
 			},
-			keyDomainName: schema.StringAttribute{
+			shared.KeyDomainName: schema.StringAttribute{
 				Computed:    true,
 				Description: "The domain name of the SSO group.",
 			},
-			keyName: schema.StringAttribute{
+			shared.KeyName: schema.StringAttribute{
 				Optional:    true,
 				Description: "SSO group name.",
 				Validators: []validator.String{
-					stringvalidator.ExactlyOneOf(path.MatchRoot(keySSOGroupID)),
-					isNotWhiteSpace(),
+					stringvalidator.ExactlyOneOf(path.MatchRoot(shared.KeySSOGroupID)),
+					shared.IsNotWhiteSpace(),
 				},
 			},
-			keyRoles: schema.SetNestedAttribute{
+			shared.KeyRoles: schema.SetNestedAttribute{
 				Computed:    true,
 				Description: "Roles assigned to the SSO group.",
 				NestedObject: schema.NestedAttributeObject{
 					Attributes: map[string]schema.Attribute{
-						keyID: schema.StringAttribute{
+						shared.KeyID: schema.StringAttribute{
 							Computed:    true,
 							Description: "Role ID (UUID).",
 						},
-						keyName: schema.StringAttribute{
+						shared.KeyName: schema.StringAttribute{
 							Computed:    true,
 							Description: "Role name.",
 						},
 					},
 				},
 			},
-			keySSOGroupID: schema.StringAttribute{
+			shared.KeySSOGroupID: schema.StringAttribute{
 				Optional:    true,
 				Description: "SSO group ID.",
 				Validators: []validator.String{
-					isNotWhiteSpace(),
+					shared.IsNotWhiteSpace(),
 				},
 			},
-			keyUsers: schema.SetNestedAttribute{
+			shared.KeyUsers: schema.SetNestedAttribute{
 				Computed:    true,
 				Description: "Users in the SSO group.",
 				NestedObject: schema.NestedAttributeObject{
 					Attributes: map[string]schema.Attribute{
-						keyID: schema.StringAttribute{
+						shared.KeyID: schema.StringAttribute{
 							Computed:    true,
 							Description: "User ID.",
 						},
-						keyEmail: schema.StringAttribute{
+						shared.KeyEmail: schema.StringAttribute{
 							Computed:    true,
 							Description: "User email address.",
 						},
@@ -135,7 +136,7 @@ func (d *ssoGroupDataSource) Schema(ctx context.Context, _ datasource.SchemaRequ
 		},
 	}
 
-	if d.prefix == keyPolaris {
+	if d.prefix == shared.KeyPolaris {
 		res.Schema.DeprecationMessage = "use the `rubrik_sso_group` data source instead."
 	}
 }
@@ -146,7 +147,7 @@ func (d *ssoGroupDataSource) Configure(ctx context.Context, req datasource.Confi
 	if req.ProviderData == nil {
 		return
 	}
-	d.client = req.ProviderData.(*client)
+	d.client = req.ProviderData.(*shared.Client)
 }
 
 func (d *ssoGroupDataSource) Read(ctx context.Context, req datasource.ReadRequest, res *datasource.ReadResponse) {
@@ -158,7 +159,7 @@ func (d *ssoGroupDataSource) Read(ctx context.Context, req datasource.ReadReques
 		return
 	}
 
-	polarisClient, err := d.client.polaris()
+	polarisClient, err := d.client.Polaris()
 	if err != nil {
 		res.Diagnostics.AddError("RSC client error", err.Error())
 		return
@@ -206,8 +207,8 @@ func (d *ssoGroupDataSource) Read(ctx context.Context, req datasource.ReadReques
 // roleRefAttrTypes returns the attribute types for the role nested set.
 func roleRefAttrTypes() map[string]attr.Type {
 	return map[string]attr.Type{
-		keyID:   types.StringType,
-		keyName: types.StringType,
+		shared.KeyID:   types.StringType,
+		shared.KeyName: types.StringType,
 	}
 }
 
@@ -216,8 +217,8 @@ func fromRoleRefs(roles []gqlaccess.RoleRef) (types.Set, diag.Diagnostics) {
 	roleValues := make([]attr.Value, 0, len(roles))
 	for _, role := range roles {
 		roleValue, diags := types.ObjectValue(roleRefAttrTypes(), map[string]attr.Value{
-			keyID:   types.StringValue(role.ID.String()),
-			keyName: types.StringValue(role.Name),
+			shared.KeyID:   types.StringValue(role.ID.String()),
+			shared.KeyName: types.StringValue(role.Name),
 		})
 		if diags.HasError() {
 			return types.SetNull(types.ObjectType{AttrTypes: roleRefAttrTypes()}), diags
@@ -231,8 +232,8 @@ func fromRoleRefs(roles []gqlaccess.RoleRef) (types.Set, diag.Diagnostics) {
 // userRefAttrTypes returns the attribute types for the user nested set.
 func userRefAttrTypes() map[string]attr.Type {
 	return map[string]attr.Type{
-		keyID:    types.StringType,
-		keyEmail: types.StringType,
+		shared.KeyID:    types.StringType,
+		shared.KeyEmail: types.StringType,
 	}
 }
 
@@ -241,8 +242,8 @@ func fromUserRefs(users []gqlaccess.UserRef) (types.Set, diag.Diagnostics) {
 	userValues := make([]attr.Value, 0, len(users))
 	for _, user := range users {
 		userValue, diags := types.ObjectValue(userRefAttrTypes(), map[string]attr.Value{
-			keyID:    types.StringValue(user.ID),
-			keyEmail: types.StringValue(user.Email),
+			shared.KeyID:    types.StringValue(user.ID),
+			shared.KeyEmail: types.StringValue(user.Email),
 		})
 		if diags.HasError() {
 			return types.SetNull(types.ObjectType{AttrTypes: userRefAttrTypes()}), diags
