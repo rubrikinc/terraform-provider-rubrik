@@ -175,7 +175,7 @@ func TestAccAWSArchivalLocationDataSourceFrameworkMigration(t *testing.T) {
 	resource.Test(t, resource.TestCase{
 		ExternalProviders: map[string]resource.ExternalProvider{
 			"polaris-sdkv2": {Source: "rubrikinc/polaris", VersionConstraint: "1.12.0"},
-			"aws":           {Source: "hashicorp/aws", VersionConstraint: ">=6.0.0"},
+			"aws":           {Source: "hashicorp/aws", VersionConstraint: "6.74.0"},
 		},
 		ProtoV6ProviderFactories: protoV6ProviderFactories,
 		CheckDestroy: resource.ComposeAggregateTestCheckFunc(
