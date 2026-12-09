@@ -161,8 +161,8 @@ func TestAccAzureDataCenterSubscriptionResource(t *testing.T) {
 // TestAccAzureDataCenterSubscriptionResource_FrameworkMigration verifies that
 // existing state created by the SDKv2 provider can be read by the Framework
 // provider without drift. Step 1 creates the resource without a description
-// using the published SDKv2 provider, step 2 refreshes the state using the
-// local Framework provider and asserts that the plan is empty.
+// using the published SDKv2 provider, step 2 applies the configuration using
+// the local Framework provider and asserts that the plan is empty.
 func TestAccAzureDataCenterSubscriptionResource_FrameworkMigration(t *testing.T) {
 	name := testUniqueName(t)
 
@@ -201,10 +201,18 @@ func TestAccAzureDataCenterSubscriptionResource_FrameworkMigration(t *testing.T)
 					NonNullUUID()),
 			},
 		}, {
+			// Verify that the state created by the SDKv2 provider plans
+			// cleanly with the local Framework provider. The apply writes the
+			// upgraded state, which terraform show requires to match the
+			// schema version of the provider.
 			ProtoV6ProviderFactories: protoV6ProviderFactories,
 			Config:                   conf,
 			ConfigVariables:          vars,
-			PlanOnly:                 true,
+			ConfigPlanChecks: resource.ConfigPlanChecks{
+				PreApply: []plancheck.PlanCheck{
+					plancheck.ExpectEmptyPlan(),
+				},
+			},
 		}},
 	})
 }
