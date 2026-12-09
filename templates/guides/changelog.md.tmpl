@@ -4,6 +4,12 @@ page_title: "Changelog"
 
 # Changelog
 
+## v1.14.0
+* **Breaking Change:** The SPDX SBOM release assets are renamed from `<archive>.zip.sbom.json` to
+  `<archive>.zip.spdx.json`. Update any scripts or pipelines that download them by name.
+  [See the upgrade guide](upgrade_guide_v1.14.0.md#the-spdx-sbom-release-assets-are-renamed).
+* Add a CycloneDX SBOM, `<archive>.zip.cdx.json`, for each release archive.
+
 ## v1.13.1
 * New data source added for `rubrik_aws_rcv_archival_location` which looks up an RCV AWS archival location by ID or
   name. Also available as `polaris_aws_rcv_archival_location`. [[docs](../data-sources/aws_rcv_archival_location.md)]
