@@ -37,11 +37,11 @@ jobs:
         run: go generate ./... >/dev/null
       - name: Check generated files and go.mod are in sync
         run: git diff --exit-code || (echo "Run go mod tidy and go generate, then commit the changes." && exit 1)
-      - name: staticcheck
-        run: GOTOOLCHAIN=$(go env GOVERSION) go run honnef.co/go/tools/cmd/staticcheck@v0.7.0 -tags=cdm ./...
       - name: gofmt
         shell: bash
         run: diff -u <(echo -n) <(gofmt -d .)
+      - name: staticcheck
+        run: GOTOOLCHAIN=$(go env GOVERSION) go run honnef.co/go/tools/cmd/staticcheck@v0.7.0 -tags=cdm ./...
 
   test:
     runs-on: ubuntu-latest
