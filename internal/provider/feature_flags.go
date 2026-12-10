@@ -38,6 +38,9 @@ const (
 	// FeatureFlagAzureSQLSLARevamp gates the revamped Azure SQL SLA domains.
 	FeatureFlagAzureSQLSLARevamp core.FeatureFlagName = "CNP_AZURE_SQL_SLA_REVAMP"
 
+	// FeatureFlagCNPAWSAppResilienceEnabled gates AWS application resilience.
+	FeatureFlagCNPAWSAppResilienceEnabled core.FeatureFlagName = "CNP_AWS_APP_RESILIENCE_ENABLED"
+
 	// FeatureFlagDiscoveryOnboarding gates onboarding cloud accounts with the
 	// Cloud Discovery feature.
 	FeatureFlagDiscoveryOnboarding core.FeatureFlagName = "CNP_DISCOVERY_ONBOARDING_ENABLED"

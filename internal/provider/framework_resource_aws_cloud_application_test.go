@@ -379,6 +379,7 @@ var testAWSCloudApplicationExternalProviders = map[string]resource.ExternalProvi
 // application between them, assigns it an SLA Domain, updates and imports it.
 func TestAccAwsCloudApplicationResource(t *testing.T) {
 	skipUnlessFeatureEnabled(t, FeatureFlagAWSAppResilience)
+	skipUnlessFeatureEnabled(t, FeatureFlagCNPAWSAppResilienceEnabled)
 
 	// Application names may only hold letters, digits, - and _.
 	name := "terraform-test-" + uuid.NewString()

@@ -674,10 +674,12 @@ func TestSplitAccountID(t *testing.T) {
 
 // TestAccAwsCnpAccountResource_ConfigProtection onboards the Cloud
 // Applications feature, CLOUD_NATIVE_CONFIG_PROTECTION, with its full
-// permission group set. The feature requires LIC_ENABLE_AWS_APP_RESILIENCE to
-// be enabled for the RSC account.
+// permission group set. The feature requires both
+// CNP_AWS_APP_RESILIENCE_ENABLED and LIC_ENABLE_AWS_APP_RESILIENCE to be
+// enabled for the RSC account.
 func TestAccAwsCnpAccountResource_ConfigProtection(t *testing.T) {
 	skipUnlessFeatureEnabled(t, FeatureFlagAWSAppResilience)
+	skipUnlessFeatureEnabled(t, FeatureFlagCNPAWSAppResilienceEnabled)
 
 	vars := config.Variables{
 		"credentials":    config.StringVariable(testCredentials(t)),
