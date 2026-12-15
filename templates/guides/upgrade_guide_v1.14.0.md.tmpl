@@ -102,6 +102,7 @@ The following resources support state migration via Terraform's `moved` block:
 * `polaris_azure_private_container_registry` → `rubrik_azure_private_container_registry`
 * `polaris_azure_service_principal` → `rubrik_azure_service_principal`
 * `polaris_custom_role` → `rubrik_custom_role`
+* `polaris_data_center_aws_account` → `rubrik_data_center_aws_account` (**New in v1.14.0**)
 * `polaris_data_center_azure_subscription` → `rubrik_data_center_azure_subscription`
 * `polaris_gcp_archival_location` → `rubrik_gcp_archival_location`
 * `polaris_gcp_cloud_cluster` → `rubrik_gcp_cloud_cluster`
