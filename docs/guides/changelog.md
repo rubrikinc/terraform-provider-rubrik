@@ -8,7 +8,22 @@ page_title: "Changelog"
 * **Breaking Change:** The SPDX SBOM release assets are renamed from `<archive>.zip.sbom.json` to
   `<archive>.zip.spdx.json`. Update any scripts or pipelines that download them by name.
   [See the upgrade guide](upgrade_guide_v1.14.0.md#the-spdx-sbom-release-assets-are-renamed).
+* **Breaking Change:** Remove `timeouts.default` from `rubrik_aws_cloud_cluster` and `rubrik_azure_cloud_cluster`.
+  The `create` and `read` timeouts remain supported.
+  [See the upgrade guide](upgrade_guide_v1.14.0.md#cloud-cluster-default-timeout-removed).
 * Add a CycloneDX SBOM, `<archive>.zip.cdx.json`, for each release archive.
+* Migrate `rubrik_aws_cloud_cluster` and `rubrik_azure_cloud_cluster` to the Terraform Plugin Framework. Both support
+  moving state from their `polaris_` resource types and importing by ID or resource identity.
+  [See the upgrade guide](upgrade_guide_v1.14.0.md#cloud-cluster-resources-moved-to-the-plugin-framework).
+  [[AWS docs](../resources/aws_cloud_cluster.md)] [[Azure docs](../resources/azure_cloud_cluster.md)]
+* Add import by ID or resource identity for `rubrik_gcp_cloud_cluster`. The provider reads the original RSC create record.
+  [[docs](../resources/gcp_cloud_cluster.md)]
+* Add newer cloud cluster instance types: `M7I_2XLARGE`, `M7I_4XLARGE`, `R7I_4XLARGE`, `M7A_2XLARGE`,
+  `M7A_4XLARGE`, and `R7A_4XLARGE` for AWS; `STANDARD_D8S_V6`, `STANDARD_D16S_V6`, `STANDARD_E16S_V6`,
+  `STANDARD_D8AS_V6`, `STANDARD_D16AS_V6`, and `STANDARD_E16AS_V6` for Azure. Availability depends on the CDM version.
+* Improve AWS and Azure cloud cluster refresh. It preserves the create-time `cdm_version` and reports warnings, rather
+  than failing, if DNS or NTP cannot be read. Azure `cdm_product` is computed at create instead of on each refresh.
+* Fix AWS and Azure cloud clusters not applying the configured `timezone` and `location` at create.
 
 ## v1.13.1
 * New data source added for `rubrik_aws_rcv_archival_location` which looks up an RCV AWS archival location by ID or

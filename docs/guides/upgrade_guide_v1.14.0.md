@@ -89,10 +89,12 @@ The following resources support state migration via Terraform's `moved` block:
 
 * `polaris_aws_account_managed` → `rubrik_aws_account_managed`
 * `polaris_aws_account_managed_stack` → `rubrik_aws_account_managed_stack`
+* `polaris_aws_cloud_cluster` → `rubrik_aws_cloud_cluster`
 * `polaris_aws_cnp_account` → `rubrik_aws_cnp_account`
 * `polaris_aws_cnp_account_attachments` → `rubrik_aws_cnp_account_attachments`
 * `polaris_aws_custom_tags` → `rubrik_aws_custom_tags`
 * `polaris_azure_archival_location` → `rubrik_azure_archival_location`
+* `polaris_azure_cloud_cluster` → `rubrik_azure_cloud_cluster`
 * `polaris_azure_custom_tags` → `rubrik_azure_custom_tags`
 * `polaris_azure_devops_organization` → `rubrik_azure_devops_organization`
 * `polaris_azure_exocompute` → `rubrik_azure_exocompute`
@@ -154,7 +156,58 @@ Run `terraform plan` and check that the provider switch does not create, replace
 Option 2, check that the plan reports each intended move. Review [Significant Changes](#significant-changes) for
 configuration changes, then apply the reviewed changes with `terraform apply` to save the state.
 
+## New Features
+
+### Importing cloud clusters
+
+The AWS, Azure, and GCP cloud cluster resources support import by cluster UUID or resource identity. Import requires the
+original RSC create record. A mismatch in a recorded immutable setting plans replacement, so review the plan before applying it.
+
+```terraform
+import {
+  to = rubrik_aws_cloud_cluster.cluster
+  id = "bf1e49fe-7ef4-4cff-b36b-237c7ea4aab1"
+}
+```
+
+For AWS and GCP, match the original CDM version rather than the installed version. Azure records the marketplace image
+version instead; the first apply records the configured `cdm_version` without changing the cluster. For AWS and Azure,
+if RSC did not record the VM type, explicitly set `vm_config.vm_type` to the existing type. See the
+[AWS](../resources/aws_cloud_cluster.md#import), [Azure](../resources/azure_cloud_cluster.md#import), and
+[GCP](../resources/gcp_cloud_cluster.md#import) resource documentation for details.
+
 ## Significant Changes
+
+### Cloud cluster resources moved to the Plugin Framework
+
+The AWS and Azure cloud cluster resources and their deprecated `polaris_` aliases now use the Terraform Plugin Framework.
+Existing state upgrades automatically. An unchanged configuration should not replace the cluster. On Azure, prefer
+omitting an empty `availability_zone` to avoid a one-time, state-only update.
+
+If you manage an AWS cluster with `rubrikinc/polaris`, upgrade that provider to v1.12.2 before switching providers.
+That release fixes how `polaris_aws_cloud_cluster` writes `cloud_account_id` to state. Check that `terraform plan` shows
+no cluster changes before applying.
+
+- Refresh preserves the create-time `vm_config.cdm_version` instead of replacing it with the installed version.
+- Azure `vm_config.cdm_product` is computed at create; refresh no longer looks up the marketplace image.
+- Create applies the `timezone` and `location` set in `cluster_config`.
+- A failed DNS or NTP read on a disconnected cluster produces a warning and leaves the previous state values intact.
+
+### Cloud cluster default timeout removed
+
+Remove `default` from the AWS and Azure cloud cluster `timeouts` blocks. State upgrades drop that key automatically.
+The `create` and `read` keys are still supported; update and delete no longer have a provider-configured timeout.
+
+```terraform
+resource "rubrik_aws_cloud_cluster" "cluster" {
+  # ... existing configuration ...
+
+  timeouts {
+    create = "90m"
+    read   = "20m"
+  }
+}
+```
 
 ### The SPDX SBOM release assets are renamed
 
