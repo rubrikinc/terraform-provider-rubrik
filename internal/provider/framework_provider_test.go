@@ -67,6 +67,59 @@ func newMuxedProviderServer() (tfprotov6.ProviderServer, error) {
 	return muxServer.ProviderServer(), nil
 }
 
+// awsCloudClusterFileEnv is the environment variable holding the path of the
+// JSON file with the network inputs of the AWS cloud cluster acceptance tests.
+const awsCloudClusterFileEnv = "TEST_AWSCLOUDCLUSTER_FILE"
+
+// testAWSCloudCluster holds the inputs of the AWS cloud cluster acceptance
+// tests. The account must be onboarded to RSC with the Server and Apps feature,
+// and the cluster is created in the subnet, with the VPC, security groups,
+// instance profile and bucket given here.
+type testAWSCloudCluster struct {
+	CloudAccountID      string   `json:"cloudAccountId"`
+	Region              string   `json:"region"`
+	CDMVersion          string   `json:"cdmVersion"`
+	InstanceType        string   `json:"instanceType"`
+	InstanceProfileName string   `json:"instanceProfileName"`
+	VPCID               string   `json:"vpcId"`
+	SubnetID            string   `json:"subnetId"`
+	SecurityGroupIDs    []string `json:"securityGroupIds"`
+	BucketName          string   `json:"bucketName"`
+	AdminEmail          string   `json:"adminEmail"`
+	DNSNameServers      []string `json:"dnsNameServers"`
+	NTPServers          []string `json:"ntpServers"`
+}
+
+// azureCloudClusterFileEnv is the environment variable holding the path of the
+// JSON file with the network inputs of the Azure cloud cluster acceptance
+// tests.
+const azureCloudClusterFileEnv = "TEST_AZURECLOUDCLUSTER_FILE"
+
+// testAzureCloudCluster holds the inputs of the Azure cloud cluster acceptance
+// tests. The subscription must be onboarded to RSC with the Server and Apps
+// feature, and the cluster is created with the resource groups, storage
+// account, container, managed identity, VNet, subnet and network security
+// group given here.
+type testAzureCloudCluster struct {
+	CloudAccountID               string   `json:"cloudAccountId"`
+	Region                       string   `json:"region"`
+	CDMVersion                   string   `json:"cdmVersion"`
+	InstanceType                 string   `json:"instanceType"`
+	ResourceGroupName            string   `json:"resourceGroupName"`
+	StorageAccountName           string   `json:"storageAccountName"`
+	ContainerName                string   `json:"containerName"`
+	UserAssignedManagedIdentity  string   `json:"userAssignedManagedIdentityName"`
+	NetworkResourceGroup         string   `json:"networkResourceGroup"`
+	VnetResourceGroup            string   `json:"vnetResourceGroup"`
+	Vnet                         string   `json:"vnet"`
+	Subnet                       string   `json:"subnet"`
+	NetworkSecurityGroup         string   `json:"networkSecurityGroup"`
+	NetworkSecurityResourceGroup string   `json:"networkSecurityResourceGroup"`
+	AdminEmail                   string   `json:"adminEmail"`
+	DNSNameServers               []string `json:"dnsNameServers"`
+	NTPServers                   []string `json:"ntpServers"`
+}
+
 func TestPossibleValues(t *testing.T) {
 	tests := []struct {
 		name   string

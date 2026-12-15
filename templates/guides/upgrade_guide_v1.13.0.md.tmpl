@@ -233,10 +233,6 @@ Use the [rubrik_azure_management_group resource](../resources/azure_management_g
 
 To onboard an organization for `AZURE_DEVOPS_DEVELOPER_COLLABORATION_PROTECTION`, declare it as a separate `feature` block in the [rubrik_azure_devops_organization resource](../resources/azure_devops_organization.md). It can be configured alongside repository protection. Use the same features and permission groups in the [onboarding script data source](../data-sources/azure_devops_script.md) and run the generated script before applying. Use [rubrik_azure_devops_permissions](../data-sources/azure_devops_permissions.md) to track permission changes per feature.
 
-The `rubrik_gcp_cloud_cluster` resource also supports import by ID or identity. It requires the original RSC create
-record and uses the recorded CDM version, not the currently installed version.
-See the [GCP resource documentation](../resources/gcp_cloud_cluster.md#import).
-
 ## Significant Changes
 
 ### Framework migration and import

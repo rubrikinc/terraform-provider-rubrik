@@ -38,6 +38,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/booldefault"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/boolplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/setplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringdefault"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
@@ -59,17 +60,19 @@ This resource creates a Rubrik Cloud Data Management (CDM) cluster with elastic 
 in AWS using the specified configuration. The cluster will be deployed with the specified
 number of nodes, instance types, and network configuration.
 
-~> **Note:** This resource creates actual AWS infrastructure. Destroying the
-   resource removes the cluster from RSC, the cloud VMs are left running and must be
-   cleaned up manually.
+Exactly one ´cluster_config´ and one ´vm_config´ block are required.
 
-~> **Note:** The AWS account must be onboarded to RSC with the Server and Apps
+-> **Note:** This resource creates actual AWS infrastructure. Destroying the
+   resource removes the cluster's registration from RSC. It does not delete the
+   cloud infrastructure, which must be cleaned up separately.
+
+-> **Note:** The AWS account must be onboarded to RSC with the Server and Apps
    feature enabled before creating a cloud cluster.
 
-~> **Note:** This resource requires **Terraform v1.11.0 or later** due to the use of write-only attributes for
+-> **Note:** This resource requires **Terraform v1.11.0 or later** due to the use of write-only attributes for
    ´admin_email´ and ´admin_password´.
 
-~> **Note:** When destroying this resource, the cluster is removed from RSC. If the cluster has
+-> **Note:** When destroying this resource, the cluster is deregistered from RSC. If the cluster has
    blocking conditions (active SLAs, global SLAs, or RCV locations), the removal fails and the
    conditions must be resolved first. ´force_cluster_delete_on_destroy´ only applies to
    disconnected clusters with blocking conditions, and must be applied before the resource is
@@ -105,6 +108,7 @@ var (
 	_ resource.ResourceWithIdentity       = &awsCloudClusterResource{}
 	_ resource.ResourceWithImportState    = &awsCloudClusterResource{}
 	_ resource.ResourceWithMoveState      = &awsCloudClusterResource{}
+	_ resource.ResourceWithUpgradeState   = &awsCloudClusterResource{}
 	_ resource.ResourceWithValidateConfig = &awsCloudClusterResource{}
 )
 
@@ -175,23 +179,24 @@ func (r *awsCloudClusterResource) Schema(ctx context.Context, _ resource.SchemaR
 	clusterConfigAttributes[keyBucketName] = schema.StringAttribute{
 		Required:      true,
 		Description:   "Name of the S3 bucket to use for the cluster. Changing this forces a new resource to be created.",
-		PlanModifiers: []planmodifier.String{cloudClusterRequiresReplaceString()},
+		PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()},
 		Validators:    []validator.String{isNotWhiteSpace()},
 	}
 	clusterConfigAttributes[keyEnableImmutability] = schema.BoolAttribute{
 		Required:      true,
 		Description:   "Whether to enable immutability and object lock for the S3 bucket. Changing this forces a new resource to be created.",
-		PlanModifiers: []planmodifier.Bool{cloudClusterRequiresReplaceBool()},
+		PlanModifiers: []planmodifier.Bool{boolplanmodifier.RequiresReplace()},
 	}
 	clusterConfigAttributes[keyDynamicScalingEnabled] = schema.BoolAttribute{
 		Optional:      true,
 		Computed:      true,
 		Default:       booldefault.StaticBool(false),
 		Description:   "Whether to enable dynamic scaling for the cluster. Requires CDM Version 9.5+. Changing this forces a new resource to be created.",
-		PlanModifiers: []planmodifier.Bool{cloudClusterRequiresReplaceBool()},
+		PlanModifiers: []planmodifier.Bool{boolplanmodifier.RequiresReplace()},
 	}
 
 	res.Schema = schema.Schema{
+		Version:     1,
 		Description: description(resourceAwsCloudClusterDescription),
 		Attributes: map[string]schema.Attribute{
 			keyID: schema.StringAttribute{
@@ -202,13 +207,13 @@ func (r *awsCloudClusterResource) Schema(ctx context.Context, _ resource.SchemaR
 			keyCloudAccountID: schema.StringAttribute{
 				Required:      true,
 				Description:   "RSC cloud account ID (UUID). Changing this forces a new resource to be created.",
-				PlanModifiers: []planmodifier.String{cloudClusterRequiresReplaceString()},
+				PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()},
 				Validators:    []validator.String{isUUID()},
 			},
 			keyRegion: schema.StringAttribute{
 				Required:      true,
 				Description:   "AWS region to deploy the cluster in. Changing this forces a new resource to be created.",
-				PlanModifiers: []planmodifier.String{cloudClusterRequiresReplaceString()},
+				PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()},
 				Validators:    []validator.String{stringvalidator.OneOf(gqlaws.AllRegionNames()...)},
 			},
 			keyUsePlacementGroups: schema.BoolAttribute{
@@ -216,7 +221,7 @@ func (r *awsCloudClusterResource) Schema(ctx context.Context, _ resource.SchemaR
 				Computed:      true,
 				Default:       booldefault.StaticBool(false),
 				Description:   "Whether to use placement groups for the cluster. Cannot be used with `az_resilient`. Changing this forces a new resource to be created.",
-				PlanModifiers: []planmodifier.Bool{cloudClusterRequiresReplaceBool()},
+				PlanModifiers: []planmodifier.Bool{boolplanmodifier.RequiresReplace()},
 			},
 			// No default: SDKv2 state holds null when the attribute is not
 			// configured, a default of false would plan a change from null.
@@ -224,7 +229,7 @@ func (r *awsCloudClusterResource) Schema(ctx context.Context, _ resource.SchemaR
 				Optional:      true,
 				Computed:      true,
 				Description:   "Whether to deploy the cluster across multiple availability zones for AZ resiliency. When enabled, `subnet_az_config` blocks must be specified in `vm_config` and `use_placement_groups` must be false. Changing this forces a new resource to be created.",
-				PlanModifiers: []planmodifier.Bool{boolplanmodifier.UseStateForUnknown(), cloudClusterRequiresReplaceBool()},
+				PlanModifiers: []planmodifier.Bool{boolplanmodifier.UseStateForUnknown(), boolplanmodifier.RequiresReplace()},
 			},
 		},
 		Blocks: map[string]schema.Block{
@@ -250,7 +255,7 @@ func (r *awsCloudClusterResource) Schema(ctx context.Context, _ resource.SchemaR
 							Required: true,
 							Description: "CDM version to use. This is a create-time input, it is not updated when the cluster is " +
 								"upgraded outside of Terraform. Changing this forces a new resource to be created.",
-							PlanModifiers: []planmodifier.String{cloudClusterRequiresReplaceString()},
+							PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()},
 							Validators:    []validator.String{isNotWhiteSpace()},
 						},
 						keyCDMProduct: schema.StringAttribute{
@@ -262,32 +267,32 @@ func (r *awsCloudClusterResource) Schema(ctx context.Context, _ resource.SchemaR
 							Required: true,
 							Description: fmt.Sprintf("AWS instance type for the cluster nodes. Changing this forces a new resource to be created. %s.",
 								possibleValues(awsCloudClusterInstanceTypes)),
-							PlanModifiers: []planmodifier.String{cloudClusterRequiresReplaceString()},
+							PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()},
 							Validators:    []validator.String{stringvalidator.OneOf(instanceTypes...)},
 						},
 						keyInstanceProfileName: schema.StringAttribute{
 							Required:      true,
 							Description:   "AWS instance profile name for the cluster nodes. Changing this forces a new resource to be created.",
-							PlanModifiers: []planmodifier.String{cloudClusterRequiresReplaceString()},
+							PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()},
 							Validators:    []validator.String{isNotWhiteSpace()},
 						},
 						keyVPCID: schema.StringAttribute{
 							Required:      true,
 							Description:   "AWS VPC ID where the cluster will be deployed. Changing this forces a new resource to be created.",
-							PlanModifiers: []planmodifier.String{cloudClusterRequiresReplaceString()},
+							PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()},
 							Validators:    []validator.String{isNotWhiteSpace()},
 						},
 						keySubnetID: schema.StringAttribute{
 							Optional:      true,
 							Description:   "AWS subnet ID where the cluster nodes will be deployed. Required when `az_resilient` is false. Changing this forces a new resource to be created.",
-							PlanModifiers: []planmodifier.String{cloudClusterRequiresReplaceString()},
+							PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()},
 							Validators:    []validator.String{isNotWhiteSpace()},
 						},
 						keySecurityGroupIDs: schema.SetAttribute{
 							ElementType:   types.StringType,
 							Required:      true,
 							Description:   "AWS security group IDs for the cluster nodes. Changing this forces a new resource to be created.",
-							PlanModifiers: []planmodifier.Set{cloudClusterRequiresReplaceSet()},
+							PlanModifiers: []planmodifier.Set{setplanmodifier.RequiresReplace()},
 							Validators:    []validator.Set{setvalidator.SizeAtLeast(1)},
 						},
 						keyVMType: schema.StringAttribute{
@@ -296,7 +301,7 @@ func (r *awsCloudClusterResource) Schema(ctx context.Context, _ resource.SchemaR
 							Default:  stringdefault.StaticString(string(gqlcloudcluster.CCVmConfigDense)),
 							Description: fmt.Sprintf("VM type for the cluster. Changing this forces a new resource to be created. %s. "+
 								"`DENSE` is recommended for CCES.", possibleValues(cloudClusterVMTypes)),
-							PlanModifiers: []planmodifier.String{cloudClusterRequiresReplaceString()},
+							PlanModifiers: []planmodifier.String{cloudClusterVMTypeRequiresReplace},
 							Validators:    []validator.String{stringvalidator.OneOf(vmTypes...)},
 						},
 					},
@@ -333,11 +338,20 @@ func (r *awsCloudClusterResource) ValidateConfig(ctx context.Context, req resour
 	tflog.Trace(ctx, "awsCloudClusterResource.ValidateConfig")
 
 	var config awsCloudClusterModel
-	res.Diagnostics.Append(req.Config.Get(ctx, &config)...)
+	var vmConfig types.List
+	res.Diagnostics.Append(req.Config.GetAttribute(ctx, path.Root(keyAzResilient), &config.AZResilient)...)
+	res.Diagnostics.Append(req.Config.GetAttribute(ctx, path.Root(keyUsePlacementGroups), &config.UsePlacementGroups)...)
+	res.Diagnostics.Append(req.Config.GetAttribute(ctx, path.Root(keyVMConfig), &vmConfig)...)
 	if res.Diagnostics.HasError() {
 		return
 	}
-
+	// Decode only the networking block, and only when the block is known.
+	if elements := vmConfig.Elements(); len(elements) == 1 && !elements[0].IsUnknown() {
+		res.Diagnostics.Append(vmConfig.ElementsAs(ctx, &config.VMConfig, false)...)
+		if res.Diagnostics.HasError() {
+			return
+		}
+	}
 	res.Diagnostics.Append(validateAwsCloudClusterConfig(config)...)
 }
 
@@ -351,11 +365,18 @@ func (r *awsCloudClusterResource) ValidateConfig(ctx context.Context, req resour
 func validateAwsCloudClusterConfig(config awsCloudClusterModel) diag.Diagnostics {
 	var diags diag.Diagnostics
 
-	if len(config.VMConfig) == 0 || config.AZResilient.IsUnknown() {
+	if config.AZResilient.IsUnknown() {
+		return diags
+	}
+	azResilient := config.AZResilient.ValueBool()
+	if azResilient && config.UsePlacementGroups.ValueBool() {
+		diags.AddAttributeError(path.Root(keyUsePlacementGroups), "use_placement_groups not allowed",
+			"`use_placement_groups` must be false when `az_resilient` is true.")
+	}
+	if len(config.VMConfig) == 0 {
 		return diags
 	}
 	vm := config.VMConfig[0]
-	azResilient := config.AZResilient.ValueBool()
 
 	subnetAzKnown := !vm.SubnetAzConfig.IsUnknown()
 	hasSubnetAzConfigs := subnetAzKnown && !vm.SubnetAzConfig.IsNull() && len(vm.SubnetAzConfig.Elements()) > 0
@@ -370,10 +391,6 @@ func validateAwsCloudClusterConfig(config awsCloudClusterModel) diag.Diagnostics
 		if hasSubnet {
 			diags.AddAttributeError(path.Root(keyVMConfig), "subnet_id not allowed",
 				"`subnet_id` cannot be specified in `vm_config` when `az_resilient` is true, use `subnet_az_config` instead.")
-		}
-		if !config.UsePlacementGroups.IsUnknown() && config.UsePlacementGroups.ValueBool() {
-			diags.AddAttributeError(path.Root(keyUsePlacementGroups), "use_placement_groups not allowed",
-				"`use_placement_groups` must be false when `az_resilient` is true.")
 		}
 	} else {
 		if hasSubnetAzConfigs {
@@ -447,10 +464,13 @@ func (r *awsCloudClusterResource) Create(ctx context.Context, req resource.Creat
 		})
 	}
 
-	securityGroups := decodeCloudClusterStringSet(ctx, vm.SecurityGroupIDs, &res.Diagnostics)
-	dnsNameServers := decodeCloudClusterStringSet(ctx, cc.DNSNameServers, &res.Diagnostics)
-	dnsSearchDomains := decodeCloudClusterStringSet(ctx, cc.DNSSearchDomains, &res.Diagnostics)
-	ntpServers := decodeCloudClusterStringSet(ctx, cc.NTPServers, &res.Diagnostics)
+	securityGroups := decodeStringSetOrNil(ctx, vm.SecurityGroupIDs, &res.Diagnostics)
+	dnsNameServers := decodeStringSetOrNil(ctx, cc.DNSNameServers, &res.Diagnostics)
+	dnsSearchDomains := decodeStringSetOrNil(ctx, cc.DNSSearchDomains, &res.Diagnostics)
+	if dnsSearchDomains == nil {
+		dnsSearchDomains = []string{}
+	}
+	ntpServers := decodeStringSetOrNil(ctx, cc.NTPServers, &res.Diagnostics)
 	if res.Diagnostics.HasError() {
 		return
 	}
@@ -540,44 +560,9 @@ func (r *awsCloudClusterResource) Read(ctx context.Context, req resource.ReadReq
 		return
 	}
 
-	// The blocks are missing from the state of an imported cluster, RSC can't
-	// return most of what they hold. The values RSC can return are read below,
-	// and the rest is adopted from the configuration by the plan modifiers.
-	imported := cloudClusterIsImported(ctx, req.Private)
-	if len(state.ClusterConfig) == 0 || len(state.VMConfig) == 0 {
-		if !imported {
-			res.Diagnostics.Append(cloudClusterCheckBlocks(len(state.ClusterConfig), len(state.VMConfig))...)
-			return
-		}
-		state.ClusterConfig = []awsClusterConfigModel{{
-			cloudClusterCommonConfigModel: cloudClusterCommonConfigModel{
-				ClusterName:                 types.StringNull(),
-				AdminEmail:                  types.StringNull(),
-				AdminPassword:               types.StringNull(),
-				NumNodes:                    types.Int64Null(),
-				DNSNameServers:              types.SetNull(types.StringType),
-				DNSSearchDomains:            types.SetNull(types.StringType),
-				NTPServers:                  types.SetNull(types.StringType),
-				KeepClusterOnFailure:        types.BoolNull(),
-				ForceClusterDeleteOnDestroy: types.BoolValue(false),
-				Timezone:                    types.StringNull(),
-				Location:                    types.StringNull(),
-			},
-			BucketName:            types.StringNull(),
-			EnableImmutability:    types.BoolNull(),
-			DynamicScalingEnabled: types.BoolNull(),
-		}}
-		state.VMConfig = []awsVMConfigModel{{
-			CDMVersion:          types.StringNull(),
-			CDMProduct:          types.StringNull(),
-			InstanceType:        types.StringNull(),
-			InstanceProfileName: types.StringNull(),
-			VPCID:               types.StringNull(),
-			SubnetID:            types.StringNull(),
-			SecurityGroupIDs:    types.SetNull(types.StringType),
-			VMType:              types.StringNull(),
-			SubnetAzConfig:      types.ListNull(cloudClusterSubnetAzObjectType),
-		}}
+	res.Diagnostics.Append(cloudClusterCheckBlocks(len(state.ClusterConfig), len(state.VMConfig))...)
+	if res.Diagnostics.HasError() {
+		return
 	}
 
 	timeout, diags := state.Timeouts.Read(ctx, defaultCloudClusterReadTimeout)
@@ -594,27 +579,6 @@ func (r *awsCloudClusterResource) Read(ctx context.Context, req resource.ReadReq
 		return
 	}
 
-	// After an import, the create-time inputs are read from the configuration
-	// RSC recorded when the cluster was created. Values which aren't recorded
-	// are left null and adopted from the configuration by the plan modifiers.
-	if imported && state.CloudAccountID.IsNull() {
-		provisionConfig, err := cloudcluster.Wrap(polarisClient).ProvisionConfig(ctx, id)
-		switch {
-		case errors.Is(err, graphql.ErrNotFound):
-			res.Diagnostics.AddWarning("Cloud cluster create configuration not found",
-				"RSC has no record of how the cloud cluster was created, the create-time values are taken from the configuration.")
-		case err != nil:
-			res.Diagnostics.AddError("Failed to read the cloud cluster create configuration", err.Error())
-			return
-		case provisionConfig.AWS == nil:
-			res.Diagnostics.AddError("Cloud cluster is not an AWS cloud cluster",
-				fmt.Sprintf("Cloud cluster %q is an %s cloud cluster.", id, provisionConfig.Vendor))
-			return
-		default:
-			awsCloudClusterFromProvisionConfig(*provisionConfig.AWS, &state)
-		}
-	}
-
 	_, err = cluster.Wrap(polarisClient).Cluster(ctx, id)
 	if errors.Is(err, graphql.ErrNotFound) {
 		res.State.RemoveResource(ctx)
@@ -625,26 +589,12 @@ func (r *awsCloudClusterResource) Read(ctx context.Context, req resource.ReadReq
 		return
 	}
 
-	// vm_config.cdm_version is a create-time input and is deliberately not
-	// refreshed from the installed version, that would plan a replacement of
-	// the cluster after an upgrade outside of Terraform. After an import it's
-	// left null and adopted from the configuration, the installed version may
-	// differ from the version the cluster was created with.
-	vm := &state.VMConfig[0]
-	// SDKv2 stored an empty string for an unset optional string.
-	if vm.SubnetID.ValueString() == "" {
-		vm.SubnetID = types.StringNull()
-	}
-
+	// Do not refresh the original CDM version or image from the installed version.
 	res.Diagnostics.Append(cloudClusterReadNetwork(ctx, gqlcluster.Wrap(polarisClient.GQL), id,
 		&state.ClusterConfig[0].cloudClusterCommonConfigModel)...)
 	if res.Diagnostics.HasError() {
 		return
 	}
-
-	// Write-only attributes must be null in state.
-	state.ClusterConfig[0].AdminEmail = types.StringNull()
-	state.ClusterConfig[0].AdminPassword = types.StringNull()
 
 	res.Diagnostics.Append(res.State.Set(ctx, &state)...)
 	if res.Diagnostics.HasError() {
@@ -700,10 +650,6 @@ func (r *awsCloudClusterResource) Update(ctx context.Context, req resource.Updat
 		plan.AZResilient = types.BoolNull()
 	}
 
-	// The configured values are adopted into the state by this update, the
-	// cluster is no longer treated as imported.
-	res.Diagnostics.Append(res.Private.SetKey(ctx, cloudClusterImportedKey, nil)...)
-
 	// Write-only attributes must be null in state.
 	plan.ClusterConfig[0].AdminEmail = types.StringNull()
 	plan.ClusterConfig[0].AdminPassword = types.StringNull()
@@ -747,18 +693,63 @@ func (r *awsCloudClusterResource) Delete(ctx context.Context, req resource.Delet
 func (r *awsCloudClusterResource) ImportState(ctx context.Context, req resource.ImportStateRequest, res *resource.ImportStateResponse) {
 	tflog.Trace(ctx, "awsCloudClusterResource.ImportState")
 
-	cloudClusterImportState(ctx, req, res)
+	resource.ImportStatePassthroughWithIdentity(ctx, path.Root(keyID), path.Root(keyID), req, res)
+	if res.Diagnostics.HasError() {
+		return
+	}
+
+	var id types.String
+	res.Diagnostics.Append(res.State.GetAttribute(ctx, path.Root(keyID), &id)...)
+	if res.Diagnostics.HasError() {
+		return
+	}
+	clusterID, err := uuid.Parse(id.ValueString())
+	if err != nil {
+		res.Diagnostics.AddError("Invalid cloud cluster ID", err.Error())
+		return
+	}
+
+	polarisClient, err := r.client.polaris()
+	if err != nil {
+		res.Diagnostics.AddError("RSC client error", err.Error())
+		return
+	}
+	recorded, err := cloudcluster.Wrap(polarisClient).ProvisionConfig(ctx, clusterID)
+	switch {
+	case errors.Is(err, graphql.ErrNotFound):
+		res.Diagnostics.AddError("Cloud cluster create configuration not found",
+			"Import requires the original RSC create configuration to avoid replacing the cluster.")
+		return
+	case err != nil:
+		res.Diagnostics.AddError("Failed to read the cloud cluster create configuration", err.Error())
+		return
+	case recorded.AWS == nil:
+		res.Diagnostics.AddError("Cloud cluster is not an AWS cloud cluster",
+			fmt.Sprintf("Cloud cluster %q is a %s cloud cluster.", clusterID, recorded.Vendor))
+		return
+	}
+
+	state, diags := awsCloudClusterFromProvisionConfig(ctx, id, *recorded.AWS)
+	res.Diagnostics.Append(diags...)
+	if res.Diagnostics.HasError() {
+		return
+	}
+	res.Diagnostics.Append(res.State.Set(ctx, &state)...)
+	if !res.Diagnostics.HasError() && res.Identity != nil {
+		res.Diagnostics.Append(res.Identity.SetAttribute(ctx, path.Root(keyID), id)...)
+	}
 }
 
-// awsCloudClusterFromProvisionConfig sets the create-time inputs of an imported
-// AWS cloud cluster from the configuration RSC recorded when the cluster was
-// created. RSC leaves values holding the zero value of their type out of the
-// recording, so an empty optional string is set to null, which is what a
-// configuration leaving it out plans. The VM type is only set when RSC
-// recorded it, STANDARD is the zero value and can't be told apart from a
-// missing value. The CDM version is not set, the cluster may have been
-// upgraded since it was created.
-func awsCloudClusterFromProvisionConfig(config cloudcluster.AwsProvisionConfig, state *awsCloudClusterModel) {
+// awsCloudClusterFromProvisionConfig builds the state from the original
+// create request. Read refreshes the mutable settings after import.
+func awsCloudClusterFromProvisionConfig(ctx context.Context, id types.String, config cloudcluster.AwsProvisionConfig) (awsCloudClusterModel, diag.Diagnostics) {
+	var diags diag.Diagnostics
+	if config.CloudAccountID == uuid.Nil || config.CDMVersion == "" || config.ClusterConfig.ClusterName == "" ||
+		config.ClusterConfig.NumNodes < 1 || config.BucketName == "" || config.VPC == "" ||
+		config.InstanceProfileName == "" || len(config.SecurityGroups) == 0 {
+		diags.AddError("Cannot import AWS cloud cluster", "The RSC create record is missing required cluster or VM settings.")
+		return awsCloudClusterModel{}, diags
+	}
 	optional := func(value string) types.String {
 		if value == "" {
 			return types.StringNull()
@@ -766,40 +757,65 @@ func awsCloudClusterFromProvisionConfig(config cloudcluster.AwsProvisionConfig, 
 		return types.StringValue(value)
 	}
 
-	state.CloudAccountID = types.StringValue(config.CloudAccountID.String())
-	state.Region = types.StringValue(config.Region.Name())
-	state.UsePlacementGroups = types.BoolValue(config.UsePlacementGroups)
-	state.AZResilient = types.BoolValue(config.IsAzResilient)
-
-	cc := &state.ClusterConfig[0]
-	cc.NumNodes = types.Int64Value(int64(config.ClusterConfig.NumNodes))
-	cc.KeepClusterOnFailure = types.BoolValue(config.KeepClusterOnFailure)
-	cc.BucketName = types.StringValue(config.BucketName)
-	cc.EnableImmutability = types.BoolValue(config.EnableImmutability)
-	cc.DynamicScalingEnabled = types.BoolValue(config.ClusterConfig.DynamicScalingEnabled)
-
-	vm := &state.VMConfig[0]
-	vm.CDMProduct = optional(config.CDMProduct)
-	vm.InstanceType = types.StringValue(string(config.InstanceType))
-	vm.InstanceProfileName = types.StringValue(config.InstanceProfileName)
-	vm.VPCID = types.StringValue(config.VPC)
-	vm.SubnetID = optional(config.Subnet)
-	securityGroups := make([]attr.Value, 0, len(config.SecurityGroups))
-	for _, sg := range config.SecurityGroups {
-		securityGroups = append(securityGroups, types.StringValue(sg))
-	}
-	vm.SecurityGroupIDs = types.SetValueMust(types.StringType, securityGroups)
-	if config.VMTypeKnown {
-		vm.VMType = types.StringValue(string(config.VMType))
-	}
-	if len(config.SubnetAzConfigs) > 0 {
-		elems := make([]attr.Value, 0, len(config.SubnetAzConfigs))
-		for _, subnetAz := range config.SubnetAzConfigs {
-			elems = append(elems, types.ObjectValueMust(cloudClusterSubnetAzObjectType.AttrTypes, map[string]attr.Value{
-				keyAvailabilityZone: types.StringValue(subnetAz.AvailabilityZone),
-				keySubnet:           types.StringValue(subnetAz.Subnet),
-			}))
+	// An empty nested block list is distinct from a null attribute.
+	azs := make([]cloudClusterSubnetAzConfigModel, 0, len(config.SubnetAzConfigs))
+	for _, az := range config.SubnetAzConfigs {
+		if az.Subnet == "" || az.AvailabilityZone == "" {
+			diags.AddError("Cannot import AWS cloud cluster", "RSC recorded an incomplete subnet and availability zone pair.")
+			return awsCloudClusterModel{}, diags
 		}
-		vm.SubnetAzConfig = types.ListValueMust(cloudClusterSubnetAzObjectType, elems)
+		azs = append(azs, cloudClusterSubnetAzConfigModel{
+			AvailabilityZone: types.StringValue(az.AvailabilityZone),
+			Subnet:           types.StringValue(az.Subnet),
+		})
 	}
+	subnetAzs, d := types.ListValueFrom(ctx, cloudClusterSubnetAzObjectType, azs)
+	diags.Append(d...)
+	dnsServers, d := types.SetValueFrom(ctx, types.StringType, config.ClusterConfig.DNSNameServers)
+	diags.Append(d...)
+	searchDomains, d := types.SetValueFrom(ctx, types.StringType, config.ClusterConfig.DNSSearchDomains)
+	diags.Append(d...)
+	ntpServers, d := types.SetValueFrom(ctx, types.StringType, config.ClusterConfig.NTPServers)
+	diags.Append(d...)
+	securityGroups, d := types.SetValueFrom(ctx, types.StringType, config.SecurityGroups)
+	diags.Append(d...)
+	vmType := types.StringNull()
+	if config.VMTypeKnown {
+		vmType = types.StringValue(string(config.VMType))
+	}
+	state := awsCloudClusterModel{
+		ID:                 id,
+		CloudAccountID:     types.StringValue(config.CloudAccountID.String()),
+		Region:             types.StringValue(config.Region.Name()),
+		UsePlacementGroups: types.BoolValue(config.UsePlacementGroups),
+		AZResilient:        types.BoolValue(config.IsAzResilient),
+		ClusterConfig: []awsClusterConfigModel{{
+			cloudClusterCommonConfigModel: cloudClusterCommonConfigModel{
+				ClusterName:                 types.StringValue(config.ClusterConfig.ClusterName),
+				NumNodes:                    types.Int64Value(int64(config.ClusterConfig.NumNodes)),
+				DNSNameServers:              dnsServers,
+				DNSSearchDomains:            searchDomains,
+				NTPServers:                  ntpServers,
+				KeepClusterOnFailure:        types.BoolValue(config.KeepClusterOnFailure),
+				ForceClusterDeleteOnDestroy: types.BoolValue(false),
+			},
+			BucketName:            types.StringValue(config.BucketName),
+			EnableImmutability:    types.BoolValue(config.EnableImmutability),
+			DynamicScalingEnabled: types.BoolValue(config.ClusterConfig.DynamicScalingEnabled),
+		}},
+		VMConfig: []awsVMConfigModel{{
+			CDMVersion:          types.StringValue(config.CDMVersion),
+			CDMProduct:          optional(config.CDMProduct),
+			InstanceType:        types.StringValue(string(config.InstanceType)),
+			InstanceProfileName: types.StringValue(config.InstanceProfileName),
+			VPCID:               types.StringValue(config.VPC),
+			SubnetID:            optional(config.Subnet),
+			SecurityGroupIDs:    securityGroups,
+			VMType:              vmType,
+			SubnetAzConfig:      subnetAzs,
+		}},
+		Timeouts: timeouts.Value{Object: types.ObjectNull(map[string]attr.Type{"create": types.StringType, "read": types.StringType})},
+	}
+	diags.Append(validateAwsCloudClusterConfig(state)...)
+	return state, diags
 }

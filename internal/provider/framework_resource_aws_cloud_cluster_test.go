@@ -139,59 +139,6 @@ func TestValidateAwsCloudClusterConfig(t *testing.T) {
 	}
 }
 
-// TestCloudClusterRequiresReplace tests the decision which protects running
-// clusters from being replaced.
-func TestCloudClusterRequiresReplace(t *testing.T) {
-	str := func(s string) attr.Value { return types.StringValue(s) }
-	set := func(elements ...string) attr.Value {
-		values := make([]attr.Value, 0, len(elements))
-		for _, s := range elements {
-			values = append(values, types.StringValue(s))
-		}
-		return types.SetValueMust(types.StringType, values)
-	}
-
-	tests := []struct {
-		name     string
-		imported bool
-		state    attr.Value
-		plan     attr.Value
-		want     bool
-	}{
-		{name: "real change", state: str("a"), plan: str("b"), want: true},
-		{name: "empty string state, null plan", state: str(""), plan: types.StringNull(), want: false},
-		{name: "null state, empty string plan", state: types.StringNull(), plan: str(""), want: false},
-		{name: "null state, configured plan", state: types.StringNull(), plan: str("a"), want: true},
-		{name: "configured state, null plan", state: str("a"), plan: types.StringNull(), want: true},
-		{name: "unknown plan", state: str("a"), plan: types.StringUnknown(), want: true},
-		{name: "null bool state, false plan", state: types.BoolNull(), plan: types.BoolValue(false), want: false},
-		{name: "false state, true plan", state: types.BoolValue(false), plan: types.BoolValue(true), want: true},
-		{name: "true state, false plan", state: types.BoolValue(true), plan: types.BoolValue(false), want: true},
-		{name: "null number state, configured plan", state: types.Int64Null(), plan: types.Int64Value(3), want: true},
-		{name: "number change", state: types.Int64Value(3), plan: types.Int64Value(4), want: true},
-		{name: "empty set state, null plan", state: set(), plan: types.SetNull(types.StringType), want: false},
-		{name: "set change", state: set("a"), plan: set("a", "b"), want: true},
-		{name: "empty list state, null plan", state: types.ListValueMust(types.StringType, nil), plan: types.ListNull(types.StringType), want: false},
-		{name: "imported adopts a string", imported: true, state: types.StringNull(), plan: str("a"), want: false},
-		{name: "imported adopts a bool", imported: true, state: types.BoolNull(), plan: types.BoolValue(true), want: false},
-		{name: "imported adopts a number", imported: true, state: types.Int64Null(), plan: types.Int64Value(3), want: false},
-		{name: "imported adopts a set", imported: true, state: types.SetNull(types.StringType), plan: set("a"), want: false},
-		{name: "imported adopts an unknown", imported: true, state: types.StringNull(), plan: types.StringUnknown(), want: false},
-		{name: "imported with a state value still replaces", imported: true, state: str("a"), plan: str("b"), want: true},
-		{name: "imported with a recorded false still replaces", imported: true, state: types.BoolValue(false), plan: types.BoolValue(true), want: true},
-		{name: "imported with a recorded empty set still replaces", imported: true, state: set(), plan: set("a"), want: true},
-		{name: "not imported null state still replaces", state: types.StringNull(), plan: str("a"), want: true},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			if got := cloudClusterRequiresReplace(tt.imported, tt.state, tt.plan); got != tt.want {
-				t.Errorf("cloudClusterRequiresReplace() = %v, want %v", got, tt.want)
-			}
-		})
-	}
-}
-
 // TestAwsCloudClusterMoveState builds states shaped like the ones the SDKv2
 // resource stored, runs them through the state mover and checks that the
 // result decodes into the model, which also verifies that the embedded common
@@ -200,7 +147,7 @@ func TestAwsCloudClusterMoveState(t *testing.T) {
 	ctx := context.Background()
 
 	r := &awsCloudClusterResource{prefix: keyRubrik}
-	mover := r.moveStateV0()
+	mover := r.moveState(0)
 
 	var schemaRes fwresource.SchemaResponse
 	r.Schema(ctx, fwresource.SchemaRequest{}, &schemaRes)
@@ -289,8 +236,8 @@ func TestAwsCloudClusterMoveState(t *testing.T) {
 			name:   "current SDKv2 state",
 			source: current,
 			check: func(t *testing.T, got awsCloudClusterModel) {
-				if !got.AZResilient.IsNull() {
-					t.Errorf("az_resilient = %v, want null", got.AZResilient)
+				if got.AZResilient != types.BoolValue(false) {
+					t.Errorf("az_resilient = %v, want false", got.AZResilient)
 				}
 				if got.UsePlacementGroups.ValueBool() || got.UsePlacementGroups.IsNull() {
 					t.Errorf("use_placement_groups = %v, want false", got.UsePlacementGroups)
@@ -372,6 +319,37 @@ func TestAwsCloudClusterMoveState(t *testing.T) {
 			var got awsCloudClusterModel
 			if diags := res.TargetState.Get(ctx, &got); diags.HasError() {
 				t.Fatalf("failed to decode the target state: %v", diags)
+			}
+			upgrader := r.UpgradeState(ctx)[0]
+			upgrade := fwresource.UpgradeStateResponse{
+				State: tfsdk.State{Schema: schemaRes.Schema},
+			}
+			upgrader.StateUpgrader(ctx, fwresource.UpgradeStateRequest{State: req.SourceState}, &upgrade)
+			if upgrade.Diagnostics.HasError() {
+				t.Fatal(upgrade.Diagnostics)
+			}
+			if !upgrade.State.Raw.Equal(res.TargetState.Raw) {
+				t.Fatal("same-address upgrade differs from the v0 move")
+			}
+
+			moveV1 := r.moveState(1)
+			v1Source := tfsdk.State{Schema: *moveV1.SourceSchema, Raw: upgrade.State.Raw}
+			v1Move := fwresource.MoveStateResponse{TargetState: tfsdk.State{Schema: schemaRes.Schema}}
+			moveV1.StateMover(ctx, fwresource.MoveStateRequest{
+				SourceProviderAddress: "registry.terraform.io/rubrikinc/rubrik",
+				SourceTypeName:        req.SourceTypeName,
+				SourceSchemaVersion:   1,
+				SourceState:           &v1Source,
+			}, &v1Move)
+			if v1Move.Diagnostics.HasError() {
+				t.Fatal(v1Move.Diagnostics)
+			}
+			if !v1Move.TargetState.Raw.Equal(upgrade.State.Raw) {
+				t.Fatal("moving Framework v1 state changed it")
+			}
+
+			if !got.ClusterConfig[0].DNSSearchDomains.Equal(tt.source.ClusterConfig[0].DNSSearchDomains) {
+				t.Errorf("dns_search_domains = %v, want %v", got.ClusterConfig[0].DNSSearchDomains, tt.source.ClusterConfig[0].DNSSearchDomains)
 			}
 			if got.ID != tt.source.ID {
 				t.Errorf("id = %v, want %v", got.ID, tt.source.ID)
@@ -473,6 +451,7 @@ func awsCloudClusterTestConfig(prefix, clusterSettings string) string {
 
 			vm_config {
 				cdm_version           = var.cdm_version
+				vm_type               = "DENSE"
 				instance_type         = var.instance_type
 				instance_profile_name = var.instance_profile_name
 				vpc_id                = var.vpc_id
@@ -541,7 +520,7 @@ func TestAccAwsCloudClusterResource(t *testing.T) {
 	// rather than an empty plan.
 	importPlanChecks := resource.ImportPlanChecks{
 		PreApply: []plancheck.PlanCheck{
-			plancheck.ExpectResourceAction("rubrik_aws_cloud_cluster.cluster", plancheck.ResourceActionUpdate),
+			cloudClusterImportPlanCheck{address: "rubrik_aws_cloud_cluster.cluster"},
 		},
 	}
 
@@ -593,36 +572,25 @@ func TestAccAwsCloudClusterResource(t *testing.T) {
 		}, {
 			// Terraform import.
 			ResourceName:      "rubrik_aws_cloud_cluster.cluster",
-			ConfigVariables:   vars,
+			ConfigVariables:   updatedVars,
 			ImportStateKind:   resource.ImportCommandWithID,
 			ImportState:       true,
 			ImportStateVerify: true,
 			ImportStateVerifyIgnore: []string{
-				// Write-only attributes are never stored in the state.
-				keyClusterConfig + ".0." + keyAdminEmail,
-				keyClusterConfig + ".0." + keyAdminPassword,
-				// A provider side setting, not stored in RSC.
-				keyClusterConfig + ".0." + keyForceClusterDeleteOnDestroy,
-				// Not recorded by RSC, adopted from the configuration after an
-				// import: the cluster may have been upgraded since it was created.
-				keyVMConfig + ".0." + keyCDMVersion,
-				// Not recorded by RSC for the STANDARD VM type, adopted from the
-				// configuration after an import.
+				// RSC may omit the VM type; in that case the first apply records it.
 				keyVMConfig + ".0." + keyVMType,
-				// Not part of the cluster.
-				keyTimeouts,
 			},
 		}, {
 			// import {} block with id attribute.
 			ResourceName:     "rubrik_aws_cloud_cluster.cluster",
-			ConfigVariables:  vars,
+			ConfigVariables:  updatedVars,
 			ImportStateKind:  resource.ImportBlockWithID,
 			ImportState:      true,
 			ImportPlanChecks: importPlanChecks,
 		}, {
 			// import {} block with identity attribute.
 			ResourceName:     "rubrik_aws_cloud_cluster.cluster",
-			ConfigVariables:  vars,
+			ConfigVariables:  updatedVars,
 			ImportStateKind:  resource.ImportBlockWithResourceIdentity,
 			ImportState:      true,
 			ImportPlanChecks: importPlanChecks,
@@ -661,7 +629,7 @@ func TestAccAwsCloudClusterResource_FrameworkMigration(t *testing.T) {
 			ExternalProviders: map[string]resource.ExternalProvider{
 				"rubrik": {
 					Source:            "rubrikinc/rubrik",
-					VersionConstraint: "1.12.0",
+					VersionConstraint: "1.13.1",
 				},
 			},
 			Config:          conf,

@@ -84,6 +84,8 @@ This resource creates a Rubrik Cloud Data Management (CDM) cluster with elastic 
 in GCP using the specified configuration. The cluster will be deployed with the specified
 number of nodes, instance types, and network configuration.
 
+Exactly one ´cluster_config´ and one ´vm_config´ block are required.
+
 ~> **Note:** This resource creates actual GCP infrastructure. Destroying the
    resource will attempt to clean up the created resources, but manual cleanup
    may be required.

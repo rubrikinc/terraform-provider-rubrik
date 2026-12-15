@@ -24,9 +24,11 @@ import (
 	"context"
 	"strings"
 
+	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
+	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-log/tflog"
 	gqlcloudcluster "github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/graphql/cloudcluster"
@@ -47,116 +49,155 @@ type azureCloudClusterMoveSourceModel struct {
 func (r *azureCloudClusterResource) MoveState(ctx context.Context) []resource.StateMover {
 	tflog.Trace(ctx, "azureCloudClusterResource.MoveState")
 
-	return []resource.StateMover{
-		r.moveStateV0(),
-	}
+	return []resource.StateMover{r.moveState(0), r.moveState(1)}
 }
 
-// moveStateV0 moves v0 state from the polaris_azure_cloud_cluster resource in
-// the rubrikinc/polaris provider to the rubrik_azure_cloud_cluster resource.
-// The SourceSchema is frozen at the SDKv2 schema, which has always been version
-// 0. State created by older releases can lack attributes added later, e.g.
-// timezone, location, az_resilient and subnet_az_config, these decode as null.
-func (r *azureCloudClusterResource) moveStateV0() resource.StateMover {
-	stringRequired := schema.StringAttribute{Required: true}
-
+func (r *azureCloudClusterResource) moveState(version int64) resource.StateMover {
 	return resource.StateMover{
-		SourceSchema: &schema.Schema{
-			Attributes: map[string]schema.Attribute{
-				keyID:             schema.StringAttribute{Computed: true},
-				keyCloudAccountID: stringRequired,
-				keyAzResilient:    schema.BoolAttribute{Optional: true, Computed: true},
-			},
-			Blocks: map[string]schema.Block{
-				keyClusterConfig: schema.ListNestedBlock{
-					NestedObject: schema.NestedBlockObject{Attributes: cloudClusterMoveSourceCommonConfigAttributes()},
-				},
-				keyVMConfig: schema.ListNestedBlock{
-					NestedObject: schema.NestedBlockObject{
-						Attributes: map[string]schema.Attribute{
-							keyCDMVersion:                      stringRequired,
-							keyCDMProduct:                      schema.StringAttribute{Computed: true},
-							keyInstanceType:                    stringRequired,
-							keyResourceGroupName:               stringRequired,
-							keyStorageAccountName:              stringRequired,
-							keyContainerName:                   stringRequired,
-							keyEnableImmutability:              schema.BoolAttribute{Required: true},
-							keyUserAssignedManagedIdentityName: stringRequired,
-							keyRegion:                          stringRequired,
-							keyNetworkResourceGroup:            stringRequired,
-							keyVnetResourceGroup:               stringRequired,
-							keySubnet:                          schema.StringAttribute{Optional: true},
-							keyVnet:                            stringRequired,
-							keyNetworkSecurityGroup:            stringRequired,
-							keyNetworkSecurityResourceGroup:    stringRequired,
-							keyVMType:                          schema.StringAttribute{Optional: true},
-							keyAvailabilityZone:                schema.StringAttribute{Optional: true},
-						},
-						Blocks: map[string]schema.Block{
-							keySubnetAzConfigs: cloudClusterMoveSourceSubnetAzBlock(),
-						},
-					},
-				},
-				keyTimeouts: cloudClusterMoveSourceTimeoutsBlock(),
-			},
-		},
+		SourceSchema: azureCloudClusterSourceSchema(version),
 		StateMover: func(ctx context.Context, req resource.MoveStateRequest, res *resource.MoveStateResponse) {
-			tflog.Trace(ctx, "azureCloudClusterResource.moveStateV0")
+			tflog.Trace(ctx, "azureCloudClusterResource.moveState")
 
-			if !strings.HasSuffix(req.SourceProviderAddress, "rubrikinc/polaris") &&
-				!strings.HasSuffix(req.SourceProviderAddress, "rubrikinc/rubrik") {
-				return
-			}
-			if req.SourceTypeName != keyPolaris+"_"+keyAzureCloudCluster {
-				return
-			}
-			if req.SourceSchemaVersion != 0 {
+			fromRubrik := strings.HasSuffix(req.SourceProviderAddress, "rubrikinc/rubrik")
+			fromPolaris := strings.HasSuffix(req.SourceProviderAddress, "rubrikinc/polaris")
+			if req.SourceTypeName != keyPolaris+"_"+keyAzureCloudCluster || req.SourceSchemaVersion != version ||
+				(!fromRubrik && !(fromPolaris && version == 0)) {
 				return
 			}
 
-			var source azureCloudClusterMoveSourceModel
-			res.Diagnostics.Append(req.SourceState.Get(ctx, &source)...)
+			var target azureCloudClusterModel
+			if version == 0 {
+				upgraded, diags := azureCloudClusterUpgradeV0(ctx, req.SourceState)
+				res.Diagnostics.Append(diags...)
+				target = upgraded
+			} else {
+				res.Diagnostics.Append(req.SourceState.Get(ctx, &target)...)
+			}
 			if res.Diagnostics.HasError() {
 				return
 			}
-
-			target := azureCloudClusterModel{
-				ID:             source.ID,
-				CloudAccountID: source.CloudAccountID,
-				AZResilient:    source.AZResilient,
-				ClusterConfig:  source.ClusterConfig,
-				VMConfig:       source.VMConfig,
-				Timeouts:       cloudClusterMoveTimeouts(source.Timeouts),
-			}
-
-			// Map SDKv2 unset values to Framework values and drop any admin
-			// credentials persisted before those fields became write-only.
-			for i := range target.ClusterConfig {
-				cc := &target.ClusterConfig[i]
-				cc.AdminEmail = types.StringNull()
-				cc.AdminPassword = types.StringNull()
-				if cc.ForceClusterDeleteOnDestroy.IsNull() {
-					cc.ForceClusterDeleteOnDestroy = types.BoolValue(false)
-				}
-			}
-
-			for i := range target.VMConfig {
-				vm := &target.VMConfig[i]
-				if vm.Subnet.ValueString() == "" {
-					vm.Subnet = types.StringNull()
-				}
-				if vm.AvailabilityZone.ValueString() == "" {
-					vm.AvailabilityZone = types.StringNull()
-				}
-				if vm.VMType.ValueString() == "" {
-					vm.VMType = types.StringValue(string(gqlcloudcluster.CCVmConfigDense))
-				}
-			}
-
 			res.Diagnostics.Append(res.TargetState.Set(ctx, &target)...)
 			if !res.Diagnostics.HasError() && res.TargetIdentity != nil {
 				res.Diagnostics.Append(res.TargetIdentity.SetAttribute(ctx, path.Root(keyID), target.ID)...)
 			}
 		},
 	}
+}
+
+func (r *azureCloudClusterResource) UpgradeState(ctx context.Context) map[int64]resource.StateUpgrader {
+	tflog.Trace(ctx, "azureCloudClusterResource.UpgradeState")
+
+	return map[int64]resource.StateUpgrader{
+		0: {
+			PriorSchema: azureCloudClusterSourceSchema(0),
+			StateUpgrader: func(ctx context.Context, req resource.UpgradeStateRequest, res *resource.UpgradeStateResponse) {
+				state, diags := azureCloudClusterUpgradeV0(ctx, req.State)
+				res.Diagnostics.Append(diags...)
+				if !res.Diagnostics.HasError() {
+					res.Diagnostics.Append(res.State.Set(ctx, &state)...)
+				}
+			},
+		},
+	}
+}
+
+// azureCloudClusterSourceSchema decodes the frozen v0 (SDKv2) and v1
+// (Framework) state shapes. Their only type-level difference is timeouts.default.
+// Do not derive these schemas from the resource's current schema.
+func azureCloudClusterSourceSchema(version int64) *schema.Schema {
+	stringRequired := schema.StringAttribute{Required: true}
+
+	return &schema.Schema{
+		Version: version,
+		Attributes: map[string]schema.Attribute{
+			keyID:             schema.StringAttribute{Computed: true},
+			keyCloudAccountID: stringRequired,
+			keyAzResilient:    schema.BoolAttribute{Optional: true, Computed: true},
+		},
+		Blocks: map[string]schema.Block{
+			keyClusterConfig: schema.ListNestedBlock{
+				NestedObject: schema.NestedBlockObject{Attributes: cloudClusterMoveSourceCommonConfigAttributes()},
+			},
+			keyVMConfig: schema.ListNestedBlock{
+				NestedObject: schema.NestedBlockObject{
+					Attributes: map[string]schema.Attribute{
+						keyCDMVersion:                      stringRequired,
+						keyCDMProduct:                      schema.StringAttribute{Computed: true},
+						keyInstanceType:                    stringRequired,
+						keyResourceGroupName:               stringRequired,
+						keyStorageAccountName:              stringRequired,
+						keyContainerName:                   stringRequired,
+						keyEnableImmutability:              schema.BoolAttribute{Required: true},
+						keyUserAssignedManagedIdentityName: stringRequired,
+						keyRegion:                          stringRequired,
+						keyNetworkResourceGroup:            stringRequired,
+						keyVnetResourceGroup:               stringRequired,
+						keySubnet:                          schema.StringAttribute{Optional: true},
+						keyVnet:                            stringRequired,
+						keyNetworkSecurityGroup:            stringRequired,
+						keyNetworkSecurityResourceGroup:    stringRequired,
+						keyVMType:                          schema.StringAttribute{Optional: true},
+						keyAvailabilityZone:                schema.StringAttribute{Optional: true},
+					},
+					Blocks: map[string]schema.Block{
+						keySubnetAzConfigs: cloudClusterMoveSourceSubnetAzBlock(),
+					},
+				},
+			},
+			keyTimeouts: cloudClusterMoveSourceTimeoutsBlock(version),
+		},
+	}
+}
+
+// azureCloudClusterUpgradeV0 normalizes legacy state for both upgrades and moves.
+func azureCloudClusterUpgradeV0(ctx context.Context, state *tfsdk.State) (azureCloudClusterModel, diag.Diagnostics) {
+	var source azureCloudClusterMoveSourceModel
+	diags := state.Get(ctx, &source)
+	if diags.HasError() {
+		return azureCloudClusterModel{}, diags
+	}
+	target := azureCloudClusterModel{
+		ID:             source.ID,
+		CloudAccountID: source.CloudAccountID,
+		AZResilient:    source.AZResilient,
+		ClusterConfig:  source.ClusterConfig,
+		VMConfig:       source.VMConfig,
+		Timeouts:       cloudClusterMoveTimeouts(source.Timeouts),
+	}
+
+	if target.AZResilient.IsNull() {
+		target.AZResilient = types.BoolValue(false)
+	}
+
+	// Map SDKv2 unset values to Framework values and drop any admin
+	// credentials persisted before those fields became write-only.
+	for i := range target.ClusterConfig {
+		cc := &target.ClusterConfig[i]
+		cc.AdminEmail = types.StringNull()
+		cc.AdminPassword = types.StringNull()
+		if cc.ForceClusterDeleteOnDestroy.IsNull() {
+			cc.ForceClusterDeleteOnDestroy = types.BoolValue(false)
+		}
+	}
+
+	for i := range target.VMConfig {
+		vm := &target.VMConfig[i]
+		if vm.Subnet.ValueString() == "" {
+			vm.Subnet = types.StringNull()
+		}
+		if vm.AvailabilityZone.ValueString() == "" {
+			vm.AvailabilityZone = types.StringNull()
+		}
+		if vm.SubnetAzConfig.IsNull() {
+			vm.SubnetAzConfig = types.ListValueMust(cloudClusterSubnetAzObjectType, nil)
+		}
+		if vm.CDMVersion.ValueString() == "" {
+			diags.AddError("Cannot upgrade cloud cluster state", "The legacy state has no CDM version.")
+		}
+		if vm.VMType.ValueString() == "" {
+			vm.VMType = types.StringValue(string(gqlcloudcluster.CCVmConfigDense))
+		}
+	}
+
+	return target, diags
 }

@@ -493,6 +493,7 @@ func (v isEmailAddressValidator) ValidateString(_ context.Context, req validator
 		return
 	}
 
+	// Keep the SDKv2 email syntax during migration, including display names.
 	if _, err := mail.ParseAddress(req.ConfigValue.ValueString()); err != nil {
 		res.Diagnostics.AddAttributeError(req.Path, "Invalid email address",
 			fmt.Sprintf("%q is not a valid email address", req.ConfigValue.ValueString()))

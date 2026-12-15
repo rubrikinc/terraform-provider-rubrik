@@ -21,10 +21,13 @@
 package provider
 
 import (
+	"encoding/base64"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
@@ -102,9 +105,12 @@ func TestGcpCloudClusterImportState(t *testing.T) {
 			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
 				w.Header().Set("Content-Type", "application/json")
 				if req.URL.Path == "/api/session" {
-					// A dummy JWT accepted by the SDK's localhost test client.
-					const token = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJleHAiOjQ3NzgzNzUzMDZ9.test"
-					if err := json.NewEncoder(w).Encode(map[string]any{"access_token": token, "is_eula_accepted": true}); err != nil {
+					// The SDK parses, but does not verify, the JWT from this local mock.
+					encode := base64.RawURLEncoding.EncodeToString
+					exp := time.Now().Add(time.Hour).Unix()
+					mockJWT := encode([]byte(`{"alg":"HS256","typ":"JWT"}`)) + "." +
+						encode(fmt.Appendf(nil, `{"exp":%d}`, exp)) + "." + encode([]byte("test"))
+					if err := json.NewEncoder(w).Encode(map[string]string{"access_token": mockJWT}); err != nil {
 						t.Error(err)
 					}
 					return

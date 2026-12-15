@@ -27,12 +27,10 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/hashicorp/terraform-plugin-framework-timeouts/resource/timeouts"
 	"github.com/hashicorp/terraform-plugin-framework-validators/setvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/path"
-	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/identityschema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/booldefault"
@@ -63,12 +61,6 @@ const (
 	// defaultCloudClusterReadTimeout is the default read timeout of the AWS and
 	// Azure cloud cluster resources.
 	defaultCloudClusterReadTimeout = 20 * time.Minute
-
-	// cloudClusterImportedKey is the private state key which marks a resource
-	// as imported. RSC can't return the create-time inputs of a cluster, so
-	// until the first update the provider adopts the configured values for the
-	// ones missing from the state instead of replacing the cluster.
-	cloudClusterImportedKey = "imported"
 )
 
 // cloudClusterVMTypes are the VM types RSC accepts for AWS and Azure cloud
@@ -135,7 +127,7 @@ func cloudClusterCommonConfigAttributes() map[string]schema.Attribute {
 		keyNumNodes: schema.Int64Attribute{
 			Required:      true,
 			Description:   "Number of nodes in the cluster. Must be 1 or at least 3, two nodes are not supported. Changing this forces a new resource to be created.",
-			PlanModifiers: []planmodifier.Int64{cloudClusterRequiresReplaceInt64()},
+			PlanModifiers: []planmodifier.Int64{int64planmodifier.RequiresReplace()},
 			Validators:    []validator.Int64{isCloudClusterNodeCount()},
 		},
 		keyDNSNameServers: schema.SetAttribute{
@@ -148,7 +140,7 @@ func cloudClusterCommonConfigAttributes() map[string]schema.Attribute {
 			ElementType:   types.StringType,
 			Optional:      true,
 			Computed:      true,
-			Description:   "DNS search domains for the cluster.",
+			Description:   "DNS search domains for the cluster. If RSC reports no search domains, this is an empty set in state.",
 			PlanModifiers: []planmodifier.Set{setplanmodifier.UseStateForUnknown()},
 			Validators:    []validator.Set{setvalidator.SizeAtLeast(1)},
 		},
@@ -161,13 +153,14 @@ func cloudClusterCommonConfigAttributes() map[string]schema.Attribute {
 		keyKeepClusterOnFailure: schema.BoolAttribute{
 			Required:      true,
 			Description:   "Whether to keep the cluster on failure (can be useful for troubleshooting). Changing this forces a new resource to be created.",
-			PlanModifiers: []planmodifier.Bool{cloudClusterRequiresReplaceBool()},
+			PlanModifiers: []planmodifier.Bool{boolplanmodifier.RequiresReplace()},
 		},
 		keyForceClusterDeleteOnDestroy: schema.BoolAttribute{
 			Optional: true,
 			Computed: true,
 			Default:  booldefault.StaticBool(false),
-			Description: "Whether to force delete the cluster on destroy. Only applies to disconnected clusters with blocking " +
+			Description: "Whether to force removal of the cluster's RSC registration when this resource is destroyed. " +
+				"This does not delete the cloud infrastructure. Only applies to disconnected clusters with blocking " +
 				"conditions. The value must be applied before the resource is destroyed.",
 		},
 		keyTimezone: schema.StringAttribute{
@@ -193,7 +186,7 @@ func cloudClusterSubnetAzConfigBlock(subnetDescription string) schema.ListNested
 	return schema.ListNestedBlock{
 		Description: "Subnet and availability zone pairs for Multi-AZ deployments. Required when `az_resilient` is true. " +
 			"Each block specifies a subnet and its availability zone. Changing this forces a new resource to be created.",
-		PlanModifiers: []planmodifier.List{cloudClusterRequiresReplaceList()},
+		PlanModifiers: []planmodifier.List{listplanmodifier.RequiresReplace()},
 		NestedObject: schema.NestedBlockObject{
 			Attributes: map[string]schema.Attribute{
 				keyAvailabilityZone: schema.StringAttribute{
@@ -224,128 +217,37 @@ func cloudClusterIdentitySchema() identityschema.Schema {
 	}
 }
 
-// cloudClusterImportState imports a cloud cluster by its ID, given either as
-// the import string or as the identity. Marking the resource as imported lets
-// the plan modifiers adopt only create-time inputs missing from RSC, instead
-// of replacing the cluster when those inputs are first configured.
-func cloudClusterImportState(ctx context.Context, req resource.ImportStateRequest, res *resource.ImportStateResponse) {
-	resource.ImportStatePassthroughWithIdentity(ctx, path.Root(keyID), path.Root(keyID), req, res)
-	if res.Diagnostics.HasError() {
-		return
-	}
+// Azure doesn't record cdm_version in the create record. The first apply
+// after import stores the required configured version without a replacement.
+var cloudClusterReplaceOnceKnown = stringplanmodifier.RequiresReplaceIf(
+	func(_ context.Context, req planmodifier.StringRequest, res *stringplanmodifier.RequiresReplaceIfFuncResponse) {
+		res.RequiresReplace = !req.StateValue.IsNull()
+	},
+	"Requires replacement when a previously set value changes.",
+	"Requires replacement when a previously set value changes.",
+)
 
-	var id types.String
-	res.Diagnostics.Append(res.State.GetAttribute(ctx, path.Root(keyID), &id)...)
-	if res.Diagnostics.HasError() {
-		return
-	}
-	if _, err := uuid.Parse(id.ValueString()); err != nil {
-		res.Diagnostics.AddError("Invalid cloud cluster ID", err.Error())
-		return
-	}
+// cloudClusterVMTypeRequiresReplace handles AWS/Azure imports where RSC
+// didn't record the VM type. In that case require the practitioner to
+// supply the existing type rather than silently adopting the create default.
+var cloudClusterVMTypeRequiresReplace = stringplanmodifier.RequiresReplaceIf(
+	func(_ context.Context, req planmodifier.StringRequest, res *stringplanmodifier.RequiresReplaceIfFuncResponse) {
+		if !req.StateValue.IsNull() {
+			res.RequiresReplace = true
+			return
+		}
+		if req.ConfigValue.IsNull() {
+			res.Diagnostics.AddAttributeError(req.Path, "Set vm_type for the imported cloud cluster",
+				"RSC did not record the VM type. Set vm_config.vm_type to the cluster's existing VM type before applying.")
+		}
+	},
+	"Requires an explicit VM type if RSC didn't record it. Changing a known VM type requires replacement.",
+	"Requires an explicit VM type if RSC didn't record it. Changing a known VM type requires replacement.",
+)
 
-	res.Diagnostics.Append(res.Private.SetKey(ctx, cloudClusterImportedKey, []byte("true"))...)
-}
-
-// cloudClusterPrivateReader is implemented by the private state data passed to
-// plan modifiers and CRUD methods.
-type cloudClusterPrivateReader interface {
-	GetKey(ctx context.Context, key string) ([]byte, diag.Diagnostics)
-}
-
-// cloudClusterIsImported returns true if the resource is marked as imported in
-// its private state.
-func cloudClusterIsImported(ctx context.Context, private cloudClusterPrivateReader) bool {
-	value, _ := private.GetKey(ctx, cloudClusterImportedKey)
-	return len(value) > 0
-}
-
-// cloudClusterIsZero returns true if the value is null or the zero value of its
-// type: "", false, 0, or a set or list without elements.
-func cloudClusterIsZero(value attr.Value) bool {
-	if value.IsNull() {
-		return true
-	}
-	if value.IsUnknown() {
-		return false
-	}
-
-	switch v := value.(type) {
-	case types.String:
-		return v.ValueString() == ""
-	case types.Bool:
-		return !v.ValueBool()
-	case types.Int64:
-		return v.ValueInt64() == 0
-	case types.Set:
-		return len(v.Elements()) == 0
-	case types.List:
-		return len(v.Elements()) == 0
-	}
-	return false
-}
-
-// cloudClusterRequiresReplace decides if a changed create-time attribute
-// requires the cluster to be replaced. It's only called when the planned value
-// differs from the state value. The cluster is not replaced when:
-//   - the resource is imported and the state value is null. RSC didn't return
-//     the value, so the configured value is adopted.
-//   - both the state value and the planned value are null or zero. The SDKv2
-//     resources stored "", false and empty sets where the Framework plans null.
-//
-// In all other cases, including an unknown planned value, the cluster is
-// replaced.
-func cloudClusterRequiresReplace(imported bool, stateValue, planValue attr.Value) bool {
-	if imported && stateValue.IsNull() {
-		return false
-	}
-	return !cloudClusterIsZero(stateValue) || !cloudClusterIsZero(planValue)
-}
-
-const cloudClusterRequiresReplaceDescription = "Requires replacement when changed, unless the value is adopted from the " +
-	"configuration after an import or only differs from the state by being empty."
-
-func cloudClusterRequiresReplaceString() planmodifier.String {
-	return stringplanmodifier.RequiresReplaceIf(
-		func(ctx context.Context, req planmodifier.StringRequest, res *stringplanmodifier.RequiresReplaceIfFuncResponse) {
-			res.RequiresReplace = cloudClusterRequiresReplace(cloudClusterIsImported(ctx, req.Private), req.StateValue, req.PlanValue)
-		}, cloudClusterRequiresReplaceDescription, cloudClusterRequiresReplaceDescription)
-}
-
-func cloudClusterRequiresReplaceBool() planmodifier.Bool {
-	return boolplanmodifier.RequiresReplaceIf(
-		func(ctx context.Context, req planmodifier.BoolRequest, res *boolplanmodifier.RequiresReplaceIfFuncResponse) {
-			res.RequiresReplace = cloudClusterRequiresReplace(cloudClusterIsImported(ctx, req.Private), req.StateValue, req.PlanValue)
-		}, cloudClusterRequiresReplaceDescription, cloudClusterRequiresReplaceDescription)
-}
-
-func cloudClusterRequiresReplaceInt64() planmodifier.Int64 {
-	return int64planmodifier.RequiresReplaceIf(
-		func(ctx context.Context, req planmodifier.Int64Request, res *int64planmodifier.RequiresReplaceIfFuncResponse) {
-			res.RequiresReplace = cloudClusterRequiresReplace(cloudClusterIsImported(ctx, req.Private), req.StateValue, req.PlanValue)
-		}, cloudClusterRequiresReplaceDescription, cloudClusterRequiresReplaceDescription)
-}
-
-func cloudClusterRequiresReplaceSet() planmodifier.Set {
-	return setplanmodifier.RequiresReplaceIf(
-		func(ctx context.Context, req planmodifier.SetRequest, res *setplanmodifier.RequiresReplaceIfFuncResponse) {
-			res.RequiresReplace = cloudClusterRequiresReplace(cloudClusterIsImported(ctx, req.Private), req.StateValue, req.PlanValue)
-		}, cloudClusterRequiresReplaceDescription, cloudClusterRequiresReplaceDescription)
-}
-
-func cloudClusterRequiresReplaceList() planmodifier.List {
-	return listplanmodifier.RequiresReplaceIf(
-		func(ctx context.Context, req planmodifier.ListRequest, res *listplanmodifier.RequiresReplaceIfFuncResponse) {
-			res.RequiresReplace = cloudClusterRequiresReplace(cloudClusterIsImported(ctx, req.Private), req.StateValue, req.PlanValue)
-		}, cloudClusterRequiresReplaceDescription, cloudClusterRequiresReplaceDescription)
-}
-
-// cloudClusterReadNetwork reads the DNS servers, DNS search domains, NTP servers
-// and cluster settings of the cluster into cc. The DNS and NTP servers are read
-// from the cluster itself, so the reads fail for a disconnected cluster. Such
-// failures are returned as warnings and the values already in cc are kept. A
-// failure to read the cluster settings is an error. The search domains are
-// always written as a set, also when empty.
+// cloudClusterReadNetwork refreshes cluster settings and DNS and NTP servers.
+// DNS and NTP reads can fail when the cluster is disconnected; warn and keep
+// the previous values in that case. Cluster settings are required.
 func cloudClusterReadNetwork(ctx context.Context, gqlClusterAPI gqlcluster.API, id uuid.UUID, cc *cloudClusterCommonConfigModel) diag.Diagnostics {
 	var diags diag.Diagnostics
 
@@ -362,16 +264,14 @@ func cloudClusterReadNetwork(ctx context.Context, gqlClusterAPI gqlcluster.API, 
 	if err != nil {
 		diags.AddWarning("Failed to read DNS servers", err.Error())
 	} else {
-		servers, searchDomains := dnsServers.Servers, dnsServers.Domains
-		if servers == nil {
-			servers = []string{}
-		}
-		if searchDomains == nil {
-			searchDomains = []string{}
-		}
-		serverSet, d := types.SetValueFrom(ctx, types.StringType, servers)
+		serverSet, d := types.SetValueFrom(ctx, types.StringType, dnsServers.Servers)
 		diags.Append(d...)
-		searchSet, d := types.SetValueFrom(ctx, types.StringType, searchDomains)
+		domains := dnsServers.Domains
+		if domains == nil {
+			// Keep the SDKv2 empty set so expressions like length() still work.
+			domains = []string{}
+		}
+		searchSet, d := types.SetValueFrom(ctx, types.StringType, domains)
 		diags.Append(d...)
 		if !diags.HasError() {
 			cc.DNSNameServers = serverSet
@@ -411,14 +311,16 @@ func cloudClusterUpdateNetwork(ctx context.Context, gqlClusterAPI gqlcluster.API
 	if searchDomains.IsUnknown() {
 		searchDomains = state.DNSSearchDomains
 	}
-	searchDomainsChanged := !searchDomains.Equal(state.DNSSearchDomains) &&
-		!(cloudClusterIsZero(searchDomains) && cloudClusterIsZero(state.DNSSearchDomains))
-
-	if !plan.DNSNameServers.Equal(state.DNSNameServers) || searchDomainsChanged {
-		servers := decodeCloudClusterStringSet(ctx, plan.DNSNameServers, &diags)
-		domains := decodeCloudClusterStringSet(ctx, searchDomains, &diags)
+	if !plan.DNSNameServers.Equal(state.DNSNameServers) || !searchDomains.Equal(state.DNSSearchDomains) {
+		servers := decodeStringSetOrNil(ctx, plan.DNSNameServers, &diags)
+		domains := decodeStringSetOrNil(ctx, searchDomains, &diags)
 		if diags.HasError() {
 			return diags
+		}
+		// Send an explicit empty array when there are no domains. This is
+		// the request to clear them, not the Terraform state representation.
+		if domains == nil {
+			domains = []string{}
 		}
 		if err := gqlClusterAPI.UpdateDNSServersAndSearchDomains(ctx, gqlcluster.UpdateDNSServersAndSearchDomainsInput{
 			ClusterID:     id,
@@ -431,7 +333,7 @@ func cloudClusterUpdateNetwork(ctx context.Context, gqlClusterAPI gqlcluster.API
 	}
 
 	if !plan.NTPServers.Equal(state.NTPServers) {
-		servers := decodeCloudClusterStringSet(ctx, plan.NTPServers, &diags)
+		servers := decodeStringSetOrNil(ctx, plan.NTPServers, &diags)
 		if diags.HasError() {
 			return diags
 		}
@@ -463,16 +365,6 @@ func cloudClusterUpdateNetwork(ctx context.Context, gqlClusterAPI gqlcluster.API
 	diags.Append(updateClusterSettings(ctx, gqlClusterAPI, id, plan.ClusterName.ValueString(),
 		timezone.ValueString(), location.ValueString())...)
 	return diags
-}
-
-// decodeCloudClusterStringSet sends an empty JSON array rather than null when
-// a list-valued create or update input has no entries.
-func decodeCloudClusterStringSet(ctx context.Context, set types.Set, diags *diag.Diagnostics) []string {
-	values := decodeStringSetOrNil(ctx, set, diags)
-	if values == nil {
-		return []string{}
-	}
-	return values
 }
 
 // cloudClusterReadComputedNetwork fills unknown computed values after an
@@ -541,10 +433,15 @@ func cloudClusterDowngrade(ctx context.Context, diags diag.Diagnostics) diag.Dia
 func cloudClusterDelete(ctx context.Context, polarisClient *polaris.Client, id uuid.UUID, force bool) diag.Diagnostics {
 	var diags diag.Diagnostics
 
-	info, err := cluster.Wrap(polarisClient).RemoveCluster(ctx, id, force, 0)
+	api := cluster.Wrap(polarisClient)
+	info, err := api.RemoveCluster(ctx, id, force, 0)
 	if err != nil {
-		if errors.Is(err, graphql.ErrNotFound) {
-			return diags
+		// RemoveCluster can flatten the original error. Check the cluster
+		// itself rather than treating a failed dependent lookup as absence.
+		if !info.BlockingConditions {
+			if _, lookupErr := api.Cluster(ctx, id); errors.Is(lookupErr, graphql.ErrNotFound) {
+				return diags
+			}
 		}
 		diags.AddError("Failed to remove cloud cluster", fmt.Sprintf("%s\n\nBlocking conditions: %t. Force removal eligible: %t.",
 			err, info.BlockingConditions, info.ForceRemovalEligible))
@@ -553,89 +450,18 @@ func cloudClusterDelete(ctx context.Context, polarisClient *polaris.Client, id u
 	return diags
 }
 
-// cloudClusterCheckBlocks verifies that the single-instance cluster_config and
-// vm_config blocks are present before the resources index them. The schema
-// validators guarantee exactly one of each in the configuration, but a model
-// decoded from state carries no such guarantee, so without this a state file
-// modified outside of Terraform would panic the provider instead of reporting
-// an error.
+// cloudClusterCheckBlocks verifies that the required blocks are present
+// before indexing a model decoded from state.
 func cloudClusterCheckBlocks(clusterConfigs, vmConfigs int) diag.Diagnostics {
 	var diags diag.Diagnostics
 
-	if clusterConfigs == 0 {
-		diags.AddAttributeError(path.Root(keyClusterConfig), "Missing cluster_config block",
-			"Exactly one `cluster_config` block is required. If the configuration has one, the state may have been modified outside of Terraform.")
+	if clusterConfigs != 1 {
+		diags.AddAttributeError(path.Root(keyClusterConfig), "Invalid cluster_config block",
+			"Exactly one `cluster_config` block is required.")
 	}
-	if vmConfigs == 0 {
-		diags.AddAttributeError(path.Root(keyVMConfig), "Missing vm_config block",
-			"Exactly one `vm_config` block is required. If the configuration has one, the state may have been modified outside of Terraform.")
+	if vmConfigs != 1 {
+		diags.AddAttributeError(path.Root(keyVMConfig), "Invalid vm_config block",
+			"Exactly one `vm_config` block is required.")
 	}
-
 	return diags
-}
-
-// cloudClusterMoveSourceCommonConfigAttributes returns the cluster_config
-// attributes shared by the AWS and Azure polaris cloud cluster resources, for
-// use in the source schemas of the state movers. The caller adds the cloud
-// specific attributes. Source schemas hold no descriptions or validators.
-func cloudClusterMoveSourceCommonConfigAttributes() map[string]schema.Attribute {
-	return map[string]schema.Attribute{
-		keyClusterName:                 schema.StringAttribute{Required: true},
-		keyAdminEmail:                  schema.StringAttribute{Optional: true},
-		keyAdminPassword:               schema.StringAttribute{Optional: true},
-		keyNumNodes:                    schema.Int64Attribute{Required: true},
-		keyDNSNameServers:              schema.SetAttribute{ElementType: types.StringType, Required: true},
-		keyDNSSearchDomains:            schema.SetAttribute{ElementType: types.StringType, Optional: true},
-		keyNTPServers:                  schema.SetAttribute{ElementType: types.StringType, Required: true},
-		keyKeepClusterOnFailure:        schema.BoolAttribute{Required: true},
-		keyForceClusterDeleteOnDestroy: schema.BoolAttribute{Optional: true},
-		keyTimezone:                    schema.StringAttribute{Optional: true, Computed: true},
-		keyLocation:                    schema.StringAttribute{Optional: true, Computed: true},
-	}
-}
-
-// cloudClusterMoveSourceSubnetAzBlock returns the subnet_az_config block of the
-// polaris cloud cluster resources, for use in the source schemas of the state
-// movers.
-func cloudClusterMoveSourceSubnetAzBlock() schema.ListNestedBlock {
-	return schema.ListNestedBlock{
-		NestedObject: schema.NestedBlockObject{
-			Attributes: map[string]schema.Attribute{
-				keyAvailabilityZone: schema.StringAttribute{Required: true},
-				keySubnet:           schema.StringAttribute{Required: true},
-			},
-		},
-	}
-}
-
-// cloudClusterMoveSourceTimeoutsBlock returns the timeouts block of the polaris
-// cloud cluster resources, for use in the source schemas of the state movers.
-// The SDKv2 resources also accepted a default timeout.
-func cloudClusterMoveSourceTimeoutsBlock() schema.SingleNestedBlock {
-	return schema.SingleNestedBlock{
-		Attributes: map[string]schema.Attribute{
-			"create":  schema.StringAttribute{Optional: true},
-			"read":    schema.StringAttribute{Optional: true},
-			"default": schema.StringAttribute{Optional: true},
-		},
-	}
-}
-
-// cloudClusterMoveTimeouts converts the timeouts block of a polaris cloud
-// cluster to the timeouts block of the Framework resources. The default
-// timeout is dropped.
-func cloudClusterMoveTimeouts(source types.Object) timeouts.Value {
-	attrTypes := map[string]attr.Type{"create": types.StringType, "read": types.StringType}
-	if source.IsNull() || source.IsUnknown() {
-		return timeouts.Value{Object: types.ObjectNull(attrTypes)}
-	}
-
-	attrs := map[string]attr.Value{"create": types.StringNull(), "read": types.StringNull()}
-	for name := range attrs {
-		if v, ok := source.Attributes()[name]; ok {
-			attrs[name] = v
-		}
-	}
-
-	return timeouts.Value{Object: types.ObjectValueMust(attrTypes, attrs)}
 }
