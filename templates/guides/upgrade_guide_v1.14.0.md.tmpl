@@ -102,6 +102,7 @@ The following resources support state migration via Terraform's `moved` block:
 * `polaris_azure_private_container_registry` → `rubrik_azure_private_container_registry`
 * `polaris_azure_service_principal` → `rubrik_azure_service_principal`
 * `polaris_custom_role` → `rubrik_custom_role`
+* `polaris_data_center_archival_location_amazon_s3` → `rubrik_data_center_archival_location_amazon_s3` (**New in v1.14.0**)
 * `polaris_data_center_azure_subscription` → `rubrik_data_center_azure_subscription`
 * `polaris_gcp_archival_location` → `rubrik_gcp_archival_location`
 * `polaris_gcp_cloud_cluster` → `rubrik_gcp_cloud_cluster`
@@ -209,6 +210,16 @@ resource "rubrik_aws_cloud_cluster" "cluster" {
   }
 }
 ```
+
+### Corrected S3 compute proxy and endpoint settings
+
+The S3 data center archival location now sends `compute_proxy_settings` independently of `archival_proxy_settings`,
+uses `endpoint_settings` for S3 and KMS endpoints, and no longer misreads an immutability block as endpoint settings.
+
+If your compute traffic relied on the archival proxy being copied implicitly, explicitly configure
+`compute_proxy_settings` before updating the location. Otherwise the next update can remove the previously copied
+compute proxy. Check the plan for updates that apply endpoint or compute-proxy settings that were previously ignored.
+Removing a configured proxy bypass, or setting `bypass_proxy = false`, now disables it on the archival location.
 
 ### The SPDX SBOM release assets are renamed
 
