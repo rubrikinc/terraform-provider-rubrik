@@ -472,8 +472,7 @@ func (v setMustContainValidator) ValidateSet(ctx context.Context, req validator.
 		fmt.Sprintf("%q must be included in the set", v.value))
 }
 
-// isEmailAddress returns a validator that checks if a string value is a valid
-// email address.
+// isEmailAddress validates a bare email address with a dotted domain.
 func isEmailAddress() validator.String {
 	return isEmailAddressValidator{}
 }
@@ -481,7 +480,7 @@ func isEmailAddress() validator.String {
 type isEmailAddressValidator struct{}
 
 func (v isEmailAddressValidator) Description(_ context.Context) string {
-	return "value must be a valid email address"
+	return "value must be a bare email address such as user@example.com"
 }
 
 func (v isEmailAddressValidator) MarkdownDescription(ctx context.Context) string {
@@ -493,10 +492,12 @@ func (v isEmailAddressValidator) ValidateString(_ context.Context, req validator
 		return
 	}
 
-	// Keep the SDKv2 email syntax during migration, including display names.
-	if _, err := mail.ParseAddress(req.ConfigValue.ValueString()); err != nil {
+	value := req.ConfigValue.ValueString()
+	domain := value[strings.LastIndexByte(value, '@')+1:]
+	if addr, err := mail.ParseAddress(value); err != nil || addr.Address != value ||
+		!strings.Contains(domain, ".") || strings.HasPrefix(domain, "[") || net.ParseIP(domain) != nil {
 		res.Diagnostics.AddAttributeError(req.Path, "Invalid email address",
-			fmt.Sprintf("%q is not a valid email address", req.ConfigValue.ValueString()))
+			"Use a bare email address such as user@example.com, without a display name or angle brackets.")
 	}
 }
 

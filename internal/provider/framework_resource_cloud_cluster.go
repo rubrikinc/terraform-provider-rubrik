@@ -112,10 +112,11 @@ func cloudClusterCommonConfigAttributes() map[string]schema.Attribute {
 			Validators:  []validator.String{isNotWhiteSpace()},
 		},
 		keyAdminEmail: schema.StringAttribute{
-			Required:    true,
-			WriteOnly:   true,
-			Description: "Email address for the cluster admin user. Changing this value will have no effect on the cluster.",
-			Validators:  []validator.String{isEmailAddress()},
+			Required:  true,
+			WriteOnly: true,
+			Description: "Bare email address for the cluster admin user (for example, `user@example.com`). " +
+				"Do not include a display name or angle brackets. Changing this value will have no effect on the cluster.",
+			Validators: []validator.String{isEmailAddress()},
 		},
 		keyAdminPassword: schema.StringAttribute{
 			Required:    true,

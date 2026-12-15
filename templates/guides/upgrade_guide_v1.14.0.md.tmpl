@@ -188,6 +188,7 @@ If you manage an AWS cluster with `rubrikinc/polaris`, upgrade that provider to 
 That release fixes how `polaris_aws_cloud_cluster` writes `cloud_account_id` to state. Check that `terraform plan` shows
 no cluster changes before applying.
 
+- `cluster_config.admin_email` must be a bare email address such as `user@example.com`, without a display name or angle brackets.
 - Refresh preserves the create-time `vm_config.cdm_version` instead of replacing it with the installed version.
 - Azure `vm_config.cdm_product` is computed at create; refresh no longer looks up the marketplace image.
 - Create applies the `timezone` and `location` set in `cluster_config`.
