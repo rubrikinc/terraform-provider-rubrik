@@ -154,7 +154,7 @@ func discoveryOnboardingEnabled(t *testing.T) bool {
 	}
 
 	ctx := context.Background()
-	c, err := newClient(ctx, credentials, polaris.CacheParams{})
+	c, err := newClient(ctx, credentials, polaris.TokenCache{})
 	if err != nil {
 		t.Fatalf("failed to create client: %v", err)
 	}
