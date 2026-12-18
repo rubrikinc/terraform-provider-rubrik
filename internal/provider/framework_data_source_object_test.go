@@ -84,7 +84,7 @@ func TestAccAzureSubscriptionObject(t *testing.T) {
 		ExternalProviders: map[string]resource.ExternalProvider{
 			"time": {
 				Source:            "hashicorp/time",
-				VersionConstraint: ">=0.14.0",
+				VersionConstraint: "0.14.2",
 			},
 		},
 		ProtoV6ProviderFactories: protoV6ProviderFactories,

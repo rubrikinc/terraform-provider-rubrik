@@ -22,6 +22,8 @@ package provider
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"strings"
 
 	"github.com/google/uuid"
@@ -34,6 +36,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-log/tflog"
 	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/archival"
+	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/graphql"
 	gqlarchival "github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/graphql/archival"
 )
 
@@ -41,6 +44,10 @@ const dataSourceGCPArchivalLocationDescription = `
 The ´rubrik_gcp_archival_location´ data source is used to access information
 about a GCP archival location. An archival location is looked up using either
 the ID or the name.
+
+-> **Note:** Only customer hosted archival locations are found. Use the
+   ´rubrik_gcp_rcv_archival_location´ data source to look up a Rubrik Cloud
+   Vault (RCV) archival location.
 `
 
 var (
@@ -200,13 +207,32 @@ func (d *gcpArchivalLocationDataSource) Read(ctx context.Context, req datasource
 		}
 		targetMapping, err = archival.Wrap(polarisClient).GCPTargetMappingByID(ctx, id)
 		if err != nil {
-			res.Diagnostics.AddError("Failed to read GCP archival location", err.Error())
+			// RCV archival locations are only found by the RCV data
+			// source, point to it when the ID belongs to one.
+			detail := err.Error()
+			if errors.Is(err, graphql.ErrNotFound) {
+				if _, err := archival.Wrap(polarisClient).RCVGCPTargetMappingByID(ctx, id); err == nil {
+					detail += fmt.Sprintf(". %q is an RCV archival location, use the "+
+						"rubrik_gcp_rcv_archival_location data source to look it up.", id)
+				}
+			}
+			res.Diagnostics.AddError("Failed to read GCP archival location", detail)
 			return
 		}
 	} else {
-		targetMapping, err = archival.Wrap(polarisClient).GCPTargetMappingByName(ctx, config.Name.ValueString())
+		name := config.Name.ValueString()
+		targetMapping, err = archival.Wrap(polarisClient).GCPTargetMappingByName(ctx, name)
 		if err != nil {
-			res.Diagnostics.AddError("Failed to read GCP archival location", err.Error())
+			// RCV archival locations are only found by the RCV data
+			// source, point to it when the name belongs to one.
+			detail := err.Error()
+			if errors.Is(err, graphql.ErrNotFound) {
+				if _, err := archival.Wrap(polarisClient).RCVGCPTargetMappingByName(ctx, name); err == nil {
+					detail += fmt.Sprintf(". %q is an RCV archival location, use the "+
+						"rubrik_gcp_rcv_archival_location data source to look it up.", name)
+				}
+			}
+			res.Diagnostics.AddError("Failed to read GCP archival location", detail)
 			return
 		}
 	}

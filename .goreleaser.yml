@@ -33,7 +33,17 @@ archives:
     name_template: '{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}'
 sboms:
   - id: sbom
+    cmd: syft
     artifacts: archive
+    documents:
+      - '{{ .ArtifactName }}.spdx.json'
+    args: ["$artifact", "--output", "spdx-json=$document", "--enrich", "all"]
+  - id: sbom-cyclonedx
+    cmd: syft
+    artifacts: archive
+    documents:
+      - '{{ .ArtifactName }}.cdx.json'
+    args: ["$artifact", "--output", "cyclonedx-json=$document", "--enrich", "all"]
 checksum:
   ids:
     - default

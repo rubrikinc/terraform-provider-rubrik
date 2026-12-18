@@ -661,7 +661,8 @@ func TestAccAzureArchivalLocationKMSKeyResource(t *testing.T) {
 // provider without drift. Step 1 creates a specific region archival location,
 // a source region archival location and a client-side encrypted archival
 // location with an update timeout using the published SDKv2 provider, step 2
-// plans using the local Framework provider and asserts that the plan is empty.
+// applies the configuration using the local Framework provider and asserts
+// that the plan is empty.
 func TestAccAzureArchivalLocationResource_FrameworkMigration(t *testing.T) {
 	skipUnlessAzureArchivalDefined(t)
 	skipUnlessAzureKMSDefined(t)
@@ -830,11 +831,17 @@ func TestAccAzureArchivalLocationResource_FrameworkMigration(t *testing.T) {
 			},
 		}, {
 			// Verify that the state created by the SDKv2 provider plans
-			// cleanly with the local Framework provider.
+			// cleanly with the local Framework provider. The apply writes the
+			// upgraded state, which terraform show requires to match the
+			// schema version of the provider.
 			ProtoV6ProviderFactories: protoV6ProviderFactories,
 			Config:                   conf,
 			ConfigVariables:          vars,
-			PlanOnly:                 true,
+			ConfigPlanChecks: resource.ConfigPlanChecks{
+				PreApply: []plancheck.PlanCheck{
+					plancheck.ExpectEmptyPlan(),
+				},
+			},
 		}},
 	})
 }

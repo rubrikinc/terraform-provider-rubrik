@@ -42,6 +42,50 @@ var providerFactories = map[string]func() (*schema.Provider, error){
 
 // featureFlagEnabled reports whether an RSC feature flag is enabled for an
 // acceptance test.
+// testAWSCloudClusterConfig returns the AWS cloud cluster test configuration.
+// The test is skipped if TEST_AWSCLOUDCLUSTER_FILE is not set.
+func testAWSCloudClusterConfig(t *testing.T) testAWSCloudCluster {
+	t.Helper()
+	skipUnlessAcceptanceTest(t)
+
+	path := os.Getenv(awsCloudClusterFileEnv)
+	if path == "" {
+		t.Skipf("AWS cloud cluster fixture not available: env '%s' not set", awsCloudClusterFileEnv)
+	}
+	buf, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatalf("failed to read file %s: %s", awsCloudClusterFileEnv, err)
+	}
+	var conf testAWSCloudCluster
+	if err := json.Unmarshal(buf, &conf); err != nil {
+		t.Fatalf("failed to unmarshal JSON from %s: %s", awsCloudClusterFileEnv, err)
+	}
+
+	return conf
+}
+
+// testAzureCloudClusterConfig returns the Azure cloud cluster test
+// configuration. The test is skipped if TEST_AZURECLOUDCLUSTER_FILE is not set.
+func testAzureCloudClusterConfig(t *testing.T) testAzureCloudCluster {
+	t.Helper()
+	skipUnlessAcceptanceTest(t)
+
+	path := os.Getenv(azureCloudClusterFileEnv)
+	if path == "" {
+		t.Skipf("Azure cloud cluster fixture not available: env '%s' not set", azureCloudClusterFileEnv)
+	}
+	buf, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatalf("failed to read file %s: %s", azureCloudClusterFileEnv, err)
+	}
+	var conf testAzureCloudCluster
+	if err := json.Unmarshal(buf, &conf); err != nil {
+		t.Fatalf("failed to unmarshal JSON from %s: %s", azureCloudClusterFileEnv, err)
+	}
+
+	return conf
+}
+
 func featureFlagEnabled(t *testing.T, featureFlag core.FeatureFlagName) bool {
 	t.Helper()
 
@@ -253,6 +297,14 @@ type testAzureSubscription struct {
 		Keys      []testKMSKey `json:"keys"`
 	} `json:"kms"`
 
+	// ManagementGroup is optional. The configured app must have Contributor
+	// and User Access Administrator at the group scope. Use two disposable
+	// subscriptions that are eligible for management-group onboarding.
+	ManagementGroup struct {
+		ID              string   `json:"id"`
+		SubscriptionIDs []string `json:"subscriptionIds"`
+	} `json:"managementGroup"`
+
 	VMName string `json:"vmName"`
 }
 
@@ -339,6 +391,9 @@ type testRSCConfig struct {
 	// Optional for acceptance tests, if omitted the tests are skipped.
 	AuthDomainID    string `json:"authDomainId"`
 	NewSSOGroupName string `json:"newSsoGroupName"`
+
+	// Name of a pre-existing data center AWS account in the RSC deployment.
+	AWSDataCenterAccountName string `json:"awsDataCenterAccountName"`
 }
 
 // loadRSCTestConfig loads an RSC test configuration using the default

@@ -93,6 +93,13 @@ func TestAccSSOGroupResource(t *testing.T) {
 							object_ids     = ["GlobalResource"]
 						}
 					}
+					permission {
+						operation = "VIEW_DATA_CLASS_GLOBAL"
+						hierarchy {
+							snappable_type = "AllSubHierarchyType"
+							object_ids     = ["GlobalResource"]
+						}
+					}
 				}
 			
 				resource "rubrik_sso_group" "group" {
@@ -156,6 +163,13 @@ func TestAccSSOGroupResource(t *testing.T) {
 			
 					permission {
 						operation = "EXPORT_DATA_CLASS_GLOBAL"
+						hierarchy {
+							snappable_type = "AllSubHierarchyType"
+							object_ids     = ["GlobalResource"]
+						}
+					}
+					permission {
+						operation = "VIEW_DATA_CLASS_GLOBAL"
 						hierarchy {
 							snappable_type = "AllSubHierarchyType"
 							object_ids     = ["GlobalResource"]

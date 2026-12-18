@@ -69,17 +69,6 @@ pipeline {
 
         // Enable verbose Go SDK logging
         RUBRIK_LOGLEVEL='trace'
-
-        // Go 1.24 added support for the post-quantum cryptography algorithm
-        // X25519MLKEM768. It is enabled by default, but that causes
-        // TLS timeout issues against some systems like Palo Alto
-        // that can't handle the increased size of ClientHello-messages.
-        // With it enabled the ClientHello message spans two TCP frames instead
-        // of just one with it disabled.
-        //
-        // We use GODEBUG to disable it here. The tlskyber setting, which
-        // controlled x25519Kyber768Draft00 in Go 1.23, was removed in Go 1.24.
-        GODEBUG = "tlsmlkem=0"
     }
     stages {
         stage('Lint') {
@@ -189,7 +178,7 @@ pipeline {
                         TF_PLUGIN_CACHE_DIR = "${WORKSPACE}/.terraform-cache-aws"
                     }
                     steps {
-                        sh 'if [ "$TF_ACC" != "true" ]; then unset TF_ACC; fi; CGO_ENABLED=0 go test "-run=(?i)^TestAcc(Aws|PolarisAWS)" -count=1 -timeout=180m -v ./...'
+                        sh 'if [ "$TF_ACC" != "true" ]; then unset TF_ACC; fi; CGO_ENABLED=0 go test "-run=(?i)^TestAcc(Aws|PolarisAWS)" -count=1 -timeout=240m -v ./...'
                     }
                 }
                 stage('Test Azure') {

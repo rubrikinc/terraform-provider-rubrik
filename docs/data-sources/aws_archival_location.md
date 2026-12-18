@@ -5,12 +5,19 @@ subcategory: ""
 description: |-
   The rubrik_aws_archival_location data source is used to access information about an
   AWS archival location. An archival location is looked up using either the ID or the name.
+  -> Note: Only customer hosted archival locations are found. Use the
+  rubrik_aws_rcv_archival_location data source to look up a Rubrik Cloud Vault
+  (RCV) archival location.
 ---
 
 # rubrik_aws_archival_location (Data Source)
 
 The `rubrik_aws_archival_location` data source is used to access information about an
 AWS archival location. An archival location is looked up using either the ID or the name.
+
+-> **Note:** Only customer hosted archival locations are found. Use the
+   `rubrik_aws_rcv_archival_location` data source to look up a Rubrik Cloud Vault
+   (RCV) archival location.
 
 ## Example Usage
 

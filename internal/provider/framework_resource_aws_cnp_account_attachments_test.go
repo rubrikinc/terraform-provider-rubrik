@@ -44,7 +44,7 @@ func TestAccAwsCnpAccountAttachmentsResource(t *testing.T) {
 		ExternalProviders: map[string]resource.ExternalProvider{
 			"aws": {
 				Source:            "hashicorp/aws",
-				VersionConstraint: ">=6.0.0",
+				VersionConstraint: "6.74.0",
 			},
 		},
 		CheckDestroy: resource.ComposeAggregateTestCheckFunc(
@@ -283,7 +283,7 @@ func TestAccAwsCnpAccountAttachmentsResource_FrameworkMigration(t *testing.T) {
 			ExternalProviders: map[string]resource.ExternalProvider{
 				"aws": {
 					Source:            "hashicorp/aws",
-					VersionConstraint: ">=6.0.0",
+					VersionConstraint: "6.74.0",
 				},
 				"polaris": {
 					Source:            "rubrikinc/polaris",
@@ -301,7 +301,7 @@ func TestAccAwsCnpAccountAttachmentsResource_FrameworkMigration(t *testing.T) {
 			ExternalProviders: map[string]resource.ExternalProvider{
 				"aws": {
 					Source:            "hashicorp/aws",
-					VersionConstraint: ">=6.0.0",
+					VersionConstraint: "6.74.0",
 				},
 			},
 			Config:          conf,
@@ -334,7 +334,7 @@ func TestAccAwsCnpAccountAttachmentsResource_MoveState(t *testing.T) {
 			ExternalProviders: map[string]resource.ExternalProvider{
 				"aws": {
 					Source:            "hashicorp/aws",
-					VersionConstraint: ">=6.0.0",
+					VersionConstraint: "6.74.0",
 				},
 				"polaris": {
 					Source:            "rubrikinc/polaris",
@@ -398,7 +398,7 @@ func TestAccAwsCnpAccountAttachmentsResource_MoveState(t *testing.T) {
 			ExternalProviders: map[string]resource.ExternalProvider{
 				"aws": {
 					Source:            "hashicorp/aws",
-					VersionConstraint: ">=6.0.0",
+					VersionConstraint: "6.74.0",
 				},
 			},
 			Config: `

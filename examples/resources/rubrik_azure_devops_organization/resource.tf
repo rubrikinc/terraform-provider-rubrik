@@ -10,21 +10,31 @@ resource "rubrik_azure_service_principal" "devops" {
   use_case      = "AZURE_DEVOPS"
 }
 
-# Look up the permissions RSC requires for the feature. Wire its id into the
-# feature's permissions field to track permission changes.
+# Look up the permissions RSC requires for each feature. Wire each id into the
+# matching feature's permissions field to track permission changes.
 data "rubrik_azure_devops_permissions" "repo" {
   feature           = "AZURE_DEVOPS_REPOSITORY_PROTECTION"
   permission_groups = ["BASIC", "RECOVERY"]
 }
 
-# Generate the onboarding script for the organization.
+data "rubrik_azure_devops_permissions" "collaboration" {
+  feature           = "AZURE_DEVOPS_DEVELOPER_COLLABORATION_PROTECTION"
+  permission_groups = ["BASIC", "RECOVERY"]
+}
+
+# Generate the onboarding script for both features.
 data "rubrik_azure_devops_script" "onboard" {
   tenant_domain  = rubrik_azure_service_principal.devops.tenant_domain
   org_native_ids = ["my-org"]
 
   feature {
-    name              = "AZURE_DEVOPS_REPOSITORY_PROTECTION"
-    permission_groups = ["BASIC", "RECOVERY"]
+    name              = data.rubrik_azure_devops_permissions.repo.feature
+    permission_groups = data.rubrik_azure_devops_permissions.repo.permission_groups
+  }
+
+  feature {
+    name              = data.rubrik_azure_devops_permissions.collaboration.feature
+    permission_groups = data.rubrik_azure_devops_permissions.collaboration.permission_groups
   }
 }
 
@@ -42,9 +52,15 @@ resource "rubrik_azure_devops_organization" "org" {
   exocompute_region    = "eastus"
 
   feature {
-    name              = "AZURE_DEVOPS_REPOSITORY_PROTECTION"
-    permission_groups = ["BASIC", "RECOVERY"]
+    name              = data.rubrik_azure_devops_permissions.repo.feature
+    permission_groups = data.rubrik_azure_devops_permissions.repo.permission_groups
     permissions       = data.rubrik_azure_devops_permissions.repo.id
+  }
+
+  feature {
+    name              = data.rubrik_azure_devops_permissions.collaboration.feature
+    permission_groups = data.rubrik_azure_devops_permissions.collaboration.permission_groups
+    permissions       = data.rubrik_azure_devops_permissions.collaboration.id
   }
 
   depends_on = [rubrik_azure_service_principal.devops]

@@ -46,7 +46,7 @@ func TestAccAwsCnpAccountAttachmentsListResource(t *testing.T) {
 		ExternalProviders: map[string]resource.ExternalProvider{
 			"aws": {
 				Source:            "hashicorp/aws",
-				VersionConstraint: ">=6.0.0",
+				VersionConstraint: "6.74.0",
 			},
 		},
 		CheckDestroy: resource.ComposeAggregateTestCheckFunc(

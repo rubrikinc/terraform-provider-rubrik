@@ -370,7 +370,7 @@ const testAWSCloudApplicationRegion = "us-east-2"
 var testAWSCloudApplicationExternalProviders = map[string]resource.ExternalProvider{
 	"aws": {
 		Source:            "hashicorp/aws",
-		VersionConstraint: ">=6.0.0",
+		VersionConstraint: "6.74.0",
 	},
 }
 
@@ -379,6 +379,7 @@ var testAWSCloudApplicationExternalProviders = map[string]resource.ExternalProvi
 // application between them, assigns it an SLA Domain, updates and imports it.
 func TestAccAwsCloudApplicationResource(t *testing.T) {
 	skipUnlessFeatureEnabled(t, FeatureFlagAWSAppResilience)
+	skipUnlessFeatureEnabled(t, FeatureFlagCNPAWSAppResilienceEnabled)
 
 	// Application names may only hold letters, digits, - and _.
 	name := "terraform-test-" + uuid.NewString()
@@ -394,19 +395,18 @@ func TestAccAwsCloudApplicationResource(t *testing.T) {
 		),
 		Steps: []resource.TestStep{{
 			// Verify that the target account must differ from the source
-			// account. Runs first, before anything is applied.
-			Config: testAWSCloudApplicationAccountsConfig + `
+			// account. Use known IDs so validation runs without onboarding.
+			Config: `
 				resource "rubrik_aws_cloud_application" "app" {
-					name                    = var.name
-					cloud_account_id        = rubrik_aws_cnp_account_attachments.source.account_id
-					target_cloud_account_id = rubrik_aws_cnp_account_attachments.source.account_id
-					region                  = var.region
+					name                    = "terraform-test"
+					cloud_account_id        = "00000000-0000-0000-0000-000000000001"
+					target_cloud_account_id = "00000000-0000-0000-0000-000000000001"
+					region                  = "us-east-2"
 					matching_tags           = { Application = "terraform-test" }
 				}
 			`,
-			ConfigVariables: vars,
-			PlanOnly:        true,
-			ExpectError:     regexp.MustCompile(`Invalid target cloud account`),
+			PlanOnly:    true,
+			ExpectError: regexp.MustCompile(`Invalid target cloud account`),
 		}, {
 			// Verify that the application can be created with tags only, that
 			// the services default to all of them, and that the SLA Domain

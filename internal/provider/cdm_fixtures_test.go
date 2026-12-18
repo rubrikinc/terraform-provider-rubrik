@@ -47,14 +47,6 @@ type testArchivalLocation struct {
 	Bucket       string `json:"bucket"`
 }
 
-// testDataCenterArchivalLocation is the per-subtest view passed to a
-// Terraform template, pairing the cluster with one archival location.
-type testDataCenterArchivalLocation struct {
-	ClusterUUID uuid.UUID
-	ClusterIP   string
-	testArchivalLocation
-}
-
 // loadDataCenterTestConfig loads a Data Center (CDM) test configuration
 // using the default environment variables.
 func loadDataCenterTestConfig(t *testing.T) (testConfig, testDataCenter) {
@@ -76,6 +68,22 @@ func testClusterID(t *testing.T) string {
 
 	_, dc := loadDataCenterTestConfig(t)
 	return dc.ClusterUUID.String()
+}
+
+// testDataCenterArchivalLocations returns the archival locations of the CDM
+// cluster from the Data Center test configuration (TEST_DATACENTER_FILE). The
+// test fails if the configuration has none, since the tests which use them
+// can't run without.
+func testDataCenterArchivalLocations(t *testing.T) []testArchivalLocation {
+	t.Helper()
+	skipUnlessAcceptanceTest(t)
+
+	_, dc := loadDataCenterTestConfig(t)
+	if len(dc.ArchivalLocations) == 0 {
+		t.Fatal("Data center archival locations fixture not available: archivalLocations not set")
+	}
+
+	return dc.ArchivalLocations
 }
 
 // testClusterIdentity returns the CDM cluster UUID, name and installed version

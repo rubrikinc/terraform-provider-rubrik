@@ -28,13 +28,16 @@ import (
 	"fmt"
 	"io/fs"
 	"net"
+	"net/mail"
 	"os"
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
+	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/graphql/core"
@@ -63,6 +66,33 @@ func (v isUUIDValidator) ValidateString(_ context.Context, req validator.StringR
 	if _, err := uuid.Parse(req.ConfigValue.ValueString()); err != nil {
 		res.Diagnostics.AddAttributeError(req.Path, "Invalid UUID",
 			fmt.Sprintf("%q is not a valid UUID: %s", req.ConfigValue.ValueString(), err))
+	}
+}
+
+// isRFC3339 returns a validator that checks if a string value is an RFC 3339
+// timestamp, e.g. 2025-01-01T00:00:00Z.
+func isRFC3339() validator.String {
+	return isRFC3339Validator{}
+}
+
+type isRFC3339Validator struct{}
+
+func (v isRFC3339Validator) Description(_ context.Context) string {
+	return "value must be a valid RFC 3339 timestamp"
+}
+
+func (v isRFC3339Validator) MarkdownDescription(ctx context.Context) string {
+	return v.Description(ctx)
+}
+
+func (v isRFC3339Validator) ValidateString(_ context.Context, req validator.StringRequest, res *validator.StringResponse) {
+	if req.ConfigValue.IsNull() || req.ConfigValue.IsUnknown() {
+		return
+	}
+
+	if _, err := time.Parse(time.RFC3339, req.ConfigValue.ValueString()); err != nil {
+		res.Diagnostics.AddAttributeError(req.Path, "Invalid Timestamp",
+			fmt.Sprintf("%q is not a valid RFC 3339 timestamp: %s", req.ConfigValue.ValueString(), err))
 	}
 }
 
@@ -349,6 +379,60 @@ func (v featurePermissionGroupsObjectValidator) ValidateObject(_ context.Context
 	}
 }
 
+// azureManagementGroupDiscoveryValidator requires CLOUD_DISCOVERY with only
+// BASIC in the set of feature objects. Unknown values are rechecked at apply.
+type azureManagementGroupDiscoveryValidator struct{}
+
+func (azureManagementGroupDiscoveryValidator) Description(_ context.Context) string {
+	return "Include CLOUD_DISCOVERY with the BASIC permission group."
+}
+
+func (v azureManagementGroupDiscoveryValidator) MarkdownDescription(ctx context.Context) string {
+	return v.Description(ctx)
+}
+
+func (v azureManagementGroupDiscoveryValidator) ValidateSet(ctx context.Context, req validator.SetRequest, res *validator.SetResponse) {
+	if req.ConfigValue.IsNull() || req.ConfigValue.IsUnknown() {
+		return
+	}
+
+	var unknown bool
+	for _, value := range req.ConfigValue.Elements() {
+		feature, ok := value.(types.Object)
+		if !ok || feature.IsNull() {
+			continue
+		}
+		if feature.IsUnknown() {
+			unknown = true
+			continue
+		}
+		name, ok := feature.Attributes()[keyName].(types.String)
+		if !ok {
+			continue
+		}
+		if name.IsUnknown() {
+			unknown = true
+			continue
+		}
+		if name.ValueString() != core.CloudDiscovery {
+			continue
+		}
+
+		groups, ok := feature.Attributes()[keyPermissionGroups].(types.Set)
+		elements := groups.Elements()
+		if ok && (groups.IsUnknown() || slices.ContainsFunc(elements, attr.Value.IsUnknown)) {
+			return
+		}
+		if !ok || len(elements) != 1 || !elements[0].Equal(types.StringValue(string(core.PermissionGroupBasic))) {
+			res.Diagnostics.AddAttributeError(req.Path, "Invalid Cloud Discovery permission groups", v.Description(ctx))
+		}
+		return
+	}
+	if !unknown {
+		res.Diagnostics.AddAttributeError(req.Path, "Cloud Discovery is required", v.Description(ctx))
+	}
+}
+
 // setMustContain returns a validator that checks a set of strings contains the
 // given value. A null or unknown set passes (nothing to validate yet).
 func setMustContain(value string) validator.Set {
@@ -386,4 +470,61 @@ func (v setMustContainValidator) ValidateSet(ctx context.Context, req validator.
 
 	res.Diagnostics.AddAttributeError(req.Path, "Missing required value",
 		fmt.Sprintf("%q must be included in the set", v.value))
+}
+
+// isEmailAddress validates a bare email address with a dotted domain.
+func isEmailAddress() validator.String {
+	return isEmailAddressValidator{}
+}
+
+type isEmailAddressValidator struct{}
+
+func (v isEmailAddressValidator) Description(_ context.Context) string {
+	return "value must be a bare email address such as user@example.com"
+}
+
+func (v isEmailAddressValidator) MarkdownDescription(ctx context.Context) string {
+	return v.Description(ctx)
+}
+
+func (v isEmailAddressValidator) ValidateString(_ context.Context, req validator.StringRequest, res *validator.StringResponse) {
+	if req.ConfigValue.IsNull() || req.ConfigValue.IsUnknown() {
+		return
+	}
+
+	value := req.ConfigValue.ValueString()
+	domain := value[strings.LastIndexByte(value, '@')+1:]
+	if addr, err := mail.ParseAddress(value); err != nil || addr.Address != value ||
+		!strings.Contains(domain, ".") || strings.HasPrefix(domain, "[") || net.ParseIP(domain) != nil {
+		res.Diagnostics.AddAttributeError(req.Path, "Invalid email address",
+			"Use a bare email address such as user@example.com, without a display name or angle brackets.")
+	}
+}
+
+// isCloudClusterNodeCount returns a validator that checks if an int64 value is
+// a valid number of nodes for a cloud cluster. A cloud cluster has either a
+// single node or at least three nodes, two nodes are not supported.
+func isCloudClusterNodeCount() validator.Int64 {
+	return isCloudClusterNodeCountValidator{}
+}
+
+type isCloudClusterNodeCountValidator struct{}
+
+func (v isCloudClusterNodeCountValidator) Description(_ context.Context) string {
+	return "value must be 1 or at least 3"
+}
+
+func (v isCloudClusterNodeCountValidator) MarkdownDescription(ctx context.Context) string {
+	return v.Description(ctx)
+}
+
+func (v isCloudClusterNodeCountValidator) ValidateInt64(_ context.Context, req validator.Int64Request, res *validator.Int64Response) {
+	if req.ConfigValue.IsNull() || req.ConfigValue.IsUnknown() {
+		return
+	}
+
+	if n := req.ConfigValue.ValueInt64(); n < 1 || n == 2 {
+		res.Diagnostics.AddAttributeError(req.Path, "Invalid number of nodes",
+			fmt.Sprintf("A cloud cluster has either 1 node or at least 3 nodes, got %d.", n))
+	}
 }

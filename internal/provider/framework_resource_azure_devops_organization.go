@@ -61,7 +61,9 @@ DevOps use case with a ´rubrik_azure_service_principal´ resource using
 The provider does not run the script; see that data source for how to run it.
 
 Each resource instance manages a single organization. Manage multiple
-organizations with multiple instances or ´for_each´.
+organizations with multiple instances or ´for_each´. To enable multiple features
+when onboarding an organization, declare one ´feature´ block per feature and
+use the same feature names and permission groups in the onboarding script.
 
 ~> **Warning:** Changing ´cloud´, ´native_id´ or ´tenant_domain´ forces the
 organization to be replaced: it is destroyed and re-onboarded, which runs the
@@ -99,15 +101,7 @@ In-place field updates are supported for:
 Any other field update requires re-onboarding the organization. ´RCV´
 organizations are immutable apart from their ´feature´ permission groups.
 
-## Permission Groups
-Following is a list of features and their applicable permission groups. These
-are used when specifying the ´feature´ block.
-
-´AZURE_DEVOPS_REPOSITORY_PROTECTION´
-  * ´BASIC´ - Represents the basic set of permissions required to onboard the
-    feature.
-  * ´RECOVERY´ - Represents the set of permissions required for all recovery
-    operations.
+{{template "azureDevOpsPermissionGroups"}}
 `
 
 var (
@@ -305,9 +299,9 @@ func (r *azureDevOpsOrganizationResource) Schema(ctx context.Context, _ resource
 						},
 						keyPermissions: schema.StringAttribute{
 							Optional: true,
-							Description: "Permissions updated signal. When this field changes, the provider will " +
-								"notify RSC that the permissions for the feature have been updated. Use this field " +
-								"with the `polaris_azure_devops_permissions` data source.",
+							Description: "Set this to the `id` of the `rubrik_azure_devops_permissions` data source for this " +
+								"feature. When it changes, the provider notifies RSC that the updated permissions have " +
+								"been granted.",
 							Validators: []validator.String{
 								isNotWhiteSpace(),
 							},

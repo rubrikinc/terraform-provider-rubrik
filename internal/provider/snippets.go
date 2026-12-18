@@ -20,13 +20,20 @@
 
 package provider
 
-import "text/template"
+import (
+	"text/template"
+
+	"github.com/rubrikinc/rubrik-polaris-sdk-for-go/pkg/polaris/graphql/core"
+)
 
 // docSnippets contains the shared documentation snippets that can be inserted
 // into resource and data source descriptions using the template action, e.g.
 // {{template "awsPermissionGroups"}}. Snippets are expanded by description.
-var docSnippets = template.Must(template.New("snippets").Parse(
+var docSnippets = template.Must(template.New("snippets").Funcs(template.FuncMap{
+	"azureDevOpsOrganizationFeatures": core.AzureDevOpsOrganizationFeatures,
+}).Parse(
 	awsPermissionGroupsSnippet +
 		azurePermissionGroupsSnippet +
+		azureDevOpsPermissionGroupsSnippet +
 		gcpPermissionGroupsSnippet,
 ))

@@ -119,6 +119,68 @@ func TestIsInt64Validator(t *testing.T) {
 	}
 }
 
+func TestIsRFC3339Validator(t *testing.T) {
+	tests := []struct {
+		name      string
+		value     basetypes.StringValue
+		expectErr bool
+	}{
+		{
+			name:      "UTC",
+			value:     basetypes.NewStringValue("2025-01-01T00:00:00Z"),
+			expectErr: false,
+		},
+		{
+			name:      "OffsetAndFraction",
+			value:     basetypes.NewStringValue("2025-06-30T12:34:56.789+02:00"),
+			expectErr: false,
+		},
+		{
+			name:      "DateOnly",
+			value:     basetypes.NewStringValue("2025-01-01"),
+			expectErr: true,
+		},
+		{
+			name:      "MissingZone",
+			value:     basetypes.NewStringValue("2025-01-01T00:00:00"),
+			expectErr: true,
+		},
+		{
+			name:      "EmptyString",
+			value:     basetypes.NewStringValue(""),
+			expectErr: true,
+		},
+		{
+			name:      "NullValue",
+			value:     basetypes.NewStringNull(),
+			expectErr: false,
+		},
+		{
+			name:      "UnknownValue",
+			value:     basetypes.NewStringUnknown(),
+			expectErr: false,
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			req := validator.StringRequest{
+				ConfigValue: tc.value,
+			}
+			var res validator.StringResponse
+
+			isRFC3339Validator{}.ValidateString(context.Background(), req, &res)
+
+			if tc.expectErr && !res.Diagnostics.HasError() {
+				t.Errorf("expected error for %q, got none", tc.value)
+			}
+			if !tc.expectErr && res.Diagnostics.HasError() {
+				t.Errorf("expected no error for %q, got: %s", tc.value, res.Diagnostics.Errors())
+			}
+		})
+	}
+}
+
 func TestIsNotWhiteSpaceValidator(t *testing.T) {
 	tests := []struct {
 		name      string
@@ -478,6 +540,67 @@ func TestIsAESKeyValidator(t *testing.T) {
 			}
 			if !tc.expectErr && res.Diagnostics.HasError() {
 				t.Errorf("expected no error for %q, got: %s", tc.value, res.Diagnostics.Errors())
+			}
+		})
+	}
+}
+
+func TestIsEmailAddressValidator(t *testing.T) {
+	for _, tc := range []struct {
+		name      string
+		value     types.String
+		wantError bool
+	}{
+		{name: "Bare address", value: types.StringValue("alice+cces@example.com")},
+		{name: "Display name", value: types.StringValue("Alice <alice@example.com>"), wantError: true},
+		{name: "Angle brackets", value: types.StringValue("<alice@example.com>"), wantError: true},
+		{name: "Whitespace", value: types.StringValue(" alice@example.com "), wantError: true},
+		{name: "Missing domain suffix", value: types.StringValue("alice@example"), wantError: true},
+		{name: "Address literal", value: types.StringValue("alice@[192.0.2.1]"), wantError: true},
+		{name: "IP without brackets", value: types.StringValue("alice@192.0.2.1"), wantError: true},
+		{name: "Malformed address", value: types.StringValue("alice"), wantError: true},
+		{name: "Unset", value: types.StringNull()},
+		{name: "Unknown", value: types.StringUnknown()},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			req := validator.StringRequest{ConfigValue: tc.value}
+			var res validator.StringResponse
+			isEmailAddress().ValidateString(t.Context(), req, &res)
+			if got := res.Diagnostics.HasError(); got != tc.wantError {
+				t.Fatalf("validation error = %t, want %t: %v", got, tc.wantError, res.Diagnostics)
+			}
+		})
+	}
+}
+
+func TestIsCloudClusterNodeCountValidator(t *testing.T) {
+	tests := []struct {
+		name      string
+		value     basetypes.Int64Value
+		expectErr bool
+	}{
+		{name: "SingleNode", value: basetypes.NewInt64Value(1)},
+		{name: "TwoNodes", value: basetypes.NewInt64Value(2), expectErr: true},
+		{name: "ThreeNodes", value: basetypes.NewInt64Value(3)},
+		{name: "ManyNodes", value: basetypes.NewInt64Value(10)},
+		{name: "Zero", value: basetypes.NewInt64Value(0), expectErr: true},
+		{name: "Negative", value: basetypes.NewInt64Value(-1), expectErr: true},
+		{name: "NullValue", value: basetypes.NewInt64Null()},
+		{name: "UnknownValue", value: basetypes.NewInt64Unknown()},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			req := validator.Int64Request{ConfigValue: tc.value}
+			var res validator.Int64Response
+
+			isCloudClusterNodeCountValidator{}.ValidateInt64(context.Background(), req, &res)
+
+			if tc.expectErr && !res.Diagnostics.HasError() {
+				t.Errorf("expected error for %s, got none", tc.value)
+			}
+			if !tc.expectErr && res.Diagnostics.HasError() {
+				t.Errorf("expected no error for %s, got: %s", tc.value, res.Diagnostics.Errors())
 			}
 		})
 	}

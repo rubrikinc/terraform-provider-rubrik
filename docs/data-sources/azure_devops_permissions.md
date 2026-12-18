@@ -4,8 +4,9 @@ page_title: "rubrik_azure_devops_permissions Data Source - terraform-provider-ru
 subcategory: ""
 description: |-
   The rubrik_azure_devops_permissions data source returns the permissions RSC
-  requires for a single Azure DevOps feature and permission groups, along with the
-  version of each of its permission groups.
+  requires for a single Azure DevOps feature and its selected permission groups,
+  along with the version of each group. Use one data source instance per feature
+  when configuring multiple features.
   The permissions field is the permission document returned verbatim by RSC as a
   raw JSON string. Use jsondecode to inspect it. It describes the Azure DevOps
   permissions the feature needs, and is the aggregate of the permissions across
@@ -16,18 +17,19 @@ description: |-
   the feature. This makes it convenient for triggering a re-apply of the
   onboarding script when the required permissions change.
   Permission Groups
-  Following is a list of features and their applicable permission groups.
+  Following is a list of Azure DevOps features and their applicable permission groups.
+  AZURE_DEVOPS_DEVELOPER_COLLABORATION_PROTECTION
+  BASIC - Grants the permissions required for onboarding.RECOVERY - Grants the permissions required for recovery operations.
   AZURE_DEVOPS_REPOSITORY_PROTECTION
-  BASIC - Represents the basic set of permissions required to onboard the
-  feature.RECOVERY - Represents the set of permissions required for all recovery
-  operations.
+  BASIC - Grants the permissions required for onboarding.RECOVERY - Grants the permissions required for recovery operations.
 ---
 
 # rubrik_azure_devops_permissions (Data Source)
 
 The `rubrik_azure_devops_permissions` data source returns the permissions RSC
-requires for a single Azure DevOps feature and permission groups, along with the
-version of each of its permission groups.
+requires for a single Azure DevOps feature and its selected permission groups,
+along with the version of each group. Use one data source instance per feature
+when configuring multiple features.
 
 The `permissions` field is the permission document returned verbatim by RSC as a
 raw JSON string. Use `jsondecode` to inspect it. It describes the Azure DevOps
@@ -41,13 +43,15 @@ the feature. This makes it convenient for triggering a re-apply of the
 onboarding script when the required permissions change.
 
 ## Permission Groups
-Following is a list of features and their applicable permission groups.
+Following is a list of Azure DevOps features and their applicable permission groups.
+
+`AZURE_DEVOPS_DEVELOPER_COLLABORATION_PROTECTION`
+  * `BASIC` - Grants the permissions required for onboarding.
+  * `RECOVERY` - Grants the permissions required for recovery operations.
 
 `AZURE_DEVOPS_REPOSITORY_PROTECTION`
-  * `BASIC` - Represents the basic set of permissions required to onboard the
-    feature.
-  * `RECOVERY` - Represents the set of permissions required for all recovery
-    operations.
+  * `BASIC` - Grants the permissions required for onboarding.
+  * `RECOVERY` - Grants the permissions required for recovery operations.
 
 ## Example Usage
 
@@ -75,7 +79,7 @@ output "permission_group_versions" {
 
 ### Required
 
-- `feature` (String) RSC feature to look up permissions for. Possible value is `AZURE_DEVOPS_REPOSITORY_PROTECTION`.
+- `feature` (String) RSC feature to look up permissions for. Possible values are `AZURE_DEVOPS_DEVELOPER_COLLABORATION_PROTECTION` and `AZURE_DEVOPS_REPOSITORY_PROTECTION`.
 - `permission_groups` (Set of String) Permission groups for the RSC feature. Possible values are `BASIC` and `RECOVERY`.
 
 ### Read-Only

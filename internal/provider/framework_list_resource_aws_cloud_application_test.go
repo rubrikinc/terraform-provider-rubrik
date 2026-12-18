@@ -37,6 +37,7 @@ import (
 // the resource values.
 func TestAccAwsCloudApplicationListResource(t *testing.T) {
 	skipUnlessFeatureEnabled(t, FeatureFlagAWSAppResilience)
+	skipUnlessFeatureEnabled(t, FeatureFlagCNPAWSAppResilienceEnabled)
 
 	// Application names may only hold letters, digits, - and _.
 	name := "terraform-test-" + uuid.NewString()

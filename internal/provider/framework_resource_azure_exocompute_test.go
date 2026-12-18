@@ -403,11 +403,17 @@ func TestAccAzureExocomputeResource_FrameworkMigration(t *testing.T) {
 			},
 		}, {
 			// Verify that the plan is empty when the provider is upgraded to the
-			// local provider.
+			// local provider. The apply writes the upgraded state, which
+			// terraform show requires to match the schema version of the
+			// provider.
 			ProtoV6ProviderFactories: protoV6ProviderFactories,
 			Config:                   conf,
 			ConfigVariables:          vars,
-			PlanOnly:                 true,
+			ConfigPlanChecks: resource.ConfigPlanChecks{
+				PreApply: []plancheck.PlanCheck{
+					plancheck.ExpectEmptyPlan(),
+				},
+			},
 		}},
 	})
 }

@@ -2,21 +2,18 @@
 page_title: "rubrik_gcp_exocompute Resource - terraform-provider-rubrik"
 subcategory: ""
 description: |-
-  
-The `rubrik_gcp_exocompute` resource creates an RSC Exocompute configuration
-for GCP workloads. This resource should only be used with customer managed
-networking. Customer managed networking is used when the `EXOCOMPUTE` feature
-of the GCP project was onboarded without the `AUTOMATED_NETWORKING_SETUP`
-permission group. If the GCP project was onboarded with the
-`AUTOMATED_NETWORKING_SETUP` permission group, RSC will automatically create
-and manage the networking resources for Exocompute.
-
-~> **Note:** Only a single `rubrik_gcp_exocompute` resource should be created
-per cloud account. RSC maintains a single Exocompute configuration per cloud
-account, so multiple resources referring to the same `cloud_account_id`
-overwrite each other's regional configurations. To run Exocompute in more than
-one region, add a `regional_config` block per region.
-
+  The rubrik_gcp_exocompute resource creates an RSC Exocompute configuration
+  for GCP workloads. This resource should only be used with customer managed
+  networking. Customer managed networking is used when the EXOCOMPUTE feature
+  of the GCP project was onboarded without the AUTOMATED_NETWORKING_SETUP
+  permission group. If the GCP project was onboarded with the
+  AUTOMATED_NETWORKING_SETUP permission group, RSC will automatically create
+  and manage the networking resources for Exocompute.
+  ~> Note: Only a single rubrik_gcp_exocompute resource should be created
+  per cloud account. RSC maintains a single Exocompute configuration per cloud
+  account, so multiple resources referring to the same cloud_account_id
+  overwrite each other's regional configurations. To run Exocompute in more than
+  one region, add a regional_config block per region.
 ---
 
 # rubrik_gcp_exocompute (Resource)
