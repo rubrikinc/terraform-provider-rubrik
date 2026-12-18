@@ -53,9 +53,9 @@ variable "host_account_id" {
   description = "RSC UUID of the Exocompute host account."
 }
 
-variable "application_role_name" {
+variable "application_role_arn" {
   type        = string
-  description = "Name of the RSC cross-account IAM role in the application AWS account."
+  description = "ARN of the existing cross-account IAM role registered with RSC for the application account. Use the role ARN from the application's AWS onboarding configuration."
 }
 
 resource "rubrik_aws_exocompute" "application" {
@@ -67,7 +67,7 @@ resource "rubrik_aws_exocompute" "application" {
 # Configure the AWS provider to manage IAM in the application account.
 resource "aws_iam_role_policy" "exocompute_kms" {
   name   = "rubrik-exocompute-kms-sharing"
-  role   = var.application_role_name
+  role   = basename(var.application_role_arn)
   policy = rubrik_aws_exocompute.application.kms_role_policy
 
   lifecycle {

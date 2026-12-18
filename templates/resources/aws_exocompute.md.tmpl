@@ -23,9 +23,6 @@ description: |-
 
 ### Optional
 
-- `assume_role` (String) IAM role ARN the provider assumes to apply the application account's
-  CloudFormation template when enabling or revoking automated KMS sharing. If set without `profile`, the default AWS
-  credentials supply the identity that assumes the role.
 - `automated_key_sharing` (Boolean) Request automated KMS key sharing for an application configuration. Requires
   `host_account_id`. New mappings default to disabled. When omitted, the existing mapping's setting is kept.
   Changing the value forces a new resource to be created. See [Automated KMS key sharing](#automated-kms-key-sharing).
@@ -33,9 +30,6 @@ description: |-
 - `cluster_security_group_id` (String) AWS security group ID for the cluster. Changing this forces a new resource to be created.
 - `host_account_id` (String) Exocompute host cloud account ID. Changing this forces a new resource to be created.
 - `node_security_group_id` (String) AWS security group ID for the nodes. Changing this forces a new resource to be created.
-- `profile` (String) Named AWS profile used to apply the application account's CloudFormation template
-  when enabling or revoking automated KMS sharing. Provide `profile`, `assume_role`, or both to opt in to automatic
-  stack updates. See [Single-account CloudFormation](#single-account-cloudformation).
 - `region` (String) AWS region to run the Exocompute instance in. Changing this forces a new resource to be created.
 - `subnet` (Block Set, Max: 2) AWS subnet for the cluster. Each subnet block accepts a `subnet_id` (Required) and an
   optional `pod_subnet_id`. Conflicts with `subnets`. Changing this forces a new resource to be created. (see [below for nested schema](#nestedblock--subnet))
@@ -50,7 +44,7 @@ description: |-
 ### Read-Only
 
 - `cloud_formation_url` (String, Sensitive) CloudFormation launch URL for manually applying a KMS sharing stack
-  update. Available only from the create response; it can expire. Cleared after a successful automatic update.
+  update. Available only from the create response; it can expire. Cleared once RSC reports the mapping is connected.
 - `id` (String) Exocompute configuration ID (UUID), or `app-<account_id>` for an application configuration.
 - `kms_provisioning_status` (String) RSC provisioning status of the application's KMS mapping. A mapping that is still
   waiting for an IAM change or stack update reports `KMS_MAPPING_PROVISIONING_STATUS_CONNECTING`.
@@ -75,7 +69,6 @@ Optional:
 Optional:
 
 - `create` (String) Create resource timeout (defaults to `60m`).
-- `delete` (String) Delete resource timeout (defaults to `60m`).
 - `update` (String) Update resource timeout (defaults to `60m`).
 
 ## Health Checks
@@ -105,39 +98,38 @@ for your RSC organization. This option does not create a gateway KMS key.
 
 ### Manually onboarded application accounts
 
-Attach `kms_role_policy` to the application account's registered cross-account role. The example uses
-`aws_iam_role_policy`; a managed policy with a separate attachment also works. After the attachment succeeds,
-confirm the mapping with [rubrik_aws_exocompute_kms_confirmation](aws_exocompute_kms_confirmation.md).
+Attach `kms_role_policy` to the application account's existing cross-account role. Pass its ARN from your AWS
+onboarding configuration (for example, `aws_iam_role.application.arn` or your onboarding module's cross-account
+role ARN output). The example uses `aws_iam_role_policy`; a managed policy with a separate attachment also works.
+Use [rubrik_aws_exocompute_kms_confirmation](aws_exocompute_kms_confirmation.md) to finalize the mapping
+after the policy is attached.
 
 Make the policy depend on the mapping and the confirmation depend on the policy, as in the example. This orders
 policy removal before the mapping confirms the revoke on destroy. Set `replace_triggered_by` on the policy and
 confirmation so the same ordering applies when the mapping is replaced. RSC does not check whether the policy
 was actually attached or removed. If you manage the policy outside this Terraform configuration, remove it
-before destroying the mapping. The example assumes a single-role account.
+before destroying the mapping.
+
+For an application account with multiple roles, use the registered role for the protection feature, such as the
+`CLOUD_NATIVE_PROTECTION` role for EC2. If more than one protection role needs the policy, attach it to each role
+and make confirmation depend on all of those attachments.
 
 ### Single-account CloudFormation
 
-On an application account onboarded through a single CloudFormation stack, set `profile` or `assume_role` to let
-Terraform apply both the setup and revoke stack updates without opening the AWS console. These arguments are not
-used for host configurations, and automatic updates do not support AWS Organizations / StackSets. Do not use the
-manual confirmation resource for a stack-based account.
+For an application account onboarded through a single CloudFormation stack, apply the Terraform configuration,
+then open the sensitive `cloud_formation_url` in the **application** AWS account to review and approve the stack
+update. Terraform does not run CloudFormation or require AWS credentials for the mapping. Do not use the manual
+confirmation resource for stack-based accounts. AWS Organizations / StackSets are not covered by this workflow.
 
 {{tffile "examples/resources/rubrik_aws_exocompute/cft_kms_sharing.tf"}}
 
-Use credentials for the **application** AWS account, not the host. They must be able to describe, update, and
-create the onboarding stack and apply its IAM resources. The provider verifies the AWS account and uses the
-stack name and region from RSC. As with account onboarding, it creates the stack if it is missing and waits for
-both CloudFormation and RSC before completing the operation. Keep the credentials configured and usable until
-the revoke finishes.
-Changing just the profile or role on an existing mapping does not replace it or replay a pending add.
+`terraform output -raw cloud_formation_url` displays the launch URL from this example. Do not log or share it.
+The mapping remains pending until RSC confirms the update. Check `kms_provisioning_status` on the next refresh;
+if the link has expired, retry the authorization in RSC.
 
-If neither credential option is supplied, open `cloud_formation_url` and apply the proposed AWS stack update
-to complete setup. To destroy without AWS credentials, initiate the unmap and approve the cleanup stack update
-in RSC **before** retrying Terraform. Terraform does not start a single-account CloudFormation revoke without
-credentials to finish it.
-
-If a stack update fails, check the AWS stack and RSC mapping status before retrying. Terraform retains a failed
-revoke in state. It does not cancel a `CONNECTING` mapping while an add may already have changed the stack.
+Before destroying the Terraform resource, unmap the application account in RSC and approve the revoke stack
+update in AWS. Terraform keeps the mapping in state until the revoke has completed. If setup is still pending,
+finish it in RSC first, or cancel setup only if the stack update was never applied.
 
 ## Import
 

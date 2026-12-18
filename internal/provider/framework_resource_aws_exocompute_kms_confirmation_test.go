@@ -75,6 +75,7 @@ type fakeExocomputeKMS struct {
 	status         gqlexocompute.KMSMappingProvisioningStatus
 	sharingMode    gqlexocompute.KMSSharingMode
 	cft            bool
+	unmaps         int
 	enableConfirms int
 	revokeConfirms int
 }
@@ -141,6 +142,7 @@ func (f *fakeExocomputeKMS) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		result = map[string]any{"results": []gqlexocompute.AWSKMSMappingStatus{status}}
 	case strings.Contains(request.Query, "result: unmapCloudAccountExocomputeAccount"):
+		f.unmaps++
 		action := gqlexocompute.AWSKMSMappingAction{AppCloudAccountID: accountID}
 		switch f.status {
 		case gqlexocompute.KMSMappingProvisioningStatusConnected, gqlexocompute.KMSMappingProvisioningStatusDisabling:
@@ -187,9 +189,6 @@ func TestAWSExocomputeKMSMappingConfig(t *testing.T) {
 		{"HostWithExplicitFalse", map[string]any{keyRegion: "us-east-2", keyAutomatedKeySharing: false}, true},
 		{"ApplicationWithoutKMS", map[string]any{keyHostAccountID: testKMSHostID}, false},
 		{"ApplicationWithKMS", map[string]any{keyHostAccountID: testKMSHostID, keyAutomatedKeySharing: true}, false},
-		{"HostWithProfile", map[string]any{keyRegion: "us-east-2", keyProfile: "example"}, true},
-		{"ApplicationWithProfile", map[string]any{keyHostAccountID: testKMSHostID, keyProfile: "example"}, false},
-		{"ApplicationWithAssumeRole", map[string]any{keyHostAccountID: testKMSHostID, keyAssumeRole: "arn:aws:iam::123456789012:role/example"}, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			tc.config[keyAccountID] = testKMSApplicationID
@@ -201,7 +200,7 @@ func TestAWSExocomputeKMSMappingConfig(t *testing.T) {
 	}
 }
 
-func TestAWSExocomputeKMSCloudFormationManualRevoke(t *testing.T) {
+func TestAWSExocomputeKMSCloudFormationHandoff(t *testing.T) {
 	ctx := t.Context()
 	fake := &fakeExocomputeKMS{cft: true}
 	srv := httptest.NewTLSServer(fake)
@@ -210,28 +209,46 @@ func TestAWSExocomputeKMSCloudFormationManualRevoke(t *testing.T) {
 	d := schema.TestResourceDataRaw(t, resourceAwsExocompute().Schema, map[string]any{
 		keyAccountID: testKMSApplicationID, keyHostAccountID: testKMSHostID, keyAutomatedKeySharing: true,
 	})
-	if diags := awsCreateExocompute(ctx, d, c); diags.HasError() {
-		t.Fatal(diags)
+	if diags := awsCreateExocompute(ctx, d, c); diags.HasError() || len(diags) != 1 ||
+		diags[0].Summary != "Exocompute KMS sharing requires CloudFormation approval" {
+		t.Fatalf("expected an approval warning, got %v", diags)
 	}
-	if d.Get(keyCloudFormationURL) != testKMSFormationURL {
-		t.Fatalf("unexpected CloudFormation URL: %v", d.Get(keyCloudFormationURL))
+	if d.Get(keyCloudFormationURL) != testKMSFormationURL ||
+		d.Get(keyKMSProvisioningStatus) != string(gqlexocompute.KMSMappingProvisioningStatusConnecting) {
+		t.Fatal("create did not return the launch URL and pending status")
 	}
+
+	for _, status := range []gqlexocompute.KMSMappingProvisioningStatus{
+		gqlexocompute.KMSMappingProvisioningStatusConnecting,
+		gqlexocompute.KMSMappingProvisioningStatusConnected,
+		gqlexocompute.KMSMappingProvisioningStatusDisabling,
+	} {
+		fake.mu.Lock()
+		fake.status = status
+		if status == gqlexocompute.KMSMappingProvisioningStatusDisabling {
+			fake.sharingMode = gqlexocompute.KMSSharingModeNone
+		}
+		fake.mu.Unlock()
+		if diags := awsReadExocompute(ctx, d, c); diags.HasError() || d.Id() != appCloudAccountPrefix+testKMSApplicationID ||
+			d.Get(keyKMSProvisioningStatus) != string(status) {
+			t.Fatalf("refresh lost mapping in state %s: id=%q status=%v diagnostics=%v", status, d.Id(), d.Get(keyKMSProvisioningStatus), diags)
+		}
+		if status == gqlexocompute.KMSMappingProvisioningStatusConnected && d.Get(keyCloudFormationURL) != "" {
+			t.Fatal("refresh retained the launch URL after approval")
+		}
+		if diags := awsDeleteExocompute(ctx, d, c); !diags.HasError() || diags[0].Summary != "Exocompute KMS revoke requires CloudFormation approval" {
+			t.Fatalf("expected destroy to wait for approval in state %s, got %v", status, diags)
+		}
+	}
+
 	fake.mu.Lock()
-	fake.status = gqlexocompute.KMSMappingProvisioningStatusConnected
-	fake.mu.Unlock()
-	if diags := awsDeleteExocompute(ctx, d, c); !diags.HasError() || diags[0].Summary != "Exocompute KMS revoke requires CloudFormation approval" {
-		t.Fatalf("expected a pending revoke diagnostic, got %v", diags)
-	}
-	if diags := awsReadExocompute(ctx, d, c); diags.HasError() {
-		t.Fatal(diags)
-	}
-	if d.Id() != appCloudAccountPrefix+testKMSApplicationID ||
-		d.Get(keyKMSProvisioningStatus) != string(gqlexocompute.KMSMappingProvisioningStatusConnected) {
-		t.Fatalf("delete started a revoke without AWS credentials: id=%q status=%v", d.Id(), d.Get(keyKMSProvisioningStatus))
-	}
-	fake.mu.Lock()
+	unmaps := fake.unmaps
+	// A cloud operator completes the revoke outside Terraform.
 	fake.status, fake.sharingMode = "", ""
 	fake.mu.Unlock()
+	if unmaps != 0 {
+		t.Fatalf("destroy started or retried a CloudFormation revoke %d times", unmaps)
+	}
 	if diags := awsReadExocompute(ctx, d, c); diags.HasError() || d.Id() != "" {
 		t.Fatalf("refresh did not clear the completed revoke: id=%q diagnostics=%v", d.Id(), diags)
 	}
