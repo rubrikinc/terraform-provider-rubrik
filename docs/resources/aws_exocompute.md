@@ -32,8 +32,9 @@ a `rubrik_aws_exocompute` resource:
     configuration. Note, the `rubrik_aws_exocompute_cluster_attachment`
     resource must be used to attach an AWS EKS cluster to the Exocompute
     configuration.
- 3. Using the `account_id` and `host_cloud_account_id` fields creates an
-    application configuration.
+ 3. Using the `account_id` and `host_account_id` fields creates an
+    application configuration. Set `automated_key_sharing` to `true` to
+    request automated KMS key sharing for the application account.
 
 -> **Note:** Customer managed Exocompute is sometimes referred to as Bring Your
    Own Kubernetes (BYOK). Using both host and application Exocompute
@@ -73,8 +74,9 @@ a `rubrik_aws_exocompute` resource:
     configuration. Note, the `rubrik_aws_exocompute_cluster_attachment`
     resource must be used to attach an AWS EKS cluster to the Exocompute
     configuration.
- 3. Using the `account_id` and `host_cloud_account_id` fields creates an
-    application configuration.
+ 3. Using the `account_id` and `host_account_id` fields creates an
+    application configuration. Set `automated_key_sharing` to `true` to
+    request automated KMS key sharing for the application account.
 
 -> **Note:** Customer managed Exocompute is sometimes referred to as Bring Your
    Own Kubernetes (BYOK). Using both host and application Exocompute
@@ -161,6 +163,9 @@ resource "rubrik_aws_exocompute" "application" {
 
 ### Optional
 
+- `automated_key_sharing` (Boolean) Request automated KMS key sharing for an application configuration. Requires
+  `host_account_id`. New mappings default to disabled. When omitted, the existing mapping's setting is kept.
+  Changing the value forces a new resource to be created. See [Automated KMS key sharing](#automated-kms-key-sharing).
 - `cluster_access` (String) EKS cluster access type. Possible values are `EKS_CLUSTER_ACCESS_TYPE_PUBLIC` and `EKS_CLUSTER_ACCESS_TYPE_PRIVATE`. Can only be used with RSC managed configurations. Changing this forces a new resource to be created.
 - `cluster_security_group_id` (String) AWS security group ID for the cluster. Changing this forces a new resource to be created.
 - `host_account_id` (String) Exocompute host cloud account ID. Changing this forces a new resource to be created.
@@ -178,7 +183,13 @@ resource "rubrik_aws_exocompute" "application" {
 
 ### Read-Only
 
-- `id` (String) Exocompute configuration ID (UUID).
+- `cloud_formation_url` (String, Sensitive) CloudFormation launch URL for manually applying a KMS sharing stack
+  update. Available only from the create response; it can expire. Cleared once RSC reports the mapping is connected.
+- `id` (String) Exocompute configuration ID (UUID), or `app-<account_id>` for an application configuration.
+- `kms_provisioning_status` (String) RSC provisioning status of the application's KMS mapping. A mapping that is still
+  waiting for an IAM change or stack update reports `KMS_MAPPING_PROVISIONING_STATUS_CONNECTING`.
+- `kms_role_policy` (String) IAM policy JSON returned by RSC when creating a mapping with key sharing for a
+  manually onboarded application account. Attach it to the application account's role, not the host's.
 - `polaris_managed` (Boolean) If true the security groups are managed by RSC.
 
 <a id="nestedblock--subnet"></a>
@@ -218,9 +229,75 @@ effect. Importing a configuration with `trigger_health_check` set to `true` star
 `trigger_health_check` is ignored for customer managed configurations, RSC runs their health checks when it reconciles
 the attached cluster.
 
+## Automated KMS key sharing
+
+Set `automated_key_sharing = true` on an application configuration to let RSC create grants on the application
+account's KMS keys for the Exocompute host. The application and host must be different accounts, and the
+application account must use Cloud Native Protection or RDS Protection. Automated KMS key sharing must be enabled
+for your RSC organization. This option does not create a gateway KMS key.
+
+### Manually onboarded application accounts
+
+Attach `kms_role_policy` to the application account's existing cross-account role. Pass its ARN from your AWS
+onboarding configuration (for example, `aws_iam_role.application.arn` or your onboarding module's cross-account
+role ARN output). The example uses `aws_iam_role_policy`; a managed policy with a separate attachment also works.
+Use [rubrik_aws_exocompute_kms_confirmation](aws_exocompute_kms_confirmation.md) to finalize the mapping
+after the policy is attached.
+
+Make the policy depend on the mapping and the confirmation depend on the policy, as in the example. This orders
+policy removal before the mapping confirms the revoke on destroy. Set `replace_triggered_by` on the policy and
+confirmation so the same ordering applies when the mapping is replaced. RSC does not check whether the policy
+was actually attached or removed. If you manage the policy outside this Terraform configuration, remove it
+before destroying the mapping.
+
+For an application account with multiple roles, use the registered role for the protection feature, such as the
+`CLOUD_NATIVE_PROTECTION` role for EC2. If more than one protection role needs the policy, attach it to each role
+and make confirmation depend on all of those attachments.
+
+### Single-account CloudFormation
+
+For an application account onboarded through a single CloudFormation stack, apply the Terraform configuration,
+then open the sensitive `cloud_formation_url` in the **application** AWS account to review and approve the stack
+update. Terraform does not run CloudFormation or require AWS credentials for the mapping. Do not use the manual
+confirmation resource for stack-based accounts. AWS Organizations / StackSets are not covered by this workflow.
+
+```terraform
+variable "application_account_id" {
+  type        = string
+  description = "RSC UUID of the application account onboarded through a single-account CloudFormation stack."
+}
+
+variable "host_account_id" {
+  type        = string
+  description = "RSC UUID of the Exocompute host account."
+}
+
+resource "rubrik_aws_exocompute" "cft_application" {
+  account_id            = var.application_account_id
+  host_account_id       = var.host_account_id
+  automated_key_sharing = true
+}
+
+output "cloud_formation_url" {
+  description = "Open this URL in AWS to review and approve the KMS sharing stack update."
+  value       = rubrik_aws_exocompute.cft_application.cloud_formation_url
+  sensitive   = true
+}
+```
+
+`terraform output -raw cloud_formation_url` displays the launch URL from this example. Do not log or share it.
+The mapping remains pending until RSC confirms the update. Check `kms_provisioning_status` on the next refresh;
+if the link has expired, retry the authorization in RSC.
+
+Before destroying the Terraform resource, unmap the application account in RSC and approve the revoke stack
+update in AWS. Terraform keeps the mapping in state until the revoke has completed. If setup is still pending,
+finish it in RSC first, or cancel setup only if the stack update was never applied.
+
 ## Import
 
-To import an application exocompute configuration prepend `app-` to the ID of the configuration.
+To import an application Exocompute configuration, use `app-<account_id>`, where `account_id` is the application
+RSC cloud account UUID. Import reads the current sharing mode and provisioning status. It cannot recover
+`kms_role_policy` or `cloud_formation_url` because RSC returns them only when it creates the mapping.
 
 Import is supported using the following syntax:
 

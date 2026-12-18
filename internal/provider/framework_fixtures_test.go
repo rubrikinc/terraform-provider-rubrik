@@ -329,7 +329,7 @@ func testClient(t *testing.T) *polaris.Client {
 	t.Helper()
 	skipUnlessAcceptanceTest(t)
 
-	c, err := newClient(context.Background(), testCredentials(t), polaris.CacheParams{})
+	c, err := newClient(context.Background(), testCredentials(t), polaris.TokenCache{})
 	if err != nil {
 		t.Fatalf("failed to create test client: %s", err)
 	}
