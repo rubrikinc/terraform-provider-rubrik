@@ -168,6 +168,12 @@ resource "rubrik_aws_exocompute" "application" {
   Changing the value forces a new resource to be created. See [Automated KMS key sharing](#automated-kms-key-sharing).
 - `cluster_access` (String) EKS cluster access type. Possible values are `EKS_CLUSTER_ACCESS_TYPE_PUBLIC` and `EKS_CLUSTER_ACCESS_TYPE_PRIVATE`. Can only be used with RSC managed configurations. Changing this forces a new resource to be created.
 - `cluster_security_group_id` (String) AWS security group ID for the cluster. Changing this forces a new resource to be created.
+- `gateway_key_creation` (Boolean) Enable gateway key provisioning or registration in addition to KMS sharing.
+  Requires an application mapping with `automated_key_sharing = true`. Defaults to disabled on new mappings.
+  When omitted, the existing mapping's setting is kept. Changing it replaces the mapping.
+- `gateway_kms_key_arn` (String) For a manually onboarded application account, set this to the primary
+  multi-Region KMS key ARN in the application account. Omit for CloudFormation; RSC reports the ARN after
+  approval. Changing the configured ARN replaces the mapping.
 - `host_account_id` (String) Exocompute host cloud account ID. Changing this forces a new resource to be created.
 - `node_security_group_id` (String) AWS security group ID for the nodes. Changing this forces a new resource to be created.
 - `region` (String) AWS region to run the Exocompute instance in. Changing this forces a new resource to be created.
@@ -234,8 +240,8 @@ the attached cluster.
 Set `automated_key_sharing = true` on an application configuration to let RSC create grants on the application
 account's KMS keys for the Exocompute host. The application and host must be different accounts, and the
 application account must use Cloud Native Protection or RDS Protection. Automated KMS key sharing must be enabled
-for your RSC organization. This option shares existing customer-managed keys; it does not create or register a
-gateway KMS key.
+for your RSC organization. By itself, this option shares existing customer-managed keys; it does not create or
+register a gateway KMS key.
 
 ### Shared Exocompute hosts
 
@@ -269,9 +275,9 @@ after the policy is attached.
 
 Make the policy depend on the mapping and the confirmation depend on the policy, as in the example. This orders
 policy removal before the mapping confirms the revoke on destroy. Set `replace_triggered_by` on the policy and
-confirmation so the same ordering applies when the mapping is replaced. RSC does not check whether the policy
-was actually attached or removed. If you manage the policy outside this Terraform configuration, remove it
-before destroying the mapping.
+confirmation so the same ordering applies when the mapping is replaced. For sharing-only mappings, RSC does
+not verify policy attachment. It does not verify removal in either mode. If you manage the policy outside
+this Terraform configuration, remove it before destroying the mapping.
 
 For an application account with multiple roles, use the registered role for the protection feature, such as the
 `CLOUD_NATIVE_PROTECTION` role for EC2. If more than one protection role needs the policy, attach it to each role
@@ -316,11 +322,31 @@ Before destroying the Terraform resource, unmap the application account in RSC a
 update in AWS. Terraform keeps the mapping in state until the revoke has completed. If setup is still pending,
 finish it in RSC first, or cancel setup only if the stack update was never applied.
 
+### Gateway keys for AWS-managed encryption
+
+Set `gateway_key_creation = true` alongside `automated_key_sharing = true` to let RSC use a gateway key for
+supported workloads that cannot share their AWS-managed source key. Gateway key support must also be enabled
+for your RSC organization. Existing sharing-only configurations do not need to change.
+
+- **Manual IAM:** Provide a customer-managed primary multi-Region KMS key in the application account. Its key
+  policy must allow the registered application role to use the permissions in the RSC-generated IAM policy.
+  The policy scopes `kms:ReplicateKey` to the supplied ARN. Set `gateway_kms_key_arn` on the mapping and pass
+  the same ARN to the [confirmation resource](aws_exocompute_kms_confirmation.md) after attaching the policy.
+  RSC verifies that the application role can create a grant. Terraform does not create or delete the key.
+- **Single-account CloudFormation:** Omit `gateway_kms_key_arn` and approve the RSC-generated stack update as
+  above. After the mapping connects, refresh to read the ARN. Do not also create a manual confirmation.
+
+~> **Warning:** Changing the gateway option or the configured ARN replaces the mapping. To return to a
+   plain mapping, set both options to `false` and remove the ARN from the configuration. Revoke permissions
+   using the workflow for your onboarding method. Keep the gateway key while any snapshots encrypted under
+   it still need to be read; unmapping is not a key deletion workflow.
+
 ## Import
 
 To import an application Exocompute configuration, use `app-<account_id>`, where `account_id` is the application
-RSC cloud account UUID. Import reads the current sharing mode and provisioning status. It cannot recover
-`kms_role_policy` or `cloud_formation_url` because RSC returns them only when it creates the mapping.
+RSC cloud account UUID. Import reads the current sharing mode, provisioning status, and registered gateway key
+ARN. It cannot recover `kms_role_policy` or `cloud_formation_url` because RSC returns them only when it creates
+the mapping.
 
 Import is supported using the following syntax:
 

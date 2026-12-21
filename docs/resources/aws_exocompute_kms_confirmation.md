@@ -7,7 +7,10 @@ description: |-
   for a manually onboarded AWS application account, after the IAM policy from
   rubrik_aws_exocompute.kms_role_policy has been attached to the application
   account's IAM role. Use depends_on to order confirmation after policy
-  attachment. RSC does not verify the attachment during confirmation.
+  attachment. For sharing-only mappings, RSC does not verify the attachment
+  during confirmation. For gateway mappings, use the same primary multi-Region
+  key ARN as the application mapping. RSC probes the gateway key to verify that
+  the application role can create a grant.
   Deleting this confirmation does not revoke KMS key sharing. The
   rubrik_aws_exocompute resource controls the mapping and finalizes a manual
   revoke on deletion. Remove the IAM policy before deleting the mapping;
@@ -21,7 +24,10 @@ The `rubrik_aws_exocompute_kms_confirmation` resource confirms KMS key sharing
 for a manually onboarded AWS application account, after the IAM policy from
 `rubrik_aws_exocompute.kms_role_policy` has been attached to the application
 account's IAM role. Use `depends_on` to order confirmation after policy
-attachment. RSC does not verify the attachment during confirmation.
+attachment. For sharing-only mappings, RSC does not verify the attachment
+during confirmation. For gateway mappings, use the same primary multi-Region
+key ARN as the application mapping. RSC probes the gateway key to verify that
+the application role can create a grant.
 
 Deleting this confirmation does not revoke KMS key sharing. The
 `rubrik_aws_exocompute` resource controls the mapping and finalizes a manual
@@ -58,10 +64,18 @@ variable "application_role_arn" {
   description = "ARN of the existing cross-account IAM role registered with RSC for the application account. Use the role ARN from the application's AWS onboarding configuration."
 }
 
+variable "gateway_kms_key_arn" {
+  type        = string
+  default     = null
+  description = "Optional primary multi-Region KMS key ARN in the application account. Leave unset for sharing only."
+}
+
 resource "rubrik_aws_exocompute" "application" {
   account_id            = var.application_account_id
   host_account_id       = var.host_account_id
   automated_key_sharing = true
+  gateway_key_creation  = var.gateway_kms_key_arn == null ? null : true
+  gateway_kms_key_arn   = var.gateway_kms_key_arn
 }
 
 # Configure the AWS provider to manage IAM in the application account.
@@ -76,7 +90,8 @@ resource "aws_iam_role_policy" "exocompute_kms" {
 }
 
 resource "rubrik_aws_exocompute_kms_confirmation" "application" {
-  account_id = rubrik_aws_exocompute.application.account_id
+  account_id          = rubrik_aws_exocompute.application.account_id
+  gateway_kms_key_arn = var.gateway_kms_key_arn == null ? null : rubrik_aws_exocompute.application.gateway_kms_key_arn
 
   depends_on = [aws_iam_role_policy.exocompute_kms]
 
@@ -92,6 +107,10 @@ resource "rubrik_aws_exocompute_kms_confirmation" "application" {
 ### Required
 
 - `account_id` (String) RSC application cloud account ID (UUID) for the manual Exocompute KMS mapping.
+
+### Optional
+
+- `gateway_kms_key_arn` (String) Primary multi-Region KMS key ARN supplied to the application mapping. Required for manual gateway mappings; omit for sharing-only mappings.
 
 ### Read-Only
 

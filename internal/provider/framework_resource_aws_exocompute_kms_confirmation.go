@@ -26,6 +26,7 @@ import (
 	"fmt"
 
 	"github.com/google/uuid"
+	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/identityschema"
@@ -45,7 +46,10 @@ The ´rubrik_aws_exocompute_kms_confirmation´ resource confirms KMS key sharing
 for a manually onboarded AWS application account, after the IAM policy from
 ´rubrik_aws_exocompute.kms_role_policy´ has been attached to the application
 account's IAM role. Use ´depends_on´ to order confirmation after policy
-attachment. RSC does not verify the attachment during confirmation.
+attachment. For sharing-only mappings, RSC does not verify the attachment
+during confirmation. For gateway mappings, use the same primary multi-Region
+key ARN as the application mapping. RSC probes the gateway key to verify that
+the application role can create a grant.
 
 Deleting this confirmation does not revoke KMS key sharing. The
 ´rubrik_aws_exocompute´ resource controls the mapping and finalizes a manual
@@ -66,8 +70,9 @@ type awsExocomputeKMSConfirmationResource struct {
 }
 
 type awsExocomputeKMSConfirmationModel struct {
-	ID        types.String `tfsdk:"id"`
-	AccountID types.String `tfsdk:"account_id"`
+	ID               types.String `tfsdk:"id"`
+	AccountID        types.String `tfsdk:"account_id"`
+	GatewayKMSKeyARN types.String `tfsdk:"gateway_kms_key_arn"`
 }
 
 func newAWSExocomputeKMSConfirmationResource() resource.Resource {
@@ -100,6 +105,16 @@ func (r *awsExocomputeKMSConfirmationResource) Schema(ctx context.Context, _ res
 					stringplanmodifier.RequiresReplace(),
 				},
 				Validators: []validator.String{isUUID()},
+			},
+			keyGatewayKMSKeyARN: schema.StringAttribute{
+				Optional:    true,
+				Description: "Primary multi-Region KMS key ARN supplied to the application mapping. Required for manual gateway mappings; omit for sharing-only mappings.",
+				PlanModifiers: []planmodifier.String{
+					stringplanmodifier.RequiresReplace(),
+				},
+				Validators: []validator.String{
+					stringvalidator.RegexMatches(awsExocomputeGatewayKeyARN, "must be a multi-Region AWS KMS key ARN"),
+				},
 			},
 		},
 	}
@@ -154,17 +169,27 @@ func (r *awsExocomputeKMSConfirmationResource) Create(ctx context.Context, req r
 	}
 
 	// The mutation also finalizes a pending revoke, so do not call it for a
-	// DISABLING mapping. Gateway mappings use a separate workflow.
-	if status.SharingMode != gqlexocompute.KMSSharingModeSharingOnly || status.StackARN != "" ||
+	// DISABLING mapping.
+	keyARN := plan.GatewayKMSKeyARN.ValueString()
+	wantMode := gqlexocompute.KMSSharingModeSharingOnly
+	if keyARN != "" {
+		wantMode = gqlexocompute.KMSSharingModeSharingAndGateway
+	}
+	if status.SharingMode != wantMode || status.StackARN != "" ||
 		(status.ProvisioningStatus != gqlexocompute.KMSMappingProvisioningStatusConnecting &&
 			status.ProvisioningStatus != gqlexocompute.KMSMappingProvisioningStatusConnected) {
 		res.Diagnostics.AddError("Exocompute KMS mapping cannot be confirmed",
-			fmt.Sprintf("Application account %s must have a pending or connected manual KMS sharing-only mapping; got mode %s and status %s.",
-				accountID, status.SharingMode, status.ProvisioningStatus))
+			fmt.Sprintf("Application account %s must have a pending or connected manual mapping in mode %s; got mode %s and status %s. Supply gateway_kms_key_arn only for a gateway mapping.",
+				accountID, wantMode, status.SharingMode, status.ProvisioningStatus))
 		return
 	}
 	if status.ProvisioningStatus == gqlexocompute.KMSMappingProvisioningStatusConnecting {
-		if err := api.ConfirmAWSManualKMSMapping(ctx, accountID); err != nil {
+		if keyARN == "" {
+			err = api.ConfirmAWSManualKMSMapping(ctx, accountID)
+		} else {
+			err = api.ConfirmAWSManualKMSMappingWithGatewayKey(ctx, accountID, keyARN)
+		}
+		if err != nil {
 			res.Diagnostics.AddError("Could not confirm Exocompute KMS mapping", err.Error())
 			return
 		}
@@ -174,12 +199,17 @@ func (r *awsExocomputeKMSConfirmationResource) Create(ctx context.Context, req r
 		status, err = api.AWSKMSMappingStatus(ctx, accountID)
 		if err != nil {
 			res.Diagnostics.AddWarning("Could not verify Exocompute KMS confirmation", err.Error())
-		} else if status.ProvisioningStatus != gqlexocompute.KMSMappingProvisioningStatusConnected {
+		} else if status.ProvisioningStatus != gqlexocompute.KMSMappingProvisioningStatusConnected || status.SharingMode != wantMode {
 			res.Diagnostics.AddError("Exocompute KMS mapping was not confirmed",
-				fmt.Sprintf("Application account %s is still in status %s. Verify that it was onboarded manually.",
-					accountID, status.ProvisioningStatus))
+				fmt.Sprintf("Application account %s is in mode %s and status %s. Verify that it was onboarded manually.",
+					accountID, status.SharingMode, status.ProvisioningStatus))
 			return
 		}
+	}
+	if err == nil && keyARN != "" && status.GatewayKMSKeyARN != keyARN {
+		res.Diagnostics.AddError("Exocompute gateway key does not match",
+			"Use the same gateway_kms_key_arn as the application mapping. To change the key on a connected mapping, replace the application mapping.")
+		return
 	}
 
 	// There is no separate confirmation object to orphan: retries after a
@@ -217,12 +247,22 @@ func (r *awsExocomputeKMSConfirmationResource) Read(ctx context.Context, req res
 		res.Diagnostics.AddError("Could not read Exocompute KMS mapping status", err.Error())
 		return
 	}
-	if status.SharingMode != gqlexocompute.KMSSharingModeSharingOnly ||
+	if (status.SharingMode != gqlexocompute.KMSSharingModeSharingOnly &&
+		status.SharingMode != gqlexocompute.KMSSharingModeSharingAndGateway) ||
 		status.ProvisioningStatus != gqlexocompute.KMSMappingProvisioningStatusConnected || status.StackARN != "" {
 		res.State.RemoveResource(ctx)
 		return
 	}
 
+	state.GatewayKMSKeyARN = types.StringNull()
+	if status.SharingMode == gqlexocompute.KMSSharingModeSharingAndGateway {
+		if status.GatewayKMSKeyARN == "" {
+			res.Diagnostics.AddError("Could not read Exocompute gateway key",
+				fmt.Sprintf("RSC reports the gateway mapping for application account %s as connected without a key ARN.", accountID))
+			return
+		}
+		state.GatewayKMSKeyARN = types.StringValue(status.GatewayKMSKeyARN)
+	}
 	if state.AccountID.IsNull() {
 		state.AccountID = types.StringValue(accountID.String())
 	}

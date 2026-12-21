@@ -24,10 +24,18 @@ variable "application_role_arn" {
   description = "ARN of the existing cross-account IAM role registered with RSC for the application account. Use the role ARN from the application's AWS onboarding configuration."
 }
 
+variable "gateway_kms_key_arn" {
+  type        = string
+  default     = null
+  description = "Optional primary multi-Region KMS key ARN in the application account. Leave unset for sharing only."
+}
+
 resource "rubrik_aws_exocompute" "application" {
   account_id            = var.application_account_id
   host_account_id       = var.host_account_id
   automated_key_sharing = true
+  gateway_key_creation  = var.gateway_kms_key_arn == null ? null : true
+  gateway_kms_key_arn   = var.gateway_kms_key_arn
 }
 
 # Configure the AWS provider to manage IAM in the application account.
@@ -42,7 +50,8 @@ resource "aws_iam_role_policy" "exocompute_kms" {
 }
 
 resource "rubrik_aws_exocompute_kms_confirmation" "application" {
-  account_id = rubrik_aws_exocompute.application.account_id
+  account_id          = rubrik_aws_exocompute.application.account_id
+  gateway_kms_key_arn = var.gateway_kms_key_arn == null ? null : rubrik_aws_exocompute.application.gateway_kms_key_arn
 
   depends_on = [aws_iam_role_policy.exocompute_kms]
 
