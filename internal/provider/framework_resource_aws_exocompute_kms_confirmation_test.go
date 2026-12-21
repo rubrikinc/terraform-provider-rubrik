@@ -128,7 +128,7 @@ func (f *fakeExocomputeKMS) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		result = hosts
 	case strings.Contains(request.Query, "result: awsExocomputeKmsMappingStatus"):
-		status := gqlexocompute.AWSKMSMappingStatus{
+		status := gqlexocompute.AWSKMSMappingStatusResult{
 			AppCloudAccountID: accountID, SharingMode: f.sharingMode, ProvisioningStatus: f.status,
 		}
 		if status.SharingMode == "" {
@@ -140,7 +140,7 @@ func (f *fakeExocomputeKMS) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		if f.cft {
 			status.StackARN = testKMSStackARN
 		}
-		result = map[string]any{"results": []gqlexocompute.AWSKMSMappingStatus{status}}
+		result = map[string]any{"results": []gqlexocompute.AWSKMSMappingStatusResult{status}}
 	case strings.Contains(request.Query, "result: unmapCloudAccountExocomputeAccount"):
 		f.unmaps++
 		action := gqlexocompute.AWSKMSMappingAction{AppCloudAccountID: accountID}

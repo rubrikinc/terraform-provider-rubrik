@@ -94,7 +94,30 @@ the attached cluster.
 Set `automated_key_sharing = true` on an application configuration to let RSC create grants on the application
 account's KMS keys for the Exocompute host. The application and host must be different accounts, and the
 application account must use Cloud Native Protection or RDS Protection. Automated KMS key sharing must be enabled
-for your RSC organization. This option does not create a gateway KMS key.
+for your RSC organization. This option shares existing customer-managed keys; it does not create or register a
+gateway KMS key.
+
+### Shared Exocompute hosts
+
+- **RSC-managed host:** Onboard the host with the `EXOCOMPUTE` feature and its `BASIC` and
+  `RSC_MANAGED_CLUSTER` permission groups. Configure it with a VPC and subnets as shown above.
+- **Customer-managed host:** Onboard the host with `EXOCOMPUTE` and `BASIC`, without `RSC_MANAGED_CLUSTER`.
+  Configure it and attach your EKS cluster as shown above.
+
+For either host type, set `automated_key_sharing` on the application mapping, not on the host configuration.
+If Terraform manages the host configuration, use its `account_id` for `host_account_id`, not its Exocompute
+configuration `id`:
+
+```terraform
+resource "rubrik_aws_exocompute" "application" {
+  account_id            = data.rubrik_aws_account.application.id
+  host_account_id       = rubrik_aws_exocompute.host.account_id
+  automated_key_sharing = true
+}
+```
+
+How the application account was onboarded determines whether to attach an IAM policy or approve a CloudFormation
+update. RSC determines the grantee roles from the host account; do not supply them separately.
 
 ### Manually onboarded application accounts
 
