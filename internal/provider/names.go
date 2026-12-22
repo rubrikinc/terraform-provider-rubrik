@@ -267,6 +267,8 @@ const (
 	keyFQDN                                         = "fqdn"
 	keyFrequency                                    = "frequency"
 	keyFrequencyUnit                                = "frequency_unit"
+	keyGatewayKeyCreation                           = "gateway_key_creation"
+	keyGatewayKMSKeyARN                             = "gateway_kms_key_arn"
 	keyGcp                                          = "gcp"
 	keyGcpCloudCluster                              = "gcp_cloud_cluster"
 	keyGCPArchivalLocation                          = "gcp_archival_location"

@@ -170,6 +170,11 @@ CloudFormation setup, use the RSC-provided launch URL to approve the update in A
 the cleanup stack update before destroying the Terraform resource. Import reads the current mode and status but
 cannot recover the create-only IAM policy or launch URL.
 
+For [gateway key support](../resources/aws_exocompute.md#gateway-keys-for-aws-managed-encryption), explicitly
+set `gateway_key_creation = true`. Leave it unset for existing sharing-only configurations. Turning gateway
+creation on or off for an existing mapping replaces it. For manual IAM, provide the same primary multi-Region
+key ARN on the mapping and confirmation. For CloudFormation, omit the ARN and approve the stack update.
+
 ### Importing cloud clusters
 
 The AWS, Azure, and GCP cloud cluster resources support import by cluster UUID or resource identity. Import requires the

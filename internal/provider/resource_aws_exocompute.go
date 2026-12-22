@@ -25,6 +25,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"regexp"
 	"strings"
 	"time"
 
@@ -81,6 +82,8 @@ a ´rubrik_aws_exocompute´ resource:
    configurations is sometimes referred to as shared Exocompute.
 `
 
+var awsExocomputeGatewayKeyARN = regexp.MustCompile(`^arn:aws(?:-[a-z0-9-]+)?:kms:[a-z0-9-]+:[0-9]{12}:key/mrk-[a-f0-9]{32}$`)
+
 // This resource uses a template for its documentation, remember to update the
 // template if the documentation for any field changes.
 func resourceAwsExocompute() *schema.Resource {
@@ -120,6 +123,29 @@ func resourceAwsExocompute() *schema.Resource {
 				Computed:    true,
 				Sensitive:   true,
 				Description: "RSC-generated CloudFormation launch URL for approving the KMS sharing stack update in AWS. Cleared once RSC reports that the mapping is connected.",
+			},
+			keyGatewayKeyCreation: {
+				Type:          schema.TypeBool,
+				Optional:      true,
+				Computed:      true,
+				ForceNew:      true,
+				RequiredWith:  []string{keyHostAccountID},
+				ConflictsWith: []string{keyRegion},
+				Description: "Request a gateway key for an application mapping with automated key sharing. " +
+					"New mappings default to disabled. When omitted, the existing setting is kept. " +
+					"Changing this forces a new resource to be created.",
+			},
+			keyGatewayKMSKeyARN: {
+				Type:          schema.TypeString,
+				Optional:      true,
+				Computed:      true,
+				ForceNew:      true,
+				RequiredWith:  []string{keyHostAccountID},
+				ConflictsWith: []string{keyRegion},
+				ValidateFunc:  validation.StringMatch(awsExocomputeGatewayKeyARN, "must be a multi-Region AWS KMS key ARN"),
+				Description: "Primary multi-Region KMS key ARN for a manually onboarded application account. " +
+					"Omit for CloudFormation, where RSC reports the ARN after stack approval. " +
+					"Changing the configured ARN forces a new resource to be created.",
 			},
 			keyKMSProvisioningStatus: {
 				Type:        schema.TypeString,
@@ -245,6 +271,17 @@ func resourceAwsExocompute() *schema.Resource {
 					return errors.New("automated_key_sharing requires distinct application and host cloud accounts")
 				}
 			}
+			if diff.NewValueKnown(keyGatewayKeyCreation) {
+				gateway := diff.Get(keyGatewayKeyCreation).(bool)
+				if gateway && diff.NewValueKnown(keyAutomatedKeySharing) && !diff.Get(keyAutomatedKeySharing).(bool) {
+					return errors.New("gateway_key_creation requires automated_key_sharing = true")
+				}
+				if config := diff.GetRawConfig(); !gateway && !config.IsNull() && config.IsKnown() {
+					if keyARN := config.GetAttr(keyGatewayKMSKeyARN); keyARN.IsKnown() && !keyARN.IsNull() {
+						return errors.New("gateway_kms_key_arn requires gateway_key_creation = true")
+					}
+				}
+			}
 			if _, ok := diff.GetOk(keyVPCID); ok {
 				subnet := diff.Get(keySubnet).(*schema.Set)
 				subnets := diff.Get(keySubnets).(*schema.Set)
@@ -283,16 +320,33 @@ func awsCreateExocompute(ctx context.Context, d *schema.ResourceData, m interfac
 			return diag.FromErr(err)
 		}
 		api := exocompute.Wrap(client)
-		if d.Get(keyAutomatedKeySharing).(bool) {
+		sharing := d.Get(keyAutomatedKeySharing).(bool)
+		gateway := d.Get(keyGatewayKeyCreation).(bool)
+		keyARN := d.Get(keyGatewayKMSKeyARN).(string)
+		if gateway && !sharing {
+			return diag.Errorf("gateway_key_creation requires automated_key_sharing = true")
+		}
+		if !gateway && keyARN != "" {
+			return diag.Errorf("gateway_kms_key_arn requires gateway_key_creation = true")
+		}
+		if sharing {
 			if accountID == hostID {
 				return diag.Errorf("automated_key_sharing requires distinct application and host cloud accounts")
 			}
-			action, err := api.MapAWSCloudAccountWithKMSSharing(ctx, accountID, hostID)
+			var action gqlexocompute.AWSKMSMappingAction
+			if gateway {
+				action, err = api.MapAWSCloudAccountWithKMSGatewayKey(ctx, accountID, hostID, keyARN)
+			} else {
+				action, err = api.MapAWSCloudAccountWithKMSSharing(ctx, accountID, hostID)
+			}
 			if err != nil {
 				return diag.FromErr(err)
 			}
 			d.SetId(appCloudAccountPrefix + accountID.String())
 
+			if err := d.Set(keyGatewayKeyCreation, gateway); err != nil {
+				return diag.FromErr(err)
+			}
 			if err := d.Set(keyKMSRolePolicy, action.ManualRolePolicy); err != nil {
 				return diag.FromErr(err)
 			}
@@ -430,7 +484,7 @@ func awsReadExocompute(ctx context.Context, d *schema.ResourceData, m interface{
 			return diag.FromErr(err)
 		}
 		hostMappingFound := err == nil
-		sharing := d.Get(keyAutomatedKeySharing).(bool)
+		sharing := d.Get(keyAutomatedKeySharing).(bool) || d.Get(keyGatewayKeyCreation).(bool)
 		if !hostMappingFound && !sharing {
 			d.SetId("")
 			return nil
@@ -483,6 +537,24 @@ func awsReadExocompute(ctx context.Context, d *schema.ResourceData, m interface{
 			// A revoke may have started between the two reads. It reports
 			// mode NONE but still needs KMS-aware cleanup.
 			return diag.FromErr(d.Set(keyAutomatedKeySharing, true))
+		}
+
+		gateway := status.SharingMode == gqlexocompute.KMSSharingModeSharingAndGateway
+		if err := d.Set(keyGatewayKeyCreation, gateway); err != nil {
+			return diag.FromErr(err)
+		}
+		switch {
+		case !gateway:
+			if err := d.Set(keyGatewayKMSKeyARN, nil); err != nil {
+				return diag.FromErr(err)
+			}
+		case status.ProvisioningStatus == gqlexocompute.KMSMappingProvisioningStatusConnected:
+			if status.GatewayKMSKeyARN == "" {
+				return diag.Errorf("RSC reports the gateway mapping for application cloud account %s as connected without a key ARN", appID)
+			}
+			if err := d.Set(keyGatewayKMSKeyARN, status.GatewayKMSKeyARN); err != nil {
+				return diag.FromErr(err)
+			}
 		}
 
 		switch status.SharingMode {
@@ -590,7 +662,7 @@ func awsDeleteExocompute(ctx context.Context, d *schema.ResourceData, m interfac
 			return diag.FromErr(err)
 		}
 		api := exocompute.Wrap(client)
-		if !d.Get(keyAutomatedKeySharing).(bool) {
+		if !d.Get(keyAutomatedKeySharing).(bool) && !d.Get(keyGatewayKeyCreation).(bool) {
 			return diag.FromErr(api.UnmapAWSCloudAccount(ctx, appID))
 		}
 
@@ -634,6 +706,7 @@ func awsDeleteExocompute(ctx context.Context, d *schema.ResourceData, m interfac
 				}
 				// The policy attachment must depend on the mapping, so Terraform
 				// removes it before reaching Delete. RSC does not verify removal.
+				// Both KMS modes confirm revoke without a gateway key ARN.
 				if err := api.ConfirmAWSManualKMSMapping(ctx, appID); err != nil {
 					return diag.FromErr(err)
 				}

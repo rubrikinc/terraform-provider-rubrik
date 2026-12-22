@@ -17,6 +17,8 @@ page_title: "Changelog"
 * Add support for automated KMS key sharing in application mappings in `rubrik_aws_exocompute`.
   [See the upgrade guide](upgrade_guide_v1.14.0.md#automated-kms-key-sharing-for-aws-exocompute).
   [[docs](../resources/aws_exocompute.md)]
+* Add opt-in gateway key support for automated AWS Exocompute KMS sharing.
+  [[docs](../resources/aws_exocompute.md#gateway-keys-for-aws-managed-encryption)]
 * Add a CycloneDX SBOM, `<archive>.zip.cdx.json`, for each release archive.
 * Migrate `rubrik_aws_cloud_cluster` and `rubrik_azure_cloud_cluster` to the Terraform Plugin Framework. Both support
   moving state from their `polaris_` resource types and importing by ID or resource identity.

@@ -57,6 +57,7 @@ import (
 const (
 	testKMSApplicationID = "d55592db-956a-45b6-b8b6-e1ce9495746b"
 	testKMSHostID        = "18f586ae-968b-42c4-a60a-93d59a80dace"
+	testKMSGatewayKeyARN = "arn:aws:kms:us-east-2:123456789012:key/mrk-0123456789abcdef0123456789abcdef"
 	testKMSRolePolicy    = `{"Version":"2012-10-17","Statement":[]}`
 	testKMSStackARN      = "arn:aws:cloudformation:us-east-2:123456789012:stack/example/example"
 	testKMSTemplateURL   = "https://bucket.s3.us-east-2.amazonaws.com/kms-sharing"
@@ -77,6 +78,7 @@ type fakeExocomputeKMS struct {
 	status         gqlexocompute.KMSMappingProvisioningStatus
 	sharingMode    gqlexocompute.KMSSharingMode
 	statusError    string
+	gatewayKeyARN  string
 	cft            bool
 	revokeError    string
 	revokePending  bool
@@ -102,7 +104,14 @@ func (f *fakeExocomputeKMS) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var request struct {
-		Query string `json:"query"`
+		Query     string `json:"query"`
+		Variables struct {
+			GatewayKMSKeyARN string `json:"gatewayKmsKeyArn"`
+			GatewayKeys      []struct {
+				Application string `json:"applicationCloudAccountId"`
+				ARN         string `json:"gatewayKmsKeyArn"`
+			} `json:"gatewayKmsKeyArnByAccount"`
+		} `json:"variables"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)
@@ -119,6 +128,16 @@ func (f *fakeExocomputeKMS) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			break
 		}
 		f.sharingMode = gqlexocompute.KMSSharingModeSharingOnly
+		if strings.Contains(request.Query, "shouldEnableGatewayKeyCreation: true") {
+			keys := request.Variables.GatewayKeys
+			if (!f.cft && (len(keys) != 1 || keys[0].Application != testKMSApplicationID || keys[0].ARN != testKMSGatewayKeyARN)) ||
+				(f.cft && (keys == nil || len(keys) != 0)) {
+				http.Error(w, "unexpected gateway key opt-in", http.StatusBadRequest)
+				return
+			}
+			f.sharingMode = gqlexocompute.KMSSharingModeSharingAndGateway
+			f.gatewayKeyARN = testKMSGatewayKeyARN
+		}
 		f.status = gqlexocompute.KMSMappingProvisioningStatusConnecting
 		action := gqlexocompute.AWSKMSMappingAction{AppCloudAccountID: accountID, ManualRolePolicy: testKMSRolePolicy}
 		if f.cft {
@@ -154,6 +173,9 @@ func (f *fakeExocomputeKMS) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		if f.cft {
 			status.StackARN = testKMSStackARN
 		}
+		if f.status == gqlexocompute.KMSMappingProvisioningStatusConnected {
+			status.GatewayKMSKeyARN = f.gatewayKeyARN
+		}
 		result = map[string]any{"results": []gqlexocompute.AWSKMSMappingStatusResult{status}}
 	case strings.Contains(request.Query, "result: unmapCloudAccountExocomputeAccount"):
 		f.unmaps++
@@ -175,13 +197,21 @@ func (f *fakeExocomputeKMS) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		confirmation := map[string]string{"applicationCloudAccountId": testKMSApplicationID}
 		switch f.status {
 		case gqlexocompute.KMSMappingProvisioningStatusConnecting:
+			if request.Variables.GatewayKMSKeyARN != f.gatewayKeyARN {
+				http.Error(w, "confirmation did not use the requested gateway key", http.StatusBadRequest)
+				return
+			}
 			f.status = gqlexocompute.KMSMappingProvisioningStatusConnected
 			f.enableConfirms++
 		case gqlexocompute.KMSMappingProvisioningStatusDisabling:
+			if request.Variables.GatewayKMSKeyARN != "" {
+				http.Error(w, "revoke must not send the gateway key ARN", http.StatusBadRequest)
+				return
+			}
 			f.revokeConfirms++
 			confirmation["errorMessage"] = f.revokeError
 			if f.revokeError == "" && !f.revokePending {
-				f.sharingMode, f.status = "", ""
+				f.sharingMode, f.status, f.gatewayKeyARN = "", "", ""
 			}
 		default:
 			http.Error(w, "unexpected confirmation", http.StatusBadRequest)
@@ -253,13 +283,15 @@ func TestAWSExocomputeKMSStatusRefreshCompatibility(t *testing.T) {
 		name    string
 		reply   string
 		sharing bool
+		gateway bool
 		wantErr bool
 	}{
-		{"PlainMissingQuery", unavailable, false, false},
-		{"PlainQueryDenied", denied, false, false},
-		{"PlainTransientFailure", transient, false, true},
-		{"SharingMissingQuery", unavailable, true, true},
-		{"SharingQueryDenied", denied, true, true},
+		{"PlainMissingQuery", unavailable, false, false, false},
+		{"PlainQueryDenied", denied, false, false, false},
+		{"PlainTransientFailure", transient, false, false, true},
+		{"SharingMissingQuery", unavailable, true, false, true},
+		{"SharingQueryDenied", denied, true, false, true},
+		{"GatewayQueryDenied", denied, false, true, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			fake := &fakeExocomputeKMS{sharingMode: gqlexocompute.KMSSharingModeNone, statusError: tc.reply}
@@ -268,6 +300,7 @@ func TestAWSExocomputeKMSStatusRefreshCompatibility(t *testing.T) {
 			c := &client{polarisClient: &polaris.Client{GQL: graphql.NewTestClient(srv)}}
 			d := schema.TestResourceDataRaw(t, resourceAwsExocompute().Schema, map[string]any{
 				keyAutomatedKeySharing: tc.sharing,
+				keyGatewayKeyCreation:  tc.gateway,
 			})
 			id := appCloudAccountPrefix + testKMSApplicationID
 			d.SetId(id)
@@ -413,7 +446,55 @@ func TestAWSExocomputeKMSCloudFormationHandoff(t *testing.T) {
 }
 
 // Run against a local GraphQL fake, not AWS or an RSC deployment.
+func TestAWSExocomputeKMSGatewayCloudFormationHandoff(t *testing.T) {
+	fake := &fakeExocomputeKMS{cft: true}
+	srv := httptest.NewTLSServer(fake)
+	defer srv.Close()
+	c := &client{polarisClient: &polaris.Client{GQL: graphql.NewTestClient(srv)}}
+	d := schema.TestResourceDataRaw(t, resourceAwsExocompute().Schema, map[string]any{
+		keyAccountID: testKMSApplicationID, keyHostAccountID: testKMSHostID,
+		keyAutomatedKeySharing: true, keyGatewayKeyCreation: true,
+	})
+	if diags := awsCreateExocompute(t.Context(), d, c); diags.HasError() {
+		t.Fatalf("create failed: %v", diags)
+	}
+	if d.Get(keyCloudFormationURL) != testKMSFormationURL || d.Get(keyGatewayKMSKeyARN) != "" {
+		t.Fatal("expected launch URL without a gateway key before stack approval")
+	}
+
+	fake.mu.Lock()
+	fake.status = gqlexocompute.KMSMappingProvisioningStatusConnected
+	fake.mu.Unlock()
+	// An import only has the ID. It must recover the gateway mode and ARN.
+	d = schema.TestResourceDataRaw(t, resourceAwsExocompute().Schema, nil)
+	d.SetId(appCloudAccountPrefix + testKMSApplicationID)
+	if diags := awsReadExocompute(t.Context(), d, c); diags.HasError() {
+		t.Fatalf("import refresh failed: %v", diags)
+	}
+	if d.Get(keyGatewayKeyCreation) != true || d.Get(keyGatewayKMSKeyARN) != testKMSGatewayKeyARN {
+		t.Fatal("import refresh did not recover the gateway mode and key")
+	}
+	if diags := awsDeleteExocompute(t.Context(), d, c); !diags.HasError() ||
+		diags[0].Summary != "Exocompute KMS revoke requires CloudFormation approval" {
+		t.Fatalf("delete must require an external stack revoke, got %v", diags)
+	}
+}
+
 func TestAWSExocomputeKMSConfirmationTerraform(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		gateway bool
+	}{
+		{"SharingOnly", false},
+		{"Gateway", true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			testAWSExocomputeKMSConfirmationTerraform(t, tc.gateway)
+		})
+	}
+}
+
+func testAWSExocomputeKMSConfirmationTerraform(t *testing.T, gateway bool) {
 	bin, err := exec.LookPath("terraform")
 	if err != nil {
 		t.Skip("Terraform CLI is required for the local lifecycle test")
@@ -443,22 +524,38 @@ func TestAWSExocomputeKMSConfirmationTerraform(t *testing.T) {
 		return server.ProviderServer(), nil
 	}
 
+	var gatewayConfig, gatewayConfirmationConfig string
+	if gateway {
+		gatewayConfig = fmt.Sprintf("  gateway_key_creation = true\n  gateway_kms_key_arn = %q\n", testKMSGatewayKeyARN)
+		gatewayConfirmationConfig = "  gateway_kms_key_arn = rubrik_aws_exocompute.app.gateway_kms_key_arn\n"
+	}
 	mappingConfig := fmt.Sprintf(`
 resource "rubrik_aws_exocompute" "app" {
   account_id            = %q
   host_account_id       = %q
   automated_key_sharing = true
-}
-`, testKMSApplicationID, testKMSHostID)
-	config := mappingConfig + `
+%s}
+`, testKMSApplicationID, testKMSHostID, gatewayConfig)
+	config := mappingConfig + fmt.Sprintf(`
 resource "terraform_data" "policy" {
   input = rubrik_aws_exocompute.app.kms_role_policy
 }
 resource "rubrik_aws_exocompute_kms_confirmation" "app" {
   account_id = rubrik_aws_exocompute.app.account_id
   depends_on = [terraform_data.policy]
-}
-`
+%s}
+`, gatewayConfirmationConfig)
+	disabledGateway := ""
+	if gateway {
+		disabledGateway = "  gateway_key_creation = false\n"
+	}
+	plainConfig := fmt.Sprintf(`
+resource "rubrik_aws_exocompute" "app" {
+  account_id = %q
+  host_account_id = %q
+  automated_key_sharing = false
+%s}
+`, testKMSApplicationID, testKMSHostID, disabledGateway)
 	const confirmation = "rubrik_aws_exocompute_kms_confirmation.app"
 	const mapping = "rubrik_aws_exocompute.app"
 
@@ -479,6 +576,7 @@ resource "rubrik_aws_exocompute_kms_confirmation" "app" {
 			Config: config,
 			ConfigStateChecks: []statecheck.StateCheck{
 				statecheck.ExpectKnownValue(mapping, tfjsonpath.New(keyAutomatedKeySharing), knownvalue.Bool(true)),
+				statecheck.ExpectKnownValue(mapping, tfjsonpath.New(keyGatewayKeyCreation), knownvalue.Bool(gateway)),
 				statecheck.ExpectKnownValue(mapping, tfjsonpath.New(keyKMSRolePolicy), knownvalue.StringExact(testKMSRolePolicy)),
 				statecheck.ExpectIdentityValueMatchesState(confirmation, tfjsonpath.New(keyID)),
 			},
@@ -526,7 +624,7 @@ resource "rubrik_aws_exocompute_kms_confirmation" "app" {
 			},
 		}, {
 			// Remove the dependent policy and confirmation and replace the KMS mapping with a plain one.
-			Config: strings.Replace(mappingConfig, "automated_key_sharing = true", "automated_key_sharing = false", 1),
+			Config: plainConfig,
 			ConfigPlanChecks: resource.ConfigPlanChecks{
 				PreApply: []plancheck.PlanCheck{
 					plancheck.ExpectResourceAction(mapping, plancheck.ResourceActionDestroyBeforeCreate),
