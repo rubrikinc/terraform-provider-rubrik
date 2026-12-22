@@ -22,6 +22,7 @@ package provider
 
 import (
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -30,6 +31,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 	fwprovider "github.com/hashicorp/terraform-plugin-framework/provider"
@@ -74,7 +76,10 @@ type fakeExocomputeKMS struct {
 	mu             sync.Mutex
 	status         gqlexocompute.KMSMappingProvisioningStatus
 	sharingMode    gqlexocompute.KMSSharingMode
+	statusError    string
 	cft            bool
+	revokeError    string
+	revokePending  bool
 	unmaps         int
 	enableConfirms int
 	revokeConfirms int
@@ -85,9 +90,14 @@ func (f *fakeExocomputeKMS) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	defer f.mu.Unlock()
 	w.Header().Set("Content-Type", "application/json")
 	if r.URL.Path == "/api/session" {
-		// Test JWT with a long expiry. The SDK reads its claims; no server
-		// ever accepts the token as an actual RSC credential.
-		_, _ = fmt.Fprint(w, `{"client_id":"test","access_token":"eyJhbGciOiJIUzI1NiJ9.eyJleHAiOjQ3NzgzNzUzMDZ9.signature","is_eula_accepted":true}`)
+		// The SDK reads the expiry; the local mock does not verify a signature.
+		encode := base64.RawURLEncoding.EncodeToString
+		exp := time.Now().Add(time.Hour).Unix()
+		mockJWT := encode([]byte(`{"alg":"HS256","typ":"JWT"}`)) + "." +
+			encode(fmt.Appendf(nil, `{"exp":%d}`, exp)) + "." + encode([]byte("test"))
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"client_id": "test", "access_token": mockJWT, "is_eula_accepted": true,
+		})
 		return
 	}
 
@@ -128,6 +138,10 @@ func (f *fakeExocomputeKMS) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		result = hosts
 	case strings.Contains(request.Query, "result: awsExocomputeKmsMappingStatus"):
+		if f.statusError != "" {
+			_, _ = fmt.Fprint(w, f.statusError)
+			return
+		}
 		status := gqlexocompute.AWSKMSMappingStatusResult{
 			AppCloudAccountID: accountID, SharingMode: f.sharingMode, ProvisioningStatus: f.status,
 		}
@@ -158,18 +172,22 @@ func (f *fakeExocomputeKMS) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		result = map[string]any{"isSuccess": true, "results": []gqlexocompute.AWSKMSMappingAction{action}}
 	case strings.Contains(request.Query, "result: updateManualKmsMapping") && !f.cft:
+		confirmation := map[string]string{"applicationCloudAccountId": testKMSApplicationID}
 		switch f.status {
 		case gqlexocompute.KMSMappingProvisioningStatusConnecting:
 			f.status = gqlexocompute.KMSMappingProvisioningStatusConnected
 			f.enableConfirms++
 		case gqlexocompute.KMSMappingProvisioningStatusDisabling:
-			f.sharingMode, f.status = "", ""
 			f.revokeConfirms++
+			confirmation["errorMessage"] = f.revokeError
+			if f.revokeError == "" && !f.revokePending {
+				f.sharingMode, f.status = "", ""
+			}
 		default:
 			http.Error(w, "unexpected confirmation", http.StatusBadRequest)
 			return
 		}
-		result = map[string]any{"results": []map[string]string{{"applicationCloudAccountId": testKMSApplicationID}}}
+		result = map[string]any{"results": []map[string]string{confirmation}}
 	default:
 		http.Error(w, "unexpected operation", http.StatusBadRequest)
 		return
@@ -195,6 +213,146 @@ func TestAWSExocomputeKMSMappingConfig(t *testing.T) {
 			diags := Provider().ValidateResource("rubrik_aws_exocompute", sdkterraform.NewResourceConfigRaw(tc.config))
 			if diags.HasError() != tc.wantErr {
 				t.Fatalf("unexpected configuration diagnostics: %v", diags)
+			}
+		})
+	}
+}
+
+func TestAWSExocomputeKMSSameAccountPlan(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		hostID  string
+		sharing bool
+		wantErr bool
+	}{
+		{"SharingToSameAccount", strings.ToUpper(testKMSApplicationID), true, true},
+		{"SharingToDifferentAccount", testKMSHostID, true, false},
+		{"PlainMappingToSameAccount", testKMSApplicationID, false, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			config := sdkterraform.NewResourceConfigRaw(map[string]any{
+				keyAccountID: testKMSApplicationID, keyHostAccountID: tc.hostID, keyAutomatedKeySharing: tc.sharing,
+			})
+			_, err := resourceAwsExocompute().Diff(t.Context(), nil, config, nil)
+			if tc.wantErr {
+				if err == nil || !strings.Contains(err.Error(), "automated_key_sharing requires distinct application and host cloud accounts") {
+					t.Fatalf("expected distinct-account error, got %v", err)
+				}
+			} else if err != nil {
+				t.Fatal(err)
+			}
+		})
+	}
+}
+
+func TestAWSExocomputeKMSStatusRefreshCompatibility(t *testing.T) {
+	const unavailable = `{"errors":[{"message":"Cannot query field 'awsExocomputeKmsMappingStatus' on type 'Query'."}]}`
+	const denied = `{"errors":[{"message":"Permission denied","extensions":{"code":403},"path":["result"]}]}`
+	const transient = `{"errors":[{"message":"Failed to read KMS mapping","extensions":{"code":500}}]}`
+	for _, tc := range []struct {
+		name    string
+		reply   string
+		sharing bool
+		wantErr bool
+	}{
+		{"PlainMissingQuery", unavailable, false, false},
+		{"PlainQueryDenied", denied, false, false},
+		{"PlainTransientFailure", transient, false, true},
+		{"SharingMissingQuery", unavailable, true, true},
+		{"SharingQueryDenied", denied, true, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			fake := &fakeExocomputeKMS{sharingMode: gqlexocompute.KMSSharingModeNone, statusError: tc.reply}
+			srv := httptest.NewTLSServer(fake)
+			defer srv.Close()
+			c := &client{polarisClient: &polaris.Client{GQL: graphql.NewTestClient(srv)}}
+			d := schema.TestResourceDataRaw(t, resourceAwsExocompute().Schema, map[string]any{
+				keyAutomatedKeySharing: tc.sharing,
+			})
+			id := appCloudAccountPrefix + testKMSApplicationID
+			d.SetId(id)
+			diags := awsReadExocompute(t.Context(), d, c)
+			if diags.HasError() != tc.wantErr {
+				t.Fatalf("unexpected refresh diagnostics: %v", diags)
+			}
+			if !tc.wantErr && (d.Id() != id || d.Get(keyAccountID) != testKMSApplicationID ||
+				d.Get(keyHostAccountID) != testKMSHostID || d.Get(keyKMSProvisioningStatus) != "") {
+				t.Fatal("fallback did not refresh mapping identity without changing KMS status")
+			}
+		})
+	}
+}
+
+func TestAWSExocomputeKMSRevokeRetry(t *testing.T) {
+	for _, tc := range []struct {
+		name          string
+		revokeError   string
+		revokePending bool
+		wantError     string
+	}{
+		{"ConfirmationError", "confirmation failed", false, "confirmation failed"},
+		{"ConfirmationDidNotFinish", "", true, "RSC has not completed Exocompute KMS revoke"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			fake := &fakeExocomputeKMS{
+				status:        gqlexocompute.KMSMappingProvisioningStatusConnected,
+				sharingMode:   gqlexocompute.KMSSharingModeSharingOnly,
+				revokeError:   tc.revokeError,
+				revokePending: tc.revokePending,
+			}
+			srv := httptest.NewTLSServer(fake)
+			defer srv.Close()
+			c := &client{polarisClient: &polaris.Client{GQL: graphql.NewTestClient(srv)}}
+			d := schema.TestResourceDataRaw(t, resourceAwsExocompute().Schema, map[string]any{
+				keyAccountID: testKMSApplicationID, keyHostAccountID: testKMSHostID, keyAutomatedKeySharing: true,
+			})
+			id := appCloudAccountPrefix + testKMSApplicationID
+			d.SetId(id)
+
+			if diags := awsDeleteExocompute(t.Context(), d, c); !diags.HasError() || !strings.Contains(diags[0].Summary, tc.wantError) {
+				t.Fatalf("expected revoke failure containing %q, got %v", tc.wantError, diags)
+			}
+			if diags := awsReadExocompute(t.Context(), d, c); diags.HasError() || d.Id() != id ||
+				d.Get(keyKMSProvisioningStatus) != string(gqlexocompute.KMSMappingProvisioningStatusDisabling) {
+				t.Fatalf("refresh lost pending revoke: id=%q status=%v diagnostics=%v", d.Id(), d.Get(keyKMSProvisioningStatus), diags)
+			}
+
+			fake.mu.Lock()
+			fake.revokeError, fake.revokePending = "", false
+			fake.mu.Unlock()
+			if diags := awsDeleteExocompute(t.Context(), d, c); diags.HasError() {
+				t.Fatalf("retry did not complete revoke: %v", diags)
+			}
+			fake.mu.Lock()
+			defer fake.mu.Unlock()
+			if fake.unmaps != 2 || fake.revokeConfirms != 2 || fake.status != "" || fake.sharingMode != "" {
+				t.Fatalf("expected retry to unmap and confirm again, got %d unmaps, %d confirms, mode %s and status %s",
+					fake.unmaps, fake.revokeConfirms, fake.sharingMode, fake.status)
+			}
+		})
+	}
+}
+
+func TestAWSExocomputeKMSDeleteWithUnspecifiedStatus(t *testing.T) {
+	for _, tc := range []struct {
+		name        string
+		sharingMode gqlexocompute.KMSSharingMode
+		wantErr     bool
+	}{
+		{"MappingAbsent", "", false},
+		{"PlainMappingStillExists", gqlexocompute.KMSSharingModeUnspecified, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			fake := &fakeExocomputeKMS{sharingMode: tc.sharingMode}
+			srv := httptest.NewTLSServer(fake)
+			defer srv.Close()
+			c := &client{polarisClient: &polaris.Client{GQL: graphql.NewTestClient(srv)}}
+			d := schema.TestResourceDataRaw(t, resourceAwsExocompute().Schema, map[string]any{
+				keyAccountID: testKMSApplicationID, keyHostAccountID: testKMSHostID, keyAutomatedKeySharing: true,
+			})
+			d.SetId(appCloudAccountPrefix + testKMSApplicationID)
+			if diags := awsDeleteExocompute(t.Context(), d, c); diags.HasError() != tc.wantErr {
+				t.Fatalf("unexpected destroy diagnostics: %v", diags)
 			}
 		})
 	}
