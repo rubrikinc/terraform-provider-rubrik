@@ -158,6 +158,18 @@ configuration changes, then apply the reviewed changes with `terraform apply` to
 
 ## New Features
 
+### Automated KMS key sharing for AWS Exocompute
+
+Opt in with `automated_key_sharing = true` on a [rubrik_aws_exocompute application mapping](../resources/aws_exocompute.md#automated-kms-key-sharing).
+Leave the setting out to keep the existing mapping's sharing mode. Explicitly changing the setting replaces the mapping.
+
+For a manually onboarded application account, attach the returned policy to the existing application role with
+the AWS provider, then finalize the mapping with
+[rubrik_aws_exocompute_kms_confirmation](../resources/aws_exocompute_kms_confirmation.md). For a single-account
+CloudFormation setup, use the RSC-provided launch URL to approve the update in AWS. Revoke in RSC and approve
+the cleanup stack update before destroying the Terraform resource. Import reads the current mode and status but
+cannot recover the create-only IAM policy or launch URL.
+
 ### Importing cloud clusters
 
 The AWS, Azure, and GCP cloud cluster resources support import by cluster UUID or resource identity. Import requires the

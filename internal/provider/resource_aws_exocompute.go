@@ -24,6 +24,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/http"
 	"strings"
 	"time"
 
@@ -71,8 +72,9 @@ a ´rubrik_aws_exocompute´ resource:
     configuration. Note, the ´rubrik_aws_exocompute_cluster_attachment´
     resource must be used to attach an AWS EKS cluster to the Exocompute
     configuration.
- 3. Using the ´account_id´ and ´host_cloud_account_id´ fields creates an
-    application configuration.
+ 3. Using the ´account_id´ and ´host_account_id´ fields creates an
+    application configuration. Set ´automated_key_sharing´ to ´true´ to
+    request automated KMS key sharing for the application account.
 
 -> **Note:** Customer managed Exocompute is sometimes referred to as Bring Your
    Own Kubernetes (BYOK). Using both host and application Exocompute
@@ -101,6 +103,33 @@ func resourceAwsExocompute() *schema.Resource {
 				ForceNew:     true,
 				Description:  "RSC cloud account ID (UUID). Changing this forces a new resource to be created.",
 				ValidateFunc: validation.IsUUID,
+			},
+			keyAutomatedKeySharing: {
+				Type:          schema.TypeBool,
+				Optional:      true,
+				Computed:      true,
+				ForceNew:      true,
+				RequiredWith:  []string{keyHostAccountID},
+				ConflictsWith: []string{keyRegion},
+				Description: "Request automated KMS key sharing for an application configuration. New mappings " +
+					"default to disabled. When omitted, the existing setting is kept. Changing this forces a new " +
+					"resource to be created.",
+			},
+			keyCloudFormationURL: {
+				Type:        schema.TypeString,
+				Computed:    true,
+				Sensitive:   true,
+				Description: "RSC-generated CloudFormation launch URL for approving the KMS sharing stack update in AWS. Cleared once RSC reports that the mapping is connected.",
+			},
+			keyKMSProvisioningStatus: {
+				Type:        schema.TypeString,
+				Computed:    true,
+				Description: "Current RSC provisioning status of the application account's KMS mapping.",
+			},
+			keyKMSRolePolicy: {
+				Type:        schema.TypeString,
+				Computed:    true,
+				Description: "IAM policy JSON returned by RSC for a manually onboarded application account.",
 			},
 			keyClusterSecurityGroupID: {
 				Type:          schema.TypeString,
@@ -208,6 +237,14 @@ func resourceAwsExocompute() *schema.Resource {
 			},
 		},
 		CustomizeDiff: func(ctx context.Context, diff *schema.ResourceDiff, m any) error {
+			if diff.NewValueKnown(keyAutomatedKeySharing) && diff.Get(keyAutomatedKeySharing).(bool) &&
+				diff.NewValueKnown(keyAccountID) && diff.NewValueKnown(keyHostAccountID) {
+				accountID, accountErr := uuid.Parse(diff.Get(keyAccountID).(string))
+				hostID, hostErr := uuid.Parse(diff.Get(keyHostAccountID).(string))
+				if accountErr == nil && hostErr == nil && accountID == hostID {
+					return errors.New("automated_key_sharing requires distinct application and host cloud accounts")
+				}
+			}
 			if _, ok := diff.GetOk(keyVPCID); ok {
 				subnet := diff.Get(keySubnet).(*schema.Set)
 				subnets := diff.Get(keySubnets).(*schema.Set)
@@ -245,11 +282,46 @@ func awsCreateExocompute(ctx context.Context, d *schema.ResourceData, m interfac
 		if err != nil {
 			return diag.FromErr(err)
 		}
-		err = exocompute.Wrap(client).MapAWSCloudAccount(ctx, accountID, hostID)
-		if err != nil {
+		api := exocompute.Wrap(client)
+		if d.Get(keyAutomatedKeySharing).(bool) {
+			if accountID == hostID {
+				return diag.Errorf("automated_key_sharing requires distinct application and host cloud accounts")
+			}
+			action, err := api.MapAWSCloudAccountWithKMSSharing(ctx, accountID, hostID)
+			if err != nil {
+				return diag.FromErr(err)
+			}
+			d.SetId(appCloudAccountPrefix + accountID.String())
+
+			if err := d.Set(keyKMSRolePolicy, action.ManualRolePolicy); err != nil {
+				return diag.FromErr(err)
+			}
+			if err := d.Set(keyCloudFormationURL, action.CloudFormationURL); err != nil {
+				return diag.FromErr(err)
+			}
+			var diags diag.Diagnostics
+			if action.CloudFormationURL != "" {
+				diags = append(diags, diag.Diagnostic{
+					Severity: diag.Warning,
+					Summary:  "Exocompute KMS sharing requires CloudFormation approval",
+					Detail:   "Use the sensitive cloud_formation_url value to review and approve the stack update in AWS. Terraform does not apply this update.",
+				})
+			}
+			status, err := api.AWSKMSMappingStatus(ctx, accountID)
+			if err != nil {
+				return append(diags, diag.Diagnostic{
+					Severity: diag.Warning,
+					Summary:  "Could not read Exocompute KMS mapping status",
+					Detail:   "The mapping was created. The provider will read its status on the next refresh: " + err.Error(),
+				})
+			}
+			return append(diags, diag.FromErr(d.Set(keyKMSProvisioningStatus, string(status.ProvisioningStatus)))...)
+		}
+
+		if err := api.MapAWSCloudAccount(ctx, accountID, hostID); err != nil {
 			return diag.FromErr(err)
 		}
-		d.SetId("app-" + accountID.String())
+		d.SetId(appCloudAccountPrefix + accountID.String())
 	} else {
 		clusterSecurityGroupID := d.Get(keyClusterSecurityGroupID).(string)
 		nodeSecurityGroupID := d.Get(keyNodeSecurityGroupID).(string)
@@ -352,20 +424,89 @@ func awsReadExocompute(ctx context.Context, d *schema.ResourceData, m interface{
 		if err != nil {
 			return diag.FromErr(err)
 		}
-		hostID, err := exocompute.Wrap(client).AWSHostCloudAccount(ctx, appID)
-		if errors.Is(err, graphql.ErrNotFound) {
+		api := exocompute.Wrap(client)
+		hostID, err := api.AWSHostCloudAccount(ctx, appID)
+		if err != nil && !errors.Is(err, graphql.ErrNotFound) {
+			return diag.FromErr(err)
+		}
+		hostMappingFound := err == nil
+		sharing := d.Get(keyAutomatedKeySharing).(bool)
+		if !hostMappingFound && !sharing {
 			d.SetId("")
 			return nil
 		}
+		if hostMappingFound {
+			if err := d.Set(keyAccountID, appID.String()); err != nil {
+				return diag.FromErr(err)
+			}
+			if err := d.Set(keyHostAccountID, hostID.String()); err != nil {
+				return diag.FromErr(err)
+			}
+		}
+
+		status, err := api.AWSKMSMappingStatus(ctx, appID)
 		if err != nil {
+			// A plain mapping can still refresh from the legacy lookup if RSC
+			// lacks the status query or denies access. Preserve the KMS state;
+			// an error is not evidence that sharing is off.
+			var gqlErr graphql.GQLError
+			if hostMappingFound && !sharing && errors.As(err, &gqlErr) && len(gqlErr.Errors) == 1 {
+				entry := gqlErr.Errors[0]
+				message := strings.NewReplacer(`"`, "", "'", "").Replace(entry.Message)
+				if entry.Extensions.Code == http.StatusForbidden ||
+					strings.HasPrefix(message, "Cannot query field awsExocomputeKmsMappingStatus on type Query.") {
+					return nil
+				}
+			}
 			return diag.FromErr(err)
 		}
 
-		if err := d.Set(keyAccountID, appID.String()); err != nil {
+		if !hostMappingFound {
+			// RSC hides mappings undergoing revoke from the ordinary mapping
+			// list. Keep the identity so a failed or interrupted delete can be
+			// retried after the required AWS change has been applied.
+			switch status.ProvisioningStatus {
+			case gqlexocompute.KMSMappingProvisioningStatusConnecting, gqlexocompute.KMSMappingProvisioningStatusDisabling:
+				if err := d.Set(keyKMSProvisioningStatus, string(status.ProvisioningStatus)); err != nil {
+					return diag.FromErr(err)
+				}
+			default:
+				d.SetId("")
+			}
+			return nil
+		}
+
+		if err := d.Set(keyKMSProvisioningStatus, string(status.ProvisioningStatus)); err != nil {
 			return diag.FromErr(err)
 		}
-		if err := d.Set(keyHostAccountID, hostID.String()); err != nil {
-			return diag.FromErr(err)
+		if status.ProvisioningStatus == gqlexocompute.KMSMappingProvisioningStatusDisabling {
+			// A revoke may have started between the two reads. It reports
+			// mode NONE but still needs KMS-aware cleanup.
+			return diag.FromErr(d.Set(keyAutomatedKeySharing, true))
+		}
+
+		switch status.SharingMode {
+		case gqlexocompute.KMSSharingModeNone, gqlexocompute.KMSSharingModeUnspecified:
+			if err := d.Set(keyAutomatedKeySharing, false); err != nil {
+				return diag.FromErr(err)
+			}
+			if err := d.Set(keyKMSRolePolicy, nil); err != nil {
+				return diag.FromErr(err)
+			}
+			if err := d.Set(keyCloudFormationURL, nil); err != nil {
+				return diag.FromErr(err)
+			}
+		case gqlexocompute.KMSSharingModeSharingOnly, gqlexocompute.KMSSharingModeSharingAndGateway:
+			if status.ProvisioningStatus == gqlexocompute.KMSMappingProvisioningStatusConnected {
+				if err := d.Set(keyCloudFormationURL, nil); err != nil {
+					return diag.FromErr(err)
+				}
+			}
+			if err := d.Set(keyAutomatedKeySharing, true); err != nil {
+				return diag.FromErr(err)
+			}
+		default:
+			return diag.Errorf("unrecognized Exocompute KMS sharing mode %q for application cloud account %s", status.SharingMode, appID)
 		}
 	} else {
 		configID, err := uuid.Parse(id)
@@ -448,7 +589,71 @@ func awsDeleteExocompute(ctx context.Context, d *schema.ResourceData, m interfac
 		if err != nil {
 			return diag.FromErr(err)
 		}
-		if err = exocompute.Wrap(client).UnmapAWSCloudAccount(ctx, appID); err != nil {
+		api := exocompute.Wrap(client)
+		if !d.Get(keyAutomatedKeySharing).(bool) {
+			return diag.FromErr(api.UnmapAWSCloudAccount(ctx, appID))
+		}
+
+		status, err := api.AWSKMSMappingStatus(ctx, appID)
+		if err != nil {
+			return diag.FromErr(err)
+		}
+		if status.ProvisioningStatus != gqlexocompute.KMSMappingProvisioningStatusUnspecified ||
+			status.SharingMode != gqlexocompute.KMSSharingModeUnspecified {
+			if status.StackARN != "" || d.Get(keyCloudFormationURL).(string) != "" {
+				// Starting unmap can hide the mapping from the regular inventory;
+				// Delete cannot surface the sensitive revoke URL as an output.
+				detail := "Unmap the application account in RSC and approve the CloudFormation revoke before retrying Terraform. If the revoke is already pending, finish it in RSC. This attempt did not start an unmap."
+				if status.ProvisioningStatus == gqlexocompute.KMSMappingProvisioningStatusConnecting {
+					detail = "Complete the pending CloudFormation setup before unmapping in RSC. Cancel setup in RSC only if the stack update was never applied. Then retry Terraform."
+				}
+				return diag.Diagnostics{{
+					Severity: diag.Error,
+					Summary:  "Exocompute KMS revoke requires CloudFormation approval",
+					Detail:   detail,
+				}}
+			}
+
+			// Repeat unmap even when DISABLING. RSC can re-arm the revoke
+			// and record that this operation must delete the mapping.
+			action, err := api.UnmapAWSCloudAccountWithKMSSharing(ctx, appID)
+			if err != nil {
+				return diag.FromErr(err)
+			}
+			if action.PendingApproval {
+				if action.CloudFormationURL != "" || action.TemplateURL != "" {
+					return diag.Diagnostics{{
+						Severity: diag.Error,
+						Summary:  "Exocompute KMS revoke requires CloudFormation approval",
+						Detail: fmt.Sprintf("Complete the pending KMS key sharing revoke for application account %s in RSC by "+
+							"applying the AWS CloudFormation stack update, then rerun Terraform.", appID),
+					}}
+				}
+				if action.ManualRolePolicy != "" {
+					return diag.Errorf("apply the pending IAM policy change for application account %s in RSC, confirm the revoke, and rerun Terraform", appID)
+				}
+				// The policy attachment must depend on the mapping, so Terraform
+				// removes it before reaching Delete. RSC does not verify removal.
+				if err := api.ConfirmAWSManualKMSMapping(ctx, appID); err != nil {
+					return diag.FromErr(err)
+				}
+			}
+			status, err = api.AWSKMSMappingStatus(ctx, appID)
+			if err != nil {
+				return diag.FromErr(err)
+			}
+			if status.ProvisioningStatus != gqlexocompute.KMSMappingProvisioningStatusUnspecified ||
+				status.SharingMode != gqlexocompute.KMSSharingModeUnspecified {
+				return diag.Errorf("RSC has not completed Exocompute KMS revoke for application account %s (mode %s, status %s); retry destroy",
+					appID, status.SharingMode, status.ProvisioningStatus)
+			}
+		}
+
+		// A plain mapping can also report unspecified KMS status. Verify
+		// that the application mapping itself is gone before dropping state.
+		if _, err := api.AWSHostCloudAccount(ctx, appID); err == nil {
+			return diag.Errorf("Exocompute host mapping for application account %s still exists; refresh state and retry destroy", appID)
+		} else if !errors.Is(err, graphql.ErrNotFound) {
 			return diag.FromErr(err)
 		}
 	} else {

@@ -102,7 +102,7 @@ func (p *FrameworkProvider) Configure(ctx context.Context, req provider.Configur
 		credentials = config.Credentials.ValueString()
 	}
 
-	cacheParams := polaris.CacheParams{
+	cacheParams := polaris.TokenCache{
 		Enable: config.TokenCache.ValueBool(),
 	}
 	if !config.TokenCacheDir.IsNull() {
@@ -141,6 +141,7 @@ func (p *FrameworkProvider) Resources(ctx context.Context) []func() resource.Res
 		newPolarisAwsCnpAccountAttachmentsResource,
 		newAwsCustomTagsResource,
 		newPolarisAwsCustomTagsResource,
+		newAWSExocomputeKMSConfirmationResource,
 		newAWSKeyManagerResource,
 		newPolarisAWSKeyManagerResource,
 		newAWSRCVArchivalLocationResource,

@@ -103,7 +103,7 @@ func Provider() *schema.Provider {
 
 // providerConfigure configures the RSC provider.
 func providerConfigure(ctx context.Context, d *schema.ResourceData) (any, diag.Diagnostics) {
-	cacheParams := polaris.CacheParams{
+	cacheParams := polaris.TokenCache{
 		Enable: d.Get(keyTokenCache).(bool),
 		Dir:    d.Get(keyTokenCacheDir).(string),
 		Secret: d.Get(keyTokenCacheSecret).(string),
@@ -141,7 +141,7 @@ type client struct {
 	polarisErr    error
 }
 
-func newClient(ctx context.Context, credentials string, cacheParams polaris.CacheParams) (*client, error) {
+func newClient(ctx context.Context, credentials string, cacheParams polaris.TokenCache) (*client, error) {
 	logger := newAPILogger(ctx)
 	account, err := polaris.FindAccount(credentials, true)
 	if err != nil && !errors.Is(err, polaris.ErrAccountNotFound) {
@@ -150,7 +150,15 @@ func newClient(ctx context.Context, credentials string, cacheParams polaris.Cach
 	var polarisClient *polaris.Client
 	var accountErr error
 	if err == nil {
-		polarisClient, err = polaris.NewClientWithLoggerAndCacheParams(account, cacheParams, logger)
+		// Preserve the previous constructor's behavior: cache settings are
+		// ignored when caching is disabled.
+		if !cacheParams.Enable {
+			cacheParams = polaris.TokenCache{}
+		}
+		polarisClient, err = polaris.NewClientWithParams(account, polaris.Params{
+			Logger:     logger,
+			TokenCache: &cacheParams,
+		})
 		if err != nil {
 			return nil, err
 		}

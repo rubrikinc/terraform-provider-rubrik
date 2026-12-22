@@ -11,6 +11,12 @@ page_title: "Changelog"
 * **Breaking Change:** Remove `timeouts.default` from `rubrik_aws_cloud_cluster` and `rubrik_azure_cloud_cluster`.
   The `create` and `read` timeouts remain supported.
   [See the upgrade guide](upgrade_guide_v1.14.0.md#cloud-cluster-default-timeout-removed).
+* New resource added for `rubrik_aws_exocompute_kms_confirmation` which confirms an AWS application account's
+  automated KMS key sharing mapping after its IAM policy is attached.
+  [[docs](../resources/aws_exocompute_kms_confirmation.md)]
+* Add support for automated KMS key sharing in application mappings in `rubrik_aws_exocompute`.
+  [See the upgrade guide](upgrade_guide_v1.14.0.md#automated-kms-key-sharing-for-aws-exocompute).
+  [[docs](../resources/aws_exocompute.md)]
 * Add a CycloneDX SBOM, `<archive>.zip.cdx.json`, for each release archive.
 * Migrate `rubrik_aws_cloud_cluster` and `rubrik_azure_cloud_cluster` to the Terraform Plugin Framework. Both support
   moving state from their `polaris_` resource types and importing by ID or resource identity.
