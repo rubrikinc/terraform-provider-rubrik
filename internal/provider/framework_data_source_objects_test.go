@@ -23,12 +23,77 @@ package provider
 import (
 	"testing"
 
+	"github.com/google/uuid"
+	"github.com/hashicorp/terraform-plugin-framework/datasource"
+	"github.com/hashicorp/terraform-plugin-framework/diag"
+	"github.com/hashicorp/terraform-plugin-framework/path"
+	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
+	"github.com/hashicorp/terraform-plugin-go/tftypes"
 	"github.com/hashicorp/terraform-plugin-testing/config"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	"github.com/hashicorp/terraform-plugin-testing/knownvalue"
 	"github.com/hashicorp/terraform-plugin-testing/statecheck"
 	"github.com/hashicorp/terraform-plugin-testing/tfjsonpath"
 )
+
+func TestObjectsDataSourceValidateConfigSelectors(t *testing.T) {
+	ctx := t.Context()
+	d := &objectsDataSource{}
+	var schema datasource.SchemaResponse
+	d.Schema(ctx, datasource.SchemaRequest{}, &schema)
+	tfType := schema.Schema.Type().TerraformType(ctx).(tftypes.Object)
+	id := uuid.NewString()
+
+	for _, tt := range []struct {
+		name           string
+		objectType     any
+		subscriptionID string
+		parentID       string
+		wantAttribute  string
+	}{
+		{name: "AzureSubscription", objectType: "AzureNativeResourceGroup", subscriptionID: id},
+		{name: "IcebergAncestor", objectType: "GlueIcebergTable", parentID: id},
+		{name: "AzureWithBothSelectors", objectType: "AzureNativeResourceGroup", subscriptionID: id,
+			parentID: id, wantAttribute: keyParentID},
+		{name: "IcebergWithBothSelectors", objectType: "S3TablesIcebergTable", subscriptionID: id,
+			parentID: id, wantAttribute: keySubscriptionID},
+		{name: "UnknownObjectType", objectType: tftypes.UnknownValue, parentID: id},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			inputs := map[string]any{keyObjectType: tt.objectType}
+			if tt.subscriptionID != "" {
+				inputs[keySubscriptionID] = tt.subscriptionID
+			}
+			if tt.parentID != "" {
+				inputs[keyParentID] = tt.parentID
+			}
+			values := make(map[string]tftypes.Value, len(tfType.AttributeTypes))
+			for key, typ := range tfType.AttributeTypes {
+				values[key] = tftypes.NewValue(typ, inputs[key])
+			}
+			req := datasource.ValidateConfigRequest{
+				Config: tfsdk.Config{Schema: schema.Schema, Raw: tftypes.NewValue(tfType, values)},
+			}
+			var resp datasource.ValidateConfigResponse
+			d.ValidateConfig(ctx, req, &resp)
+
+			if tt.wantAttribute == "" {
+				if resp.Diagnostics.HasError() {
+					t.Fatalf("unexpected diagnostics: %v", resp.Diagnostics)
+				}
+				return
+			}
+			errs := resp.Diagnostics.Errors()
+			if len(errs) != 1 {
+				t.Fatalf("expected one error for %s, got %v", tt.wantAttribute, errs)
+			}
+			err, ok := errs[0].(diag.DiagnosticWithPath)
+			if !ok || !err.Path().Equal(path.Root(tt.wantAttribute)) {
+				t.Fatalf("expected error for %s, got %v", tt.wantAttribute, errs)
+			}
+		})
+	}
+}
 
 func TestAccAzureResourceGroupObjectsDataSource(t *testing.T) {
 	// The resource group must appear in both the subscription-scoped read and
