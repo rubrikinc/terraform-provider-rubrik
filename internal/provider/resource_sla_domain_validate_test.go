@@ -728,12 +728,12 @@ func TestFromAWSS3Config(t *testing.T) {
 
 // TestSLADomainCustomizeDiffIceberg runs the Iceberg object type rules through
 // the resource's CustomizeDiff, so they are checked the way they run during
-// plan. An unknown number of backup locations must not fail the plan.
+// plan. The rule that needs an unknown input is deferred until it is known.
 func TestSLADomainCustomizeDiffIceberg(t *testing.T) {
 	glue := string(gqlsla.ObjectGlueIcebergTable)
 	s3Tables := string(gqlsla.ObjectS3TablesIcebergTable)
-	location := map[string]any{keyArchivalGroupID: "f6b1f4e8-5d1e-4f4e-9b6f-3a1c2d5e7f90"}
-	otherLocation := map[string]any{keyArchivalGroupID: "0b5c7e2a-8f1d-4c3b-a6e9-2d4f6a8b0c1e"}
+	location := map[string]any{keyArchivalGroupID: uuid.NewString()}
+	otherLocation := map[string]any{keyArchivalGroupID: uuid.NewString()}
 	daily := []any{map[string]any{keyFrequency: 1, keyRetention: 7}}
 	minute := []any{map[string]any{keyFrequency: 15, keyRetention: 7}}
 	icebergConfig := func(strategy, tagRegex string) []any {
@@ -742,7 +742,7 @@ func TestSLADomainCustomizeDiffIceberg(t *testing.T) {
 
 	tests := []struct {
 		name        string
-		objectTypes []any
+		objectTypes any
 		config      map[string]any
 		wantErr     string
 	}{{
@@ -768,6 +768,32 @@ func TestSLADomainCustomizeDiffIceberg(t *testing.T) {
 		objectTypes: []any{glue},
 		config:      map[string]any{keyDailySchedule: daily, keyBackupLocation: unknownValue},
 	}, {
+		name:        "UnknownObjectTypes",
+		objectTypes: unknownValue,
+		config: map[string]any{keyDailySchedule: daily, keyBackupLocation: []any{location},
+			keyIcebergConfig: icebergConfig("ICEBERG_SNAPSHOT_LATEST_TAGGED", "^nightly_")},
+	}, {
+		name:        "UnknownObjectTypeElement",
+		objectTypes: []any{glue, unknownValue},
+		config: map[string]any{keyDailySchedule: daily, keyBackupLocation: []any{location},
+			keyIcebergConfig: icebergConfig("ICEBERG_SNAPSHOT_LATEST_TAGGED", "^nightly_")},
+	}, {
+		name:        "UnknownSnapshotSelectionStrategy",
+		objectTypes: []any{glue},
+		config: map[string]any{keyDailySchedule: daily, keyBackupLocation: []any{location},
+			keyIcebergConfig: icebergConfig(unknownValue, "^nightly_")},
+	}, {
+		name:        "UnknownTagRegex",
+		objectTypes: []any{glue},
+		config: map[string]any{keyDailySchedule: daily, keyBackupLocation: []any{location},
+			keyIcebergConfig: icebergConfig("ICEBERG_SNAPSHOT_LATEST", unknownValue)},
+	}, {
+		name:        "MinuteScheduleWithUnknownStrategy",
+		objectTypes: []any{glue},
+		config: map[string]any{keyMinuteSchedule: minute, keyBackupLocation: []any{location},
+			keyIcebergConfig: icebergConfig(unknownValue, "^nightly_")},
+		wantErr: "do not support a minute schedule",
+	}, {
 		name:        "CombinedWithOtherObjectType",
 		objectTypes: []any{glue, string(gqlsla.ObjectAWSS3)},
 		config:      map[string]any{keyDailySchedule: daily, keyBackupLocation: []any{location}},
@@ -792,6 +818,12 @@ func TestSLADomainCustomizeDiffIceberg(t *testing.T) {
 		objectTypes: []any{glue},
 		config: map[string]any{keyDailySchedule: daily, keyBackupLocation: []any{location},
 			keyIcebergConfig: icebergConfig("ICEBERG_SNAPSHOT_LATEST_COMPACTED", "^nightly_")},
+		wantErr: "tag_regex is only used when snapshot_selection_strategy is ICEBERG_SNAPSHOT_LATEST_TAGGED",
+	}, {
+		name:        "TagRegexWithDefaultStrategy",
+		objectTypes: []any{glue},
+		config: map[string]any{keyDailySchedule: daily, keyBackupLocation: []any{location},
+			keyIcebergConfig: []any{map[string]any{keyTagRegex: "^nightly_"}}},
 		wantErr: "tag_regex is only used when snapshot_selection_strategy is ICEBERG_SNAPSHOT_LATEST_TAGGED",
 	}, {
 		name:        "ConfigWithoutIcebergObjectType",
@@ -828,11 +860,11 @@ func TestSLADomainCustomizeDiffIceberg(t *testing.T) {
 // need data center fixtures to build.
 func TestValidateIcebergObjectTypeArchivalAndReplication(t *testing.T) {
 	objectTypes := []any{string(gqlsla.ObjectGlueIcebergTable)}
-	if err := validateIcebergObjectType(objectTypes, false, 1, true, 1, 0, "", ""); err == nil ||
+	if err := validateIcebergObjectType(objectTypes, false, 1, true, 1, 0); err == nil ||
 		!strings.Contains(err.Error(), "remove the archival block") {
 		t.Errorf("archival: got %v", err)
 	}
-	if err := validateIcebergObjectType(objectTypes, false, 1, true, 0, 1, "", ""); err == nil ||
+	if err := validateIcebergObjectType(objectTypes, false, 1, true, 0, 1); err == nil ||
 		!strings.Contains(err.Error(), "do not support replication") {
 		t.Errorf("replication: got %v", err)
 	}

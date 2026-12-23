@@ -814,7 +814,6 @@ func TestAccAwsCnpAccountResource_Iceberg(t *testing.T) {
 			skipUnlessFeatureEnabled(t, tt.flag)
 
 			vars := config.Variables{
-				"credentials":    config.StringVariable(testCredentials(t)),
 				"account_name":   config.StringVariable(testAWSAccountName(t)),
 				"aws_account_id": config.StringVariable(testAWSAccountID(t)),
 				"feature":        config.StringVariable(tt.feature),

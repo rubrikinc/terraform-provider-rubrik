@@ -3220,23 +3220,33 @@ func slaDomainCustomizeDiff(ctx context.Context, d *schema.ResourceDiff, m any) 
 		}
 	}
 
-	icebergBlocks, _ := d.Get(keyIcebergConfig).([]any)
-	if err := validateIcebergConfig(len(icebergBlocks) > 0, objectTypes); err != nil {
-		return err
-	}
-	if objectTypes != nil && hasIcebergObjectType(objectTypes) {
-		var strategy, tagRegex string
-		if len(icebergBlocks) > 0 && icebergBlocks[0] != nil {
-			block, _ := icebergBlocks[0].(map[string]any)
-			strategy, _ = block[keySnapshotSelectionStrategy].(string)
-			tagRegex, _ = block[keyTagRegex].(string)
+	// SDKv2 marks the set count unknown when the set or an element is
+	// unknown, but reading the set itself can still yield an empty set.
+	if d.NewValueKnown(keyObjectTypes + ".#") {
+		icebergBlocks, _ := d.Get(keyIcebergConfig).([]any)
+		hasIceberg := objectTypes != nil && hasIcebergObjectType(objectTypes)
+		if len(icebergBlocks) > 0 && !hasIceberg {
+			return fmt.Errorf("%s is only valid when %s contains %s or %s", keyIcebergConfig, keyObjectTypes,
+				gqlsla.ObjectGlueIcebergTable, gqlsla.ObjectS3TablesIcebergTable)
 		}
-		err := validateIcebergObjectType(objectTypes.List(), icebergPlannedBlockCount(d, keyMinuteSchedule) > 0,
-			icebergPlannedBlockCount(d, keyBackupLocation), d.NewValueKnown(keyBackupLocation),
-			icebergPlannedBlockCount(d, keyArchival), icebergPlannedBlockCount(d, keyReplicationSpec),
-			strategy, tagRegex)
-		if err != nil {
-			return err
+		if hasIceberg {
+			err := validateIcebergObjectType(objectTypes.List(), icebergPlannedBlockCount(d, keyMinuteSchedule) > 0,
+				icebergPlannedBlockCount(d, keyBackupLocation), d.NewValueKnown(keyBackupLocation),
+				icebergPlannedBlockCount(d, keyArchival), icebergPlannedBlockCount(d, keyReplicationSpec))
+			if err != nil {
+				return err
+			}
+
+			if len(icebergBlocks) > 0 && d.NewValueKnown(keyIcebergConfig+".0."+keySnapshotSelectionStrategy) &&
+				d.NewValueKnown(keyIcebergConfig+".0."+keyTagRegex) {
+				block, _ := icebergBlocks[0].(map[string]any)
+				strategy, _ := block[keySnapshotSelectionStrategy].(string)
+				tagRegex, _ := block[keyTagRegex].(string)
+				if tagRegex != "" && strategy != string(gqlsla.IcebergSnapshotLatestTagged) {
+					return fmt.Errorf("%s is only used when %s is %s", keyTagRegex, keySnapshotSelectionStrategy,
+						gqlsla.IcebergSnapshotLatestTagged)
+				}
+			}
 		}
 	}
 
@@ -3442,35 +3452,19 @@ func hasIcebergObjectType(objectTypes *schema.Set) bool {
 		objectTypes.Contains(string(gqlsla.ObjectS3TablesIcebergTable))
 }
 
-// validateIcebergConfig validates that the iceberg_config block is only used
-// with the Apache Iceberg object types, enforcing what the field documents.
-func validateIcebergConfig(configPresent bool, objectTypes *schema.Set) error {
-	if !configPresent {
-		return nil
-	}
-	if objectTypes == nil || !hasIcebergObjectType(objectTypes) {
-		return fmt.Errorf("%s is only valid when %s contains %s or %s", keyIcebergConfig, keyObjectTypes,
-			gqlsla.ObjectGlueIcebergTable, gqlsla.ObjectS3TablesIcebergTable)
-	}
-
-	return nil
-}
-
 // validateIcebergObjectType validates an SLA carrying the AWS Glue Iceberg or
 // Amazon S3 Tables Iceberg object types.
 //
 // RSC requires exactly one backup location, AWS or Rubrik Cloud Vault, and
 // rejects archival, replication and minute schedules for these object types.
 // The two Iceberg object types can be combined with each other but not with
-// any other object type, matching the RSC UI. A tag regex is only used by the
-// tagged snapshot selection strategy, so setting it with another strategy is
-// rejected rather than silently ignored.
+// any other object type, matching the RSC UI.
 //
 // The number of backup locations is not known during plan when the blocks are
 // generated from values only known after apply, so the count is only checked
 // when backupLocationKnown is true. This is called from CustomizeDiff so that
 // it fails during plan rather than part way through an apply.
-func validateIcebergObjectType(objectTypeList []any, hasMinuteSchedule bool, backupLocationCount int, backupLocationKnown bool, archivalCount, replicationCount int, strategy, tagRegex string) error {
+func validateIcebergObjectType(objectTypeList []any, hasMinuteSchedule bool, backupLocationCount int, backupLocationKnown bool, archivalCount, replicationCount int) error {
 	for _, objectType := range objectTypeList {
 		if t := objectType.(string); t != string(gqlsla.ObjectGlueIcebergTable) && t != string(gqlsla.ObjectS3TablesIcebergTable) {
 			return fmt.Errorf("the Iceberg object types cannot be combined with other object types")
@@ -3489,11 +3483,6 @@ func validateIcebergObjectType(objectTypeList []any, hasMinuteSchedule bool, bac
 	if hasMinuteSchedule {
 		return fmt.Errorf("the Iceberg object types do not support a minute schedule")
 	}
-	if tagRegex != "" && strategy != string(gqlsla.IcebergSnapshotLatestTagged) {
-		return fmt.Errorf("%s is only used when %s is %s", keyTagRegex, keySnapshotSelectionStrategy,
-			gqlsla.IcebergSnapshotLatestTagged)
-	}
-
 	return nil
 }
 
